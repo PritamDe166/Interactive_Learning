@@ -1,10 +1,12 @@
+from ai_lessons._snip import snip
+
 LESSON = {
     'crumb': 'AI16, Phase 4: Orchestration with LangGraph, a code guide',
     'summary': 'Make retrieval an agent loop: retrieve, grade the results, rewrite the query when they are poor, and retry within a limit. Answer only from documents that passed the grade.',
     'lede': [
         'Basic RAG retrieves once and hopes. Agentic RAG checks what came back and tries again when it is not good enough.',
         'The loop has three decisions: is the context relevant, should the query change, and have we tried enough times.',
-        'You will build the loop as a LangGraph graph, with a grader and a rewriter. Both are rules here, so every step runs offline.',
+        'You will build the loop as a LangGraph graph with a rule-based grader and rewriter, then offer retrieval to a model as a tool and let a model grade the results.',
     ],
     'flow_title': 'The corrective RAG loop',
     'flow': [
@@ -36,7 +38,7 @@ LESSON = {
             ]),
         ]),
     ],
-    'build_intro': 'Install the package first: `pip install langgraph`. Build `agentic_rag.py` in one file, one step at a time. The grader and the rewriter are rules, so the loop runs offline. Swap in model calls once the graph is right.',
+    'build_intro': 'Install the package first: `pip install langgraph`. Build `agentic_rag.py` in one file, one step at a time. Steps 1 to 4 run offline, with rules as the grader and rewriter; step 5 uses a model for both.',
     'steps': [
         {
             'title': 'Step 1: Retrieve, grade, and answer',
@@ -190,6 +192,16 @@ print(out["answer"], "| attempts:", out["attempts"])''',
             'expect': 'The question succeeds on the first try, so the bad rule never runs. Run the next check to see the damage.',
             'checks': [
                 'Predict the attempts for the query `refunds` alone, then run it. The grader rejects it, the rewrite changes it to `returns`, and the loop gives up after 3 attempts. Write down what a rewrite should be checked against.',
+            ],
+        },
+        {
+            'title': 'Step 5: Retrieval as a tool, graded by a model',
+            'do': 'Offer retrieval to the model **as a tool**, so it decides when to search, and let a model grade what comes back. Not relevant: rewrite the question and search again, up to a limit. This is the corrective loop from steps 1 to 3, with models instead of rules. Install `langchain` and a provider package (for example `langchain-anthropic`), set your key, and put a model name from your provider’s list in place of `your-model-name`. No key yet? Swap in the workshop’s `ScriptedModel`.',
+            'code': snip('ai16/retrieval_tool.py'),
+            'expect': '“When do I get my money back?” finds nothing at first (the documents say “refunds”). The grader says no, the rewrite asks for refunds, the second search hits `policy.md`, and the answer cites it. A question the documents cannot answer ends with “I could not find that in the documents.” after three searches.',
+            'checks': [
+                'Ask “hello”. The model answers without searching: retrieval as a tool means it can choose not to.',
+                'Self-RAG goes one step further: grade the **answer** too (is it supported by the text?) and regenerate if not. Add that check after `answer`.',
             ],
         },
     ],

@@ -1,3 +1,5 @@
+from ai_lessons._snip import snip
+
 LESSON = {
     'crumb': 'AI22, Phase 7: Production & AI system design, a code guide',
     'summary': 'Serve an AI feature as an HTTP API: validate requests, stream the answer, limit each client, and stop calls that run too long. Test each endpoint with curl.',
@@ -44,6 +46,7 @@ LESSON = {
                 ]),
             ]),
         ]),
+    ('Semantic caching, and the .NET version', [('ul', ['An exact cache only helps when the same text repeats. A **semantic cache** embeds the question and returns a stored answer when an earlier question means the same thing (step 7). In Redis, vector search does the lookup; RedisVL ships a ready-made semantic cache.', 'Only cache answers that do not depend on the user or on fresh data, and set a TTL.', 'The same endpoint in ASP.NET Core, streaming with server-sent events, is in AI18 step 2.'])]),
     ],
     'build_intro': 'Install the packages first: `pip install fastapi uvicorn`. Create `service.py` and run it with `uvicorn service:app --reload`. Each step adds to the same file. The model is a fake, so no key is needed.',
     'steps': [
@@ -162,6 +165,7 @@ async def ask_blocking(req: AskRequest):
                 'Write the three endpoints for a report: submit, status, and result. Name the status values a job can have.',
             ],
         },
+    {'title': 'Step 7: A semantic cache', 'do': 'Store each answered question with its embedding; before calling the model, look for a stored question similar enough to reuse. The threshold decides between missed savings and wrong answers. The stand-in embedding counts words so it runs offline; use a real embedding model in practice.', 'code': snip('ai22/semantic_cache.py'), 'expect': 'The same question with different case is a hit. “How long does a refund take?” is a miss: word counts cannot see that refund and refunds mean the same, which a real embedding model would. The shipping question is a miss, as it should be.', 'checks': ['Lower the threshold to 0.55 and run again. The shipping question now gets the refund answer: a wrong answer served fast is worse than a slow right one.', 'Swap `embed` for a real embedding model and find a threshold that catches the paraphrase without the false hit.']},
     ],
     'done': [
         'Your service rejects bad input before any model call.',

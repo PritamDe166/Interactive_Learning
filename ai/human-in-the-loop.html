@@ -32,8 +32,8 @@
     font: 400 13.5px/1.7 var(--mono); white-space: pre; tab-size: 4; font-variant-ligatures: none; color: var(--code-ink); background: transparent; }
   .ai-pre:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
   /* Walkthrough diagram: full width on desktop; on phones it keeps a readable size and scrolls sideways. */
-  .ai-story-svg { display: block; width: 100%; height: auto; }
-  @media (max-width: 560px) { .ai-story-scroll { overflow-x: auto; } .ai-story-svg { min-width: 620px; } }
+  .ai-story-svg.diagram { display: block; width: 100%; height: auto; min-width: 0; }
+  @media (max-width: 560px) { .ai-story-scroll { overflow-x: auto; } .ai-story-svg.diagram { min-width: 620px; } }
   /* Try-it labs (tools/ai_lessons/labs.py): controls on the left, the live result on the right. */
   .lab-grid { display: grid; gap: var(--space-md); margin-top: var(--space-md); min-width: 0; }
   @media (min-width: 900px) { .lab-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
@@ -79,6 +79,7 @@
   .ai-step { display: grid; gap: var(--space-sm); min-width: 0; }
   .ai-step h3, .ai-step .do { margin: 0; }
   .ai-list { margin: 0; padding-left: var(--space-md); display: grid; gap: var(--space-3xs); }
+  .ai-list .mono, .ai-step .do .mono, .note .mono { overflow-wrap: anywhere; }
   .ai-guide { display: grid; gap: var(--space-md); min-width: 0; }
   .ai-refs { display: grid; gap: var(--space-sm); min-width: 0; }
   .ai-cols { display: grid; gap: var(--space-sm); min-width: 0; grid-template-columns: minmax(0, 1fr); }
@@ -96,6 +97,7 @@
 <summary>AI pages</summary>
 <nav aria-label="AI pages">
 <a class="wb-road" href="index.html">AI roadmap</a>
+<a class="wb-road" href="workshop.html">Agent workshop</a>
 <details class="wb-g"><summary>Phase 1: LLM foundations</summary><ul>
 <li><a href="llm-fundamentals.html"><span class="t">How LLMs work</span><span class="n">AI1</span></a></li>
 <li><a href="prompting-structured-output.html"><span class="t">Prompting &amp; structured output</span><span class="n">AI2</span></a></li>
@@ -133,6 +135,7 @@
 <li><a href="serving-ai-app.html"><span class="t">Serving an AI app</span><span class="n">AI22</span></a></li>
 <li><a href="cost-latency.html"><span class="t">Cost &amp; latency</span><span class="n">AI23</span></a></li>
 <li><a href="deploying-aws.html"><span class="t">Deploying on AWS</span><span class="n">AI24</span></a></li>
+<li><a href="agents-on-aws.html"><span class="t">Agents on AWS: Bedrock &amp; AgentCore</span><span class="n">AI28</span></a></li>
 <li><a href="ai-system-design-interview.html"><span class="t">AI system design interview</span><span class="n">AI25</span></a></li>
 </ul></details>
 <details class="wb-g"><summary>Phase 8: Build</summary><ul>
@@ -145,7 +148,7 @@
 <li><a href="../aws-cloud-practitioner/index.html">AWS<span class="n">100</span></a></li>
 <li><a href="../python-fundamentals/index.html">Python<span class="n">20</span></a></li>
 <li><a href="index.html">Angular<span class="n">15</span></a></li>
-<li><a href="index.html" aria-current="true">AI<span class="n">27</span></a></li></ul></nav>
+<li><a href="index.html" aria-current="true">AI<span class="n">28</span></a></li></ul></nav>
 </aside>
 <!-- shell:end -->
 
@@ -303,12 +306,62 @@
         <p class="note"><b>You should see.</b> The small refund is approved with no pause. The big one stops at the gate, waiting for a person.</p>
         <ul class="ai-list"><li>Explain why the threshold belongs in code, not only in the prompt.</li></ul>
       </article>
+      <article class="card ai-step">
+        <h3>Step 6: The same gate as middleware</h3>
+        <p class="do">For a <span class="mono">create_agent</span> agent you do not write the gate node yourself: <span class="mono">HumanInTheLoopMiddleware</span> pauses before the tools you name. The reviewer answers with a list of decisions (approve, edit or reject), resumed on the same <span class="mono">thread_id</span>.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-k">from</span> langchain.agents <span class="t-k">import</span> create_agent</span>
+<span class="l"><span class="t-k">from</span> langchain.agents.middleware <span class="t-k">import</span> HumanInTheLoopMiddleware</span>
+<span class="l"><span class="t-k">from</span> langchain_core.tools <span class="t-k">import</span> tool</span>
+<span class="l"><span class="t-k">from</span> langgraph.checkpoint.memory <span class="t-k">import</span> InMemorySaver</span>
+<span class="l"><span class="t-k">from</span> langgraph.types <span class="t-k">import</span> Command</span>
+<span class="l"></span>
+<span class="l"><span class="t-d">@tool</span></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">issue_refund</span>(order_id: <span class="t-b">str</span>, amount: <span class="t-b">int</span>) -&gt; <span class="t-b">str</span>:</span>
+<span class="l">    <span class="t-s">"""Refund a customer order. Amount in rupees."""</span></span>
+<span class="l">    <span class="t-k">return</span> <span class="t-s">f"refunded Rs {amount} for order {order_id}"</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-d">@tool</span></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">get_order_status</span>(order_id: <span class="t-b">str</span>) -&gt; <span class="t-b">str</span>:</span>
+<span class="l">    <span class="t-s">"""Look up the shipping status of a customer order by its order ID."""</span></span>
+<span class="l">    <span class="t-k">return</span> <span class="t-s">"delivered, damaged in transit"</span></span>
+<span class="l"></span>
+<span class="l">agent = <span class="t-f">create_agent</span>(</span>
+<span class="l">    model=<span class="t-s">"anthropic:your-model-name"</span>,</span>
+<span class="l">    tools=[get_order_status, issue_refund],</span>
+<span class="l">    system_prompt=<span class="t-s">"You handle refunds for damaged orders."</span>,</span>
+<span class="l">    checkpointer=<span class="t-f">InMemorySaver</span>(),                  <span class="t-c"># needed: a paused run must be saved somewhere</span></span>
+<span class="l">    middleware=[<span class="t-f">HumanInTheLoopMiddleware</span>(interrupt_on={</span>
+<span class="l">        <span class="t-s">"issue_refund"</span>: {<span class="t-s">"allowed_decisions"</span>: [<span class="t-s">"approve"</span>, <span class="t-s">"edit"</span>, <span class="t-s">"reject"</span>]},   <span class="t-c"># pause before refunds</span></span>
+<span class="l">        <span class="t-s">"get_order_status"</span>: <span class="t-b">False</span>,                                              <span class="t-c"># look-ups run freely</span></span>
+<span class="l">    })],</span>
+<span class="l">)</span>
+<span class="l"></span>
+<span class="l">config = {<span class="t-s">"configurable"</span>: {<span class="t-s">"thread_id"</span>: <span class="t-s">"ticket-88"</span>}}</span>
+<span class="l">result = agent.<span class="t-f">invoke</span>({<span class="t-s">"messages"</span>: [{<span class="t-s">"role"</span>: <span class="t-s">"user"</span>, <span class="t-s">"content"</span>: <span class="t-s">"Order 1042 arrived broken. Refund it."</span>}]}, config)</span>
+<span class="l"></span>
+<span class="l">request = result[<span class="t-s">"__interrupt__"</span>][<span class="t-n">0</span>].value[<span class="t-s">"action_requests"</span>][<span class="t-n">0</span>]</span>
+<span class="l"><span class="t-b">print</span>(<span class="t-s">"waiting for approval:"</span>, request[<span class="t-s">"name"</span>], request[<span class="t-s">"args"</span>])</span>
+<span class="l"></span>
+<span class="l"><span class="t-c"># later, perhaps from another process: the reviewer lowers the amount</span></span>
+<span class="l">result = agent.<span class="t-f">invoke</span>(<span class="t-f">Command</span>(resume={<span class="t-s">"decisions"</span>: [</span>
+<span class="l">    {<span class="t-s">"type"</span>: <span class="t-s">"edit"</span>, <span class="t-s">"edited_action"</span>: {<span class="t-s">"name"</span>: <span class="t-s">"issue_refund"</span>, <span class="t-s">"args"</span>: {<span class="t-s">"order_id"</span>: <span class="t-s">"1042"</span>, <span class="t-s">"amount"</span>: <span class="t-n">1500</span>}}},</span>
+<span class="l">]}), config)</span>
+<span class="l"><span class="t-b">print</span>(result[<span class="t-s">"messages"</span>][-<span class="t-n">2</span>].content)   <span class="t-c"># the tool result</span></span>
+<span class="l"><span class="t-b">print</span>(result[<span class="t-s">"messages"</span>][-<span class="t-n">1</span>].content)   <span class="t-c"># the model's reply</span></span></code></pre></figure>
+        <p class="note"><b>You should see.</b> <span class="mono">waiting for approval: issue_refund {'order_id': '1042', 'amount': 2000}</span>. After the edit, the tool result says the reviewer replaced the call and that Rs 1500 was refunded, so the model does not retry the original amount.</p>
+        <ul class="ai-list"><li>Resume with <span class="mono">{"type": "reject", "message": "Refunds over Rs 1,000 need a photo"}</span> and read how the model passes it on.</li><li>Remove the checkpointer and run it again. Explain the error with what you learned in step 4.</li></ul>
+      </article>
     </div>
   </section>
 
   <section aria-labelledby="doneH">
     <h2 id="doneH">Done when</h2>
     <div class="card"><ul class="ai-list"><li>Your gate pauses before the send, and the send runs only after a decision.</li><li>You have tested approve, reject and edit, each in its own thread.</li><li>You can explain why a pause needs a checkpointer and a thread ID.</li><li>You have gated a tool call by a rule, not only a reply.</li></ul></div>
+  </section>
+
+  <section aria-labelledby="practiseH">
+    <h2 id="practiseH">Practise without help</h2>
+    <div class="card ws-pointer"><p>Solve it on your own: a brief, acceptance tests that run offline, hints you open one at a time, and a reference solution.</p><ul class="ai-list"><li><a href="workshop.html#w7"><b>W7</b> Refunds that wait for a human</a></li></ul></div>
   </section>
 
   <section aria-labelledby="cheatH">
@@ -326,6 +379,7 @@
     <h2 id="refH">Reference</h2>
     <div class="ai-refs">
       <div class="card ai-ref"><h3>Pause, save, resume</h3><div class="ai-cols"><div class="ai-col"><h4>Interrupt</h4><ul><li>A node calls <span class="mono">interrupt(payload)</span> and the run stops there</li><li>The payload is what the reviewer sees</li><li>The run is saved by the checkpointer, keyed by thread ID</li></ul></div><div class="ai-col"><h4>Resume</h4><ul><li>The reviewer resumes with <span class="mono">Command(resume=value)</span></li><li>The value becomes the return value of <span class="mono">interrupt</span></li><li>On resume the node runs again from its first line, and <span class="mono">interrupt</span> returns the resume value</li></ul></div></div><ul><li>Pausing is cheap: nothing runs while the run is waiting.</li><li>A checkpointer is required, or there is nothing to resume from.</li><li>Nothing before the <span class="mono">interrupt</span> call may send or write, because the node runs twice. Put the side effect after the gate.</li></ul></div>
+      <div class="card ai-ref"><h3>Durable execution</h3><ul><li>A checkpointer saves the state after every step, so a run can resume after a crash or a redeploy, not only after an interrupt. In production use a database checkpointer (SQLite or Postgres) instead of <span class="mono">InMemorySaver</span>.</li><li>The <span class="mono">durability</span> argument of <span class="mono">invoke</span> and <span class="mono">stream</span> sets when state is written: <span class="mono">"sync"</span> before the next step starts (safest), <span class="mono">"async"</span> in the background (faster), <span class="mono">"exit"</span> only when the run ends (fastest, but a crash loses the progress).</li><li>Keep side effects such as payments or emails in their own nodes, after the approval, so a resumed run does not repeat them.</li></ul></div>
     </div>
   </section>
 
@@ -344,7 +398,7 @@
     </div>
   </section>
 
-  <footer>Sources: the LangGraph documentation on interrupts, Command resume and checkpointers. The code was run with LangGraph 1.2; check the current docs for database checkpointers before you use them in production.</footer>
+  <footer>Sources: the LangGraph documentation on interrupts, Command resume and checkpointers. The code was run with LangGraph 1.2; check the current docs for database checkpointers before you use them in production. Step 6 (HumanInTheLoopMiddleware) was run with langchain 1.5 and langgraph 1.2, using a scripted model.</footer>
 </div>
 
 <script>

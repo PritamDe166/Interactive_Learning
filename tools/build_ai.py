@@ -30,6 +30,7 @@ FRAG = os.path.join(ROOT, 'tools', 'ai_lessons', 'fragments')
 from ai_code import panel
 from ai_lessons.diagrams import DIAGRAMS  # noqa: E402  (tools/ is on sys.path above)
 from ai_lessons.labs import LABS, CHECKLISTS  # noqa: E402
+from ai_lessons.workshop.problems import PROBLEMS, ENVS  # noqa: E402
 
 START, END = '<!-- phases:start -->', '<!-- phases:end -->'
 
@@ -53,8 +54,8 @@ CODE_CSS = """  /* Code panel: an editor-style block on the near-black field, in
     font: 400 13.5px/1.7 var(--mono); white-space: pre; tab-size: 4; font-variant-ligatures: none; color: var(--code-ink); background: transparent; }
   .ai-pre:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
   /* Walkthrough diagram: full width on desktop; on phones it keeps a readable size and scrolls sideways. */
-  .ai-story-svg { display: block; width: 100%; height: auto; }
-  @media (max-width: 560px) { .ai-story-scroll { overflow-x: auto; } .ai-story-svg { min-width: 620px; } }
+  .ai-story-svg.diagram { display: block; width: 100%; height: auto; min-width: 0; }
+  @media (max-width: 560px) { .ai-story-scroll { overflow-x: auto; } .ai-story-svg.diagram { min-width: 620px; } }
   /* Try-it labs (tools/ai_lessons/labs.py): controls on the left, the live result on the right. */
   .lab-grid { display: grid; gap: var(--space-md); margin-top: var(--space-md); min-width: 0; }
   @media (min-width: 900px) { .lab-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
@@ -155,7 +156,8 @@ def sidebar(lid, lessons, phases):
            '<details class="wb-pages" open data-wb-pages>',
            '<summary>AI pages</summary>',
            '<nav aria-label="AI pages">',
-           '<a class="wb-road" href="index.html">AI roadmap</a>']
+           '<a class="wb-road" href="index.html">AI roadmap</a>',
+           '<a class="wb-road" href="workshop.html"' + (' aria-current="page"' if lid == 'WORKSHOP' else '') + '>Agent workshop</a>']
     for name, _, ids in phases:
         here = lid in ids
         out.append(f'<details class="wb-g"{" open" if here else ""}><summary>{html.escape(name.replace(" · ", ": "))}</summary><ul>')
@@ -347,6 +349,166 @@ def render_lab(L):
     return body, script
 
 
+
+def practise_box(lid):
+    """A link to the workshop problems that practise this lesson."""
+    ps = [p for p in PROBLEMS if lid in p['lessons']]
+    if not ps:
+        return ''
+    items = ''.join(f'<li><a href="workshop.html#{p["id"].lower()}"><b>{p["id"]}</b> {inline(p["title"])}</a></li>' for p in ps)
+    return f"""  <section aria-labelledby="practiseH">
+    <h2 id="practiseH">Practise without help</h2>
+    <div class="card ws-pointer"><p>Solve it on your own: a brief, acceptance tests that run offline, hints you open one at a time, and a reference solution.</p><ul class="ai-list">{items}</ul></div>
+  </section>
+"""
+
+
+WS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ai_lessons', 'workshop')
+
+
+def ws_file(folder, name):
+    with open(os.path.join(WS_DIR, folder, name), encoding='utf-8') as f:
+        return f.read().rstrip('\n')
+
+
+def ws_folder(pid):
+    return 'w' + pid[1:].zfill(2)
+
+
+def copy_workshop_files():
+    """Copy the scripted model and every test file into ai/workshop/ for download."""
+    import shutil
+    out = os.path.join(AI, 'workshop')
+    os.makedirs(os.path.join(out, 'kit'), exist_ok=True)
+    shutil.copy(os.path.join(WS_DIR, 'kit', 'scripted.py'), os.path.join(out, 'kit', 'scripted.py'))
+    written = [os.path.join(out, 'kit', 'scripted.py')]
+    for p in PROBLEMS:
+        d = os.path.join(out, ws_folder(p['id']))
+        os.makedirs(d, exist_ok=True)
+        shutil.copy(os.path.join(WS_DIR, ws_folder(p['id']), p['tests']), os.path.join(d, p['tests']))
+        written.append(os.path.join(d, p['tests']))
+    return written
+
+
+def render_workshop(lessons, phases):
+    order = {lid: i for i, lid in enumerate(x for _, _, ids in phases for x in ids)}
+    probs = sorted(PROBLEMS, key=lambda p: min(order[l] for l in p['lessons']))
+    idx = ''.join(
+        f'<a class="ws-card" href="#{p["id"].lower()}"><span class="ws-id">{p["id"]}</span>'
+        f'<span class="ws-t">{inline(p["title"])}</span>'
+        f'<span class="ws-meta">{", ".join(p["lessons"])}, level {p["level"]}</span></a>' for p in probs)
+    secs = []
+    for p in probs:
+        folder = ws_folder(p['id'])
+        links = ', '.join(f'<a href="{lessons[l]["slug"]}.html">{l} {html.escape(lessons[l]["title"])}</a>' for l in p['lessons'])
+        reqs = ''.join(f'<li>{inline(r)}</li>' for r in p['requirements'])
+        hints = ''.join(f'<details class="ws-hint"><summary>Hint {i}</summary><p>{inline(h)}</p></details>' for i, h in enumerate(p['hints'], 1))
+        stretch = ''.join(f'<li>{inline(x)}</li>' for x in p['stretch'])
+        secs.append(f"""  <section class="ws-prob" id="{p['id'].lower()}" aria-labelledby="{p['id'].lower()}H">
+    <h2 class="stage-title" id="{p['id'].lower()}H">{p['id']}: {inline(p['title'])}</h2>
+    <div class="stage-kind">Practises {links}. Level {p['level']} of 3.</div>
+    <p class="ws-brief">{inline(p['brief'])}</p>
+    <div class="card"><h3>Requirements</h3><ul class="ai-list">{reqs}</ul>
+      <p class="ws-files">Tests: <a href="workshop/{folder}/{p['tests']}" download><code>{p['tests']}</code></a>. Environment: <code>{html.escape(ENVS[p['env']])}</code>. Write <code>{p['solution']}</code> next to the test file, then run <code>python -m pytest</code>.</p></div>
+    <details class="ws-tests"><summary>Read the acceptance tests</summary>{panel(ws_file(folder, p['tests']), f'Create `{p["tests"]}`.')}</details>
+    <div class="ws-hints">{hints}</div>
+    <details class="ws-sol"><summary>Reference solution (try first)</summary>{panel(ws_file(folder, p['solution']), f'Create `{p["solution"]}`.')}</details>
+    <div class="ws-stretch"><h3>Stretch</h3><ul class="ai-list">{stretch}</ul></div>
+  </section>
+""")
+    kit = panel('mkdir w02 && cd w02\npython -m venv .venv && source .venv/bin/activate\npip install langchain langgraph pytest\n# put scripted.py and the test file here, write your solution, then:\npython -m pytest', 'Set up one problem folder in a terminal.')
+    n = len(probs)
+    return f"""<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="../assets/img/logo.svg?v=1" type="image/svg+xml">
+<title>Agent workshop</title>
+<meta name="description" content="{n} agent-building problems with offline acceptance tests, staged hints and reference solutions, one or more per phase of the Agentic AI roadmap.">
+<link rel="stylesheet" href="../assets/css/theme.css?v=20261122">
+<link rel="stylesheet" href="../assets/css/base.css?v=20261122">
+<link rel="stylesheet" href="../assets/css/explainer.css?v=20261122">
+<script src="../assets/js/theme.js?v=20261122"></script>
+<script src="../assets/js/explainer-kit.js?v=20261122"></script>
+<style>
+{CODE_CSS}  .ai-list {{ margin: 0; padding-left: var(--space-md); display: grid; gap: var(--space-3xs); }}
+  .ws-grid {{ display: grid; gap: var(--space-xs); grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); margin-top: var(--space-sm); }}
+  .ws-card {{ display: grid; gap: var(--space-3xs); padding: var(--space-sm); background: var(--panel); color: var(--fg); text-decoration: none; min-width: 0; border-top: 3px solid var(--line); }}
+  .ws-card:hover {{ border-top-color: var(--accent-text); }}
+  .ws-card:focus-visible {{ outline: 2px solid var(--color-focus, var(--accent-text)); outline-offset: 2px; }}
+  .ws-id {{ font-family: var(--mono); font-size: 13px; color: var(--accent-text); }}
+  .ws-t {{ font-weight: 600; line-height: 1.35; }}
+  .ws-meta {{ font-size: 13px; color: var(--muted); }}
+  .ws-prob {{ display: grid; gap: var(--space-sm); min-width: 0; }}
+  .ws-prob h3 {{ margin: 0 0 var(--space-2xs); font-size: 16px; }}
+  .ws-brief {{ margin: 0; font-size: 17px; }}
+  .ws-files {{ margin: var(--space-sm) 0 0; font-size: 14px; color: var(--fg-soft); overflow-wrap: anywhere; }}
+  .ws-prob details > summary {{ cursor: pointer; font-weight: 600; min-height: 36px; display: flex; align-items: center; }}
+  .ws-prob details > summary:focus-visible {{ outline: 2px solid var(--color-focus, var(--accent-text)); outline-offset: 2px; }}
+  .ws-hints {{ display: grid; gap: var(--space-2xs); }}
+  .ws-hint {{ background: var(--panel); padding: 0 var(--space-sm); }}
+  .ws-hint p {{ margin: 0 0 var(--space-sm); }}
+  .ws-sol > summary {{ color: var(--bad-text); }}
+  .ws-tests[open] > summary, .ws-sol[open] > summary {{ margin-bottom: var(--space-xs); }}
+  .ws-pointer p {{ margin: 0 0 var(--space-xs); }}
+  .ws-prob code, .ws-prob .mono, .ws-files code {{ overflow-wrap: anywhere; }}
+</style>
+</head>
+<body class="wb">
+{sidebar('WORKSHOP', lessons, phases)}
+
+<div class="wrap explainer">
+  <div class="topbar">
+    <a class="wordmark" href="../index.html" aria-label="See How It Works, home"><span>See How</span><span>It Works</span></a>
+    <a class="back" href="index.html">Back to AI roadmap</a>
+    <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch theme"></button>
+  </div>
+
+  <header>
+    <p class="crumbs">Agentic AI / Practice</p>
+    <h1>Agent workshop</h1>
+    <ul class="lede">
+      <li><b>{n} problems</b>, from a self-correcting classifier to an agent on Amazon Bedrock, in the order of the roadmap.</li>
+      <li>Each one gives you a brief and <b>acceptance tests</b>, not steps. You are done when the tests pass.</li>
+      <li>The tests run <b>offline</b>: a scripted model plays back fixed replies, so they are free, fast and repeatable. Then try your solution with a real model.</li>
+      <li>Hints open one at a time. The reference solution passes the same tests; open it last.</li>
+    </ul>
+  </header>
+
+  <section aria-labelledby="howH">
+    <h2 class="stage-title" id="howH">How to work a problem</h2>
+    <div class="stage-kind">Download <a href="workshop/kit/scripted.py" download><code>scripted.py</code></a> once; copy it into each problem folder.</div>
+    <div class="card">
+      <ul class="ai-list">
+        <li>Make a folder per problem with its own virtual environment, and put <code>scripted.py</code> and the problem’s test file in it.</li>
+        <li>Read the tests: they are the precise specification. Write the solution file they import until <code>python -m pytest</code> passes.</li>
+        <li><code>ScriptedModel(replies=[...])</code> stands in for a chat model: each call returns the next reply, text or a tool call made with <code>tool_call(name, **args)</code>. It records every call in <code>model.seen</code>.</li>
+        <li>When the tests pass, replace it with <code>init_chat_model("provider:model")</code> and try real questions. Real models will surprise you; add a test for each surprise.</li>
+      </ul>
+    </div>
+    {kit}
+    <div class="ws-grid">{idx}</div>
+  </section>
+
+{''.join(secs)}
+  <footer>Every reference solution was run against its tests: Python 3.13, langchain 1.5, langgraph 1.2, mcp 2.3 (W10), boto3 1.44 (W13), pytest. The scripted model is in <code>workshop/kit/scripted.py</code>.</footer>
+</div>
+
+<script>
+  document.querySelectorAll('[data-copy]').forEach(btn => {{
+    btn.addEventListener('click', async () => {{
+      const code = btn.closest('.ai-code').querySelector('pre');
+      try {{ await navigator.clipboard.writeText(code.innerText); }} catch (e) {{ return; }}
+      const label = btn.querySelector('span'); btn.classList.add('is-done'); label.textContent = 'Copied';
+      setTimeout(() => {{ btn.classList.remove('is-done'); label.textContent = 'Copy'; }}, 1600);
+    }});
+  }});
+</script>
+</body>
+</html>
+"""
+
 def render_reference(concepts):
     """The lesson's ideas, after the cheat-sheet: one card per idea, with paragraphs, lists and columns."""
     if not concepts:
@@ -409,6 +571,7 @@ def render_lesson(L, lessons, phases):
 {CODE_CSS}  .ai-step {{ display: grid; gap: var(--space-sm); min-width: 0; }}
   .ai-step h3, .ai-step .do {{ margin: 0; }}
   .ai-list {{ margin: 0; padding-left: var(--space-md); display: grid; gap: var(--space-3xs); }}
+  .ai-list .mono, .ai-step .do .mono, .note .mono {{ overflow-wrap: anywhere; }}
   .ai-guide {{ display: grid; gap: var(--space-md); min-width: 0; }}
   .ai-refs {{ display: grid; gap: var(--space-sm); min-width: 0; }}
   .ai-cols {{ display: grid; gap: var(--space-sm); min-width: 0; grid-template-columns: minmax(0, 1fr); }}
@@ -457,6 +620,7 @@ def render_lesson(L, lessons, phases):
     <div class="card">{ul(L['done'], 'ai-list')}</div>
   </section>
 
+{practise_box(lid)}
   <section aria-labelledby="cheatH">
     <h2 id="cheatH">Cheat-sheet</h2>
     <ul class="cheat">
@@ -547,7 +711,7 @@ def render_index(phases, lessons):
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" href="../assets/img/logo.svg?v=1" type="image/svg+xml">
 <title>Agentic AI</title>
-<meta name="description" content="Agentic AI roadmap: LLM basics, LangChain agents, RAG, LangGraph, MCP, evals and production. 27 lessons, each an interactive explainer with a walkthrough and something to build.">
+<meta name="description" content="Agentic AI roadmap: LLM basics, LangChain agents, RAG, LangGraph, MCP, evals, production and AWS. {len(all_ids)} lessons, each an interactive explainer with a walkthrough and something to build.">
 <link rel="stylesheet" href="../assets/css/theme.css?v=20261122">
 <link rel="stylesheet" href="../assets/css/base.css?v=20261122">
 <link rel="stylesheet" href="../assets/css/hub.css?v=20261122">
@@ -568,7 +732,7 @@ def render_index(phases, lessons):
     <div>
       <p class="crumbs">Agentic AI / Python first / LangChain and LangGraph</p>
       <h1>Agentic AI</h1>
-      <p class="lede">Twenty-seven lessons, in build order: how a model reads a token, then agents with LangChain, RAG, LangGraph, MCP, evals and a deployed service. Each lesson is an interactive explainer with a walkthrough, something to try, and something to build.</p>
+      <p class="lede">{len(all_ids)} lessons, in build order: how a model reads a token, then agents with LangChain, RAG, LangGraph, MCP, evals, and agents deployed on AWS. Each lesson is an interactive explainer with a walkthrough, something to try, and something to build.</p>
     </div>
     <div class="stats">
       <div class="stat"><b>{len(all_ids)}</b><span>Lessons</span></div>
@@ -588,10 +752,11 @@ def render_index(phases, lessons):
   <section class="howto" aria-label="How to use">
     <div class="box"><h4>One lesson, one format</h4><p>Every lesson opens with a walkthrough, then a try-it section, a build with a check after each step, a done-when list, a cheat-sheet and a quiz.</p></div>
     <div class="box"><h4>Build in order</h4><p>Each phase uses ideas from the one before, so go in order. The build steps mostly run offline; the few that need a model key say so.</p></div>
+    <div class="box"><h4>Then build without help</h4><p>The <a href="workshop.html">Agent workshop</a> has {len(PROBLEMS)} problems with acceptance tests that run offline, staged hints and reference solutions.</p></div>
   </section>
 
   <!-- Generated from tools/ai_lessons by tools/build_ai.py: edit the lesson files, not this page. -->
-  <footer>Code was run with Python, LangGraph 1.2, the MCP Python SDK, Chroma, FastAPI, Docker and .NET where a lesson says so.</footer>
+  <footer>Each lesson’s footer says what was run and with which versions. The newer steps were run with LangChain 1.5, LangGraph 1.2, the MCP Python SDK 2.3 and boto3 1.44, using a scripted model where a step needs a key; the .NET steps were written against the official documentation.</footer>
 </div>
 <script>
 const $ = id => document.getElementById(id);
@@ -648,6 +813,11 @@ def main():
         with open(path, 'w', encoding='utf-8') as f:
             f.write(render_lesson(L, lessons, phases))
         written.append(path)
+    ws = os.path.join(AI, 'workshop.html')
+    with open(ws, 'w', encoding='utf-8') as f:
+        f.write(render_workshop(lessons, phases))
+    written.append(ws)
+    written += copy_workshop_files()
     idx = os.path.join(AI, 'index.html')
     with open(idx, 'w', encoding='utf-8') as f:
         f.write(render_index(phases, lessons))

@@ -52,6 +52,7 @@ LESSON = {
                 ]),
             ]),
         ]),
+    ('ReAct, and the agent lifecycle', [('ul', ['The loop in this lesson is called **ReAct** (reason, then act): the model reasons, calls a tool, reads the result (the observation), and repeats until it can answer.', 'Around the loop sits the lifecycle: load instructions, tools and memory; optionally plan; run the loop; save state; stop on an answer, a limit or a request for a person; then log and evaluate the run (AI20, AI21).'])]),
     ],
     'build_intro': 'Steps 1 and 2 run offline with a scripted fake model. Steps 3 and 4 need an API key. Create one folder, and reuse `orders.py` from AI4.',
     'steps': [
@@ -123,10 +124,12 @@ except RuntimeError as e:
         },
         {
             'title': 'Step 3: The same loop with a real model',
-            'do': 'Create `real_loop.py`. Replace the fake model with the provider SDK and the tool list from AI4. The real API wants tool results inside a user message as `tool_result` blocks, so the append is different. Replace the append line in `run_agent` with this block when you use the real model.',
-            'code': '''from anthropic import Anthropic
+            'do': 'Create `real_loop.py`. The shape is the same as step 1, with two rules the API enforces: keep the model’s turn exactly as it came back, and answer **every** tool call it made. A reply can ask for several tools at once, so loop over all `tool_use` blocks and send every result back in one message, each with its own id.',
+            'code': """from anthropic import Anthropic
+from orders import get_order_status
 
 client = Anthropic()  # reads ANTHROPIC_API_KEY from the environment
+TOOLS = {"get_order_status": get_order_status}
 TOOLS_SPEC = [{
     "name": "get_order_status",
     "description": "Look up the shipping status of a customer order by its order ID.",
@@ -137,28 +140,31 @@ TOOLS_SPEC = [{
     },
 }]
 
-def real_model(messages):
-    reply = client.messages.create(
-        model="your-model-name", max_tokens=500, tools=TOOLS_SPEC, messages=messages,
-    )
-    if reply.stop_reason == "tool_use":
-        block = next(b for b in reply.content if b.type == "tool_use")
-        return {"tool": block.name, "args": block.input, "id": block.id, "raw": reply.content}
-    return {"text": "".join(b.text for b in reply.content if b.type == "text")}
+def run_agent_real(question, max_steps=5):
+    messages = [{"role": "user", "content": question}]
+    for step in range(1, max_steps + 1):
+        reply = client.messages.create(
+            model="your-model-name", max_tokens=500, tools=TOOLS_SPEC, messages=messages,
+        )
+        messages.append({"role": "assistant", "content": reply.content})   # keep the model's turn as-is
+        if reply.stop_reason != "tool_use":
+            return "".join(b.text for b in reply.content if b.type == "text")
+        results = []
+        for block in reply.content:            # a reply can ask for several tools at once
+            if block.type == "tool_use":
+                output = TOOLS[block.name](**block.input)
+                print(f"step {step}: {block.name}({block.input}) -> {output}")
+                results.append({"type": "tool_result", "tool_use_id": block.id, "content": output})
+        messages.append({"role": "user", "content": results})               # every result, in one message
+    raise RuntimeError("stopped: max_steps reached")
 
-# inside run_agent, replace the append line with:
-#   if "id" in decision:
-#       messages.append({"role": "assistant", "content": decision["raw"]})
-#       messages.append({"role": "user", "content": [
-#           {"type": "tool_result", "tool_use_id": decision["id"], "content": result}]})
-#   else:
-#       messages.append({"role": "tool", "content": result})
-
-print(run_agent("Where is order 1042?", model=real_model))''',
-            'expect': 'The same shape as step 1: one tool step, then a final answer that uses the status from `orders.py`.',
+if __name__ == "__main__":
+    print(run_agent_real("Where are orders 1042 and 1043?"))
+""",
+            'expect': 'Usually one line per order (the model often asks for both in the same turn), then one sentence about both orders. Two model calls in total.',
             'checks': [
-                'Ask about an unknown order, such as 9999. The loop should still finish with a sentence to the user.',
-                'Inside `run_agent`, print `len(messages)` just before the final answer is returned. It should be 1 + 2 per tool step.',
+                'Print `len(messages)` before returning. Count: question, the model’s turn, the results, the final answer.',
+                'Remove the `for` loop and handle only the first `tool_use` block. Ask about two orders and read the error the API returns about a missing `tool_result`.',
             ],
         },
         {
@@ -190,11 +196,33 @@ print(result["messages"][-1].content)''',
                 'Set `recursion_limit` to 2 and ask a question that needs a tool. Read the error: it is a GraphRecursionError raised at your `agent.invoke` line. Note which config key it names.',
             ],
         },
+        {
+            'title': 'Step 5: Limits as middleware',
+            'do': 'In LangChain 1.x, limits, retries, summaries and approvals plug into `create_agent` as **middleware**: hooks that run around each model and tool call. Add two limits to the agent from step 4, so a stuck model cannot run up a bill.',
+            'code': """from langchain.agents import create_agent
+from langchain.agents.middleware import ModelCallLimitMiddleware, ToolCallLimitMiddleware
+
+agent = create_agent(
+    model="anthropic:your-model-name",
+    tools=[get_order_status],
+    system_prompt="You answer order questions. Use the tool. Never guess a status.",
+    middleware=[
+        ModelCallLimitMiddleware(run_limit=4, exit_behavior="end"),   # at most 4 model calls per question
+        ToolCallLimitMiddleware(tool_name="get_order_status", run_limit=3),
+    ],
+)""",
+            'expect': 'Normal questions behave exactly as in step 4. With a model that keeps calling the tool, the fourth tool call gets the message `Tool call limit exceeded`, and the run ends with `Model call limits exceeded: run limit (4/4)` instead of looping.',
+            'checks': [
+                'Compare with step 2: which of your hand-written guards does each middleware replace?',
+                'Look up `ToolRetryMiddleware` and `ModelFallbackMiddleware` in the LangChain docs. Decide which failure each one handles.',
+            ],
+        },
     ],
     'done': [
         'Your guarded loop (step 2) stops on a final answer, a step limit, and a repeated call.',
         'You can name the four ways a loop ends, and which one you would log in production.',
         'You ran `create_agent` and printed its messages, so you can see the same loop inside it.',
+        'Your real-model loop answers every tool call in a reply, and your agent has call limits as middleware.',
         'You can explain why the message list grows every turn, and what that means for AI7.',
     ],
     'cheat': [
@@ -210,5 +238,5 @@ print(result["messages"][-1].content)''',
         ('Why must a tool error go back to the model as a message?', 'The model can only fix what it can see. An exception that stops the loop hides the problem, and a swallowed error makes the model repeat the call.'),
         ('What does create_agent give you, and what does it hide?', 'It gives you the loop, tested and ready. It hides the per-turn decisions, so you need to print the messages to understand a run.'),
     ],
-    'sources': 'Built for the Notion AI tracker, AI5 "The agent loop". Loop structure follows the tool-calling pattern in provider docs and LangChain’s create_agent (version 1). Check the current parameter names, especially recursion_limit, in the LangChain and LangGraph docs before you run the steps.',
+    'sources': 'Sources: Anthropic tool-use documentation; LangChain create_agent and middleware documentation (version 1). Loop structure follows the tool-calling pattern in provider docs and LangChain’s create_agent (version 1). Versions tested: langchain 1.5, langgraph 1.2, anthropic 2.14, with a scripted model and a stubbed client in place of real calls.',
 }

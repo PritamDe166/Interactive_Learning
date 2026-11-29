@@ -1,3 +1,5 @@
+from ai_lessons._snip import snip
+
 """Generated from the hand-built page; edit here, then run tools/build_ai.py."""
 LESSON = {'crumb': 'AI1, Phase 1: LLM foundations',
  'summary': "What a large language model actually does, from an agent builder's point of view: tokens, the "
@@ -28,7 +30,8 @@ LESSON = {'crumb': 'AI1, Phase 1: LLM foundations',
                   'The context window is the model’s working memory: instructions, history, tool results and '
                   'the answer all share it.',
                   'Sampling decides how the next token is picked. Low temperature is repeatable; high '
-                  'temperature is varied.'])])],
+                  'temperature is varied.'])]),
+ ('Choosing a model', [('ul', ['**Closed-weight** families such as Claude (Anthropic), GPT (OpenAI) and Gemini (Google) are called over an API. **Open-weight** families such as Llama (Meta), Qwen and DeepSeek can also be downloaded and run on your own hardware.', 'Within a family, bigger models reason better but are slower and cost more. Many agent systems send easy steps to a small model and hard ones to a large one (AI23).', '**Ollama** runs open models on your own machine: free, private and offline, with speed and quality limited by your hardware.', '**Prompting** changes what you ask; **RAG** gives the model your facts at question time (Phase 3); **fine-tuning** changes the weights to learn a style or a format. Try them in that order: most problems that look like fine-tuning problems are prompt or retrieval problems.'])])],
  'build_intro': 'Build `budget.py` in one file. Each step runs offline, with no API key, and ends with a '
                 'self-check.',
  'steps': [{'title': 'Step 1: Estimate tokens',
@@ -74,7 +77,8 @@ LESSON = {'crumb': 'AI1, Phase 1: LLM foundations',
                     '        print("first window that fails:", window)\n'
                     '        break',
             'expect': 'The first window size, going down from 3,000 in steps of 50, where the messages no longer fit. With this text it is around 1,150 tokens.',
-            'checks': ['Decide which message you would trim first, and write down why.']}],
+            'checks': ['Decide which message you would trim first, and write down why.']},
+ {'title': 'Step 5: Run a model on your own machine', 'do': 'Install Ollama from ollama.com, pull a small open model, and call it through the same LangChain interface you will use with hosted models in AI3. Nothing leaves your machine and nothing is billed.', 'code': snip('ai01/local_model.py'), 'expect': 'One sentence about tokens, then a dictionary of token counts. It is slower than a hosted model on most laptops, and the first call waits while the model loads.', 'checks': ['Ask the same question at temperature 0 and at 1 three times each. Compare with the sampling demo above.', 'Change `qwen3` to a larger model your machine can hold and compare the answer and the time taken.']}],
  'cheat': [['The agent ignores a rule from early in the chat',
             'Check the window: old text may have been cut or pushed out'],
            ['Two runs of the same prompt give different answers',
@@ -102,6 +106,6 @@ LESSON = {'crumb': 'AI1, Phase 1: LLM foundations',
  'done': ['The three self-checks pass.',
           'You can explain the difference between a token and a word.',
           'You know the window is shared by instructions, history, tool results and the answer.'],
- 'sources': 'Built from the AI tracker, Phase 1 “How LLMs work” (Notion). Concepts follow the usual '
+ 'sources': 'Concepts follow the usual '
             'tokenisation, context-window and sampling descriptions in provider documentation; the '
             'probabilities on this page are invented for teaching.'}

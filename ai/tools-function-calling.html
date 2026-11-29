@@ -32,8 +32,8 @@
     font: 400 13.5px/1.7 var(--mono); white-space: pre; tab-size: 4; font-variant-ligatures: none; color: var(--code-ink); background: transparent; }
   .ai-pre:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
   /* Walkthrough diagram: full width on desktop; on phones it keeps a readable size and scrolls sideways. */
-  .ai-story-svg { display: block; width: 100%; height: auto; }
-  @media (max-width: 560px) { .ai-story-scroll { overflow-x: auto; } .ai-story-svg { min-width: 620px; } }
+  .ai-story-svg.diagram { display: block; width: 100%; height: auto; min-width: 0; }
+  @media (max-width: 560px) { .ai-story-scroll { overflow-x: auto; } .ai-story-svg.diagram { min-width: 620px; } }
   /* Try-it labs (tools/ai_lessons/labs.py): controls on the left, the live result on the right. */
   .lab-grid { display: grid; gap: var(--space-md); margin-top: var(--space-md); min-width: 0; }
   @media (min-width: 900px) { .lab-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
@@ -79,6 +79,7 @@
   .ai-step { display: grid; gap: var(--space-sm); min-width: 0; }
   .ai-step h3, .ai-step .do { margin: 0; }
   .ai-list { margin: 0; padding-left: var(--space-md); display: grid; gap: var(--space-3xs); }
+  .ai-list .mono, .ai-step .do .mono, .note .mono { overflow-wrap: anywhere; }
   .ai-guide { display: grid; gap: var(--space-md); min-width: 0; }
   .ai-refs { display: grid; gap: var(--space-sm); min-width: 0; }
   .ai-cols { display: grid; gap: var(--space-sm); min-width: 0; grid-template-columns: minmax(0, 1fr); }
@@ -96,6 +97,7 @@
 <summary>AI pages</summary>
 <nav aria-label="AI pages">
 <a class="wb-road" href="index.html">AI roadmap</a>
+<a class="wb-road" href="workshop.html">Agent workshop</a>
 <details class="wb-g"><summary>Phase 1: LLM foundations</summary><ul>
 <li><a href="llm-fundamentals.html"><span class="t">How LLMs work</span><span class="n">AI1</span></a></li>
 <li><a href="prompting-structured-output.html"><span class="t">Prompting &amp; structured output</span><span class="n">AI2</span></a></li>
@@ -133,6 +135,7 @@
 <li><a href="serving-ai-app.html"><span class="t">Serving an AI app</span><span class="n">AI22</span></a></li>
 <li><a href="cost-latency.html"><span class="t">Cost &amp; latency</span><span class="n">AI23</span></a></li>
 <li><a href="deploying-aws.html"><span class="t">Deploying on AWS</span><span class="n">AI24</span></a></li>
+<li><a href="agents-on-aws.html"><span class="t">Agents on AWS: Bedrock &amp; AgentCore</span><span class="n">AI28</span></a></li>
 <li><a href="ai-system-design-interview.html"><span class="t">AI system design interview</span><span class="n">AI25</span></a></li>
 </ul></details>
 <details class="wb-g"><summary>Phase 8: Build</summary><ul>
@@ -145,7 +148,7 @@
 <li><a href="../aws-cloud-practitioner/index.html">AWS<span class="n">100</span></a></li>
 <li><a href="../python-fundamentals/index.html">Python<span class="n">20</span></a></li>
 <li><a href="index.html">Angular<span class="n">15</span></a></li>
-<li><a href="index.html" aria-current="true">AI<span class="n">27</span></a></li></ul></nav>
+<li><a href="index.html" aria-current="true">AI<span class="n">28</span></a></li></ul></nav>
 </aside>
 <!-- shell:end -->
 
@@ -308,12 +311,44 @@
         <p class="note"><b>You should see.</b> <span class="mono">timeout check passed</span> appears after about half a second. The process still takes about ten seconds to exit, because the worker thread is joined at exit.</p>
         <ul class="ai-list"><li>The assert passes. The slow call keeps running in its worker thread, so the script waits for it at exit. <span class="mono">shutdown(wait=False)</span> only stops the shutdown call from blocking; it does not stop the interpreter from waiting.</li><li>You can say what a real timeout value should depend on: the normal latency of that service.</li></ul>
       </article>
+      <article class="card ai-step">
+        <h3>Step 7: Several tool calls in one reply</h3>
+        <p class="do">Ask about two orders. The model often requests both look-ups in the same reply. Run every call and send one <span class="mono">ToolMessage</span> per call, each with the <span class="mono">tool_call_id</span> it answers, then call the model again. Install your provider package, set its key, and replace <span class="mono">your-model-name</span>; with no key, swap in the workshop’s <span class="mono">ScriptedModel</span>.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-k">from</span> langchain.chat_models <span class="t-k">import</span> init_chat_model</span>
+<span class="l"><span class="t-k">from</span> langchain_core.messages <span class="t-k">import</span> ToolMessage</span>
+<span class="l"><span class="t-k">from</span> langchain_core.tools <span class="t-k">import</span> tool</span>
+<span class="l"><span class="t-k">from</span> orders <span class="t-k">import</span> get_order_status <span class="t-k">as</span> lookup</span>
+<span class="l"></span>
+<span class="l"><span class="t-d">@tool</span></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">get_order_status</span>(order_id: <span class="t-b">str</span>) -&gt; <span class="t-b">str</span>:</span>
+<span class="l">    <span class="t-s">"""Look up the shipping status of a customer order by its order ID."""</span></span>
+<span class="l">    <span class="t-k">return</span> <span class="t-f">lookup</span>(order_id)</span>
+<span class="l"></span>
+<span class="l">TOOLS = {<span class="t-s">"get_order_status"</span>: get_order_status}</span>
+<span class="l">model = <span class="t-f">init_chat_model</span>(<span class="t-s">"anthropic:your-model-name"</span>, temperature=<span class="t-n">0</span>).<span class="t-f">bind_tools</span>([get_order_status])</span>
+<span class="l"></span>
+<span class="l">question = (<span class="t-s">"user"</span>, <span class="t-s">"Where are orders 1042 and 1043?"</span>)</span>
+<span class="l">reply = model.<span class="t-f">invoke</span>([question])</span>
+<span class="l"><span class="t-b">print</span>(<span class="t-b">len</span>(reply.tool_calls), <span class="t-s">"tool calls"</span>)                  <span class="t-c"># often 2: one per order, in one reply</span></span>
+<span class="l"></span>
+<span class="l">results = [<span class="t-f">ToolMessage</span>(content=TOOLS[call[<span class="t-s">"name"</span>]].<span class="t-f">invoke</span>(call[<span class="t-s">"args"</span>]), tool_call_id=call[<span class="t-s">"id"</span>])</span>
+<span class="l">           <span class="t-k">for</span> call <span class="t-k">in</span> reply.tool_calls]                    <span class="t-c"># one result per call, matched by id</span></span>
+<span class="l">final = model.<span class="t-f">invoke</span>([question, reply, *results])</span>
+<span class="l"><span class="t-b">print</span>(final.content)</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> <span class="mono">2 tool calls</span>, then one sentence covering both orders. If you send back only one result, the provider rejects the request because a call has no answer.</p>
+        <ul class="ai-list"><li>Print <span class="mono">reply.tool_calls</span> and match each <span class="mono">id</span> to the <span class="mono">ToolMessage</span> you built.</li><li>Run the calls concurrently with <span class="mono">asyncio.gather</span> over <span class="mono">ainvoke</span>. When does that matter?</li></ul>
+      </article>
     </div>
   </section>
 
   <section aria-labelledby="doneH">
     <h2 id="doneH">Done when</h2>
     <div class="card"><ul class="ai-list"><li>Your tool returns an error string for a bad ID, and the model explains it to the user.</li><li>You have seen the same tool defined with a dictionary schema and with <span class="mono">@tool</span>, and can say what each one generates.</li><li>You can explain why the model never runs your code itself, and what your loop must do with a tool call.</li><li>Every tool call in your code has a time limit.</li></ul></div>
+  </section>
+
+  <section aria-labelledby="practiseH">
+    <h2 id="practiseH">Practise without help</h2>
+    <div class="card ws-pointer"><p>Solve it on your own: a brief, acceptance tests that run offline, hints you open one at a time, and a reference solution.</p><ul class="ai-list"><li><a href="workshop.html#w2"><b>W2</b> An order agent from scratch</a></li></ul></div>
   </section>
 
   <section aria-labelledby="cheatH">
@@ -334,6 +369,7 @@
       <div class="card ai-ref"><h3>Who runs the tool</h3><ul><li>The model never executes anything. It returns a request, and your program decides whether to run it.</li><li>That is the safety boundary. You can check arguments, limit what runs, and log every call.</li><li>A tool result is data the model reads next. Keep it short and factual.</li></ul></div>
       <div class="card ai-ref"><h3>Errors and timeouts</h3><ul><li>A tool that fails should return an error <b>message</b>, not crash the loop. The model can then apologise, retry with other input, or ask the user.</li><li>A tool that hangs needs a time limit. Without one, the whole agent waits forever.</li><li>Log every tool call and its result, so a failure can be traced after the run.</li></ul></div>
       <div class="card ai-ref"><h3>Two ways to define a tool</h3><div class="ai-cols"><div class="ai-col"><h4>Provider SDK</h4><ul><li>A dictionary with name, description and input_schema</li><li>You write the loop that handles tool_use blocks yourself</li><li>Closest to what the API actually sends</li></ul></div><div class="ai-col"><h4>LangChain @tool</h4><ul><li>A Python function with a decorator; the docstring becomes the description</li><li>Type hints become the schema</li><li>Works with any LangChain chat model that supports tools</li></ul></div></div></div>
+      <div class="card ai-ref"><h3>Kinds of tools</h3><ul><li><b>Your own functions</b> (APIs, databases, files): your code runs them, as in this lesson.</li><li><b>Server-side tools</b> some providers run for you, such as web search or a code sandbox: you switch them on in the request, and the results come back in the reply.</li><li>If you run model-written code yourself, run it in a sandbox (a container with no network and no secrets), never in your application’s process.</li><li>A model can ask for <b>several tools in one reply</b>. Answer every call, each with its own id (step 7).</li></ul></div>
     </div>
   </section>
 

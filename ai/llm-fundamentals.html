@@ -32,8 +32,8 @@
     font: 400 13.5px/1.7 var(--mono); white-space: pre; tab-size: 4; font-variant-ligatures: none; color: var(--code-ink); background: transparent; }
   .ai-pre:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
   /* Walkthrough diagram: full width on desktop; on phones it keeps a readable size and scrolls sideways. */
-  .ai-story-svg { display: block; width: 100%; height: auto; }
-  @media (max-width: 560px) { .ai-story-scroll { overflow-x: auto; } .ai-story-svg { min-width: 620px; } }
+  .ai-story-svg.diagram { display: block; width: 100%; height: auto; min-width: 0; }
+  @media (max-width: 560px) { .ai-story-scroll { overflow-x: auto; } .ai-story-svg.diagram { min-width: 620px; } }
   /* Try-it labs (tools/ai_lessons/labs.py): controls on the left, the live result on the right. */
   .lab-grid { display: grid; gap: var(--space-md); margin-top: var(--space-md); min-width: 0; }
   @media (min-width: 900px) { .lab-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
@@ -79,6 +79,7 @@
   .ai-step { display: grid; gap: var(--space-sm); min-width: 0; }
   .ai-step h3, .ai-step .do { margin: 0; }
   .ai-list { margin: 0; padding-left: var(--space-md); display: grid; gap: var(--space-3xs); }
+  .ai-list .mono, .ai-step .do .mono, .note .mono { overflow-wrap: anywhere; }
   .ai-guide { display: grid; gap: var(--space-md); min-width: 0; }
   .ai-refs { display: grid; gap: var(--space-sm); min-width: 0; }
   .ai-cols { display: grid; gap: var(--space-sm); min-width: 0; grid-template-columns: minmax(0, 1fr); }
@@ -125,6 +126,7 @@
 <summary>AI pages</summary>
 <nav aria-label="AI pages">
 <a class="wb-road" href="index.html">AI roadmap</a>
+<a class="wb-road" href="workshop.html">Agent workshop</a>
 <details class="wb-g" open><summary>Phase 1: LLM foundations</summary><ul>
 <li><a href="llm-fundamentals.html" aria-current="page"><span class="t">How LLMs work</span><span class="n">AI1</span></a></li>
 <li><a href="prompting-structured-output.html"><span class="t">Prompting &amp; structured output</span><span class="n">AI2</span></a></li>
@@ -162,6 +164,7 @@
 <li><a href="serving-ai-app.html"><span class="t">Serving an AI app</span><span class="n">AI22</span></a></li>
 <li><a href="cost-latency.html"><span class="t">Cost &amp; latency</span><span class="n">AI23</span></a></li>
 <li><a href="deploying-aws.html"><span class="t">Deploying on AWS</span><span class="n">AI24</span></a></li>
+<li><a href="agents-on-aws.html"><span class="t">Agents on AWS: Bedrock &amp; AgentCore</span><span class="n">AI28</span></a></li>
 <li><a href="ai-system-design-interview.html"><span class="t">AI system design interview</span><span class="n">AI25</span></a></li>
 </ul></details>
 <details class="wb-g"><summary>Phase 8: Build</summary><ul>
@@ -174,7 +177,7 @@
 <li><a href="../aws-cloud-practitioner/index.html">AWS<span class="n">100</span></a></li>
 <li><a href="../python-fundamentals/index.html">Python<span class="n">20</span></a></li>
 <li><a href="index.html">Angular<span class="n">15</span></a></li>
-<li><a href="index.html" aria-current="true">AI<span class="n">27</span></a></li></ul></nav>
+<li><a href="index.html" aria-current="true">AI<span class="n">28</span></a></li></ul></nav>
 </aside>
 <!-- shell:end -->
 
@@ -297,6 +300,20 @@
         <p class="note"><b>You should see.</b> The first window size, going down from 3,000 in steps of 50, where the messages no longer fit. With this text it is around 1,150 tokens.</p>
         <ul class="ai-list"><li>Decide which message you would trim first, and write down why.</li></ul>
       </article>
+      <article class="card ai-step">
+        <h3>Step 5: Run a model on your own machine</h3>
+        <p class="do">Install Ollama from ollama.com, pull a small open model, and call it through the same LangChain interface you will use with hosted models in AI3. Nothing leaves your machine and nothing is billed.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-c"># once, in a terminal:  ollama pull qwen3      (Ollama serves it at http://localhost:11434)</span></span>
+<span class="l"><span class="t-c"># then:                 pip install langchain langchain-ollama</span></span>
+<span class="l"><span class="t-k">from</span> langchain.chat_models <span class="t-k">import</span> init_chat_model</span>
+<span class="l"></span>
+<span class="l">model = <span class="t-f">init_chat_model</span>(<span class="t-s">"ollama:qwen3"</span>, temperature=<span class="t-n">0</span>)      <span class="t-c"># same interface as any hosted model</span></span>
+<span class="l">reply = model.<span class="t-f">invoke</span>(<span class="t-s">"In one sentence, what is a token?"</span>)</span>
+<span class="l"><span class="t-b">print</span>(reply.content)</span>
+<span class="l"><span class="t-b">print</span>(reply.usage_metadata)                                 <span class="t-c"># tokens are counted locally too</span></span></code></pre></figure>
+        <p class="note"><b>You should see.</b> One sentence about tokens, then a dictionary of token counts. It is slower than a hosted model on most laptops, and the first call waits while the model loads.</p>
+        <ul class="ai-list"><li>Ask the same question at temperature 0 and at 1 three times each. Compare with the sampling demo above.</li><li>Change <span class="mono">qwen3</span> to a larger model your machine can hold and compare the answer and the time taken.</li></ul>
+      </article>
     </div>
   </section>
 
@@ -304,6 +321,7 @@
     <h2 id="doneH">Done when</h2>
     <div class="card"><ul class="ai-list"><li>The three self-checks pass.</li><li>You can explain the difference between a token and a word.</li><li>You know the window is shared by instructions, history, tool results and the answer.</li></ul></div>
   </section>
+
 
   <section aria-labelledby="cheatH">
     <h2 id="cheatH">Cheat-sheet</h2>
@@ -320,6 +338,7 @@
     <h2 id="refH">Reference</h2>
     <div class="ai-refs">
       <div class="card ai-ref"><h3>What the model does, and what it does not</h3><p>An LLM predicts the next token from the tokens before it. Chat, tools and reasoning are built on that single step.</p><ul><li>Tokens, not words, are what the model counts and bills.</li><li>The context window is the model’s working memory: instructions, history, tool results and the answer all share it.</li><li>Sampling decides how the next token is picked. Low temperature is repeatable; high temperature is varied.</li></ul></div>
+      <div class="card ai-ref"><h3>Choosing a model</h3><ul><li><b>Closed-weight</b> families such as Claude (Anthropic), GPT (OpenAI) and Gemini (Google) are called over an API. <b>Open-weight</b> families such as Llama (Meta), Qwen and DeepSeek can also be downloaded and run on your own hardware.</li><li>Within a family, bigger models reason better but are slower and cost more. Many agent systems send easy steps to a small model and hard ones to a large one (AI23).</li><li><b>Ollama</b> runs open models on your own machine: free, private and offline, with speed and quality limited by your hardware.</li><li><b>Prompting</b> changes what you ask; <b>RAG</b> gives the model your facts at question time (Phase 3); <b>fine-tuning</b> changes the weights to learn a style or a format. Try them in that order: most problems that look like fine-tuning problems are prompt or retrieval problems.</li></ul></div>
     </div>
   </section>
 
@@ -338,7 +357,7 @@
     </div>
   </section>
 
-  <footer>Built from the AI tracker, Phase 1 “How LLMs work” (Notion). Concepts follow the usual tokenisation, context-window and sampling descriptions in provider documentation; the probabilities on this page are invented for teaching.</footer>
+  <footer>Concepts follow the usual tokenisation, context-window and sampling descriptions in provider documentation; the probabilities on this page are invented for teaching.</footer>
 </div>
 
 <script>

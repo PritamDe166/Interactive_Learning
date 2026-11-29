@@ -32,8 +32,8 @@
     font: 400 13.5px/1.7 var(--mono); white-space: pre; tab-size: 4; font-variant-ligatures: none; color: var(--code-ink); background: transparent; }
   .ai-pre:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
   /* Walkthrough diagram: full width on desktop; on phones it keeps a readable size and scrolls sideways. */
-  .ai-story-svg { display: block; width: 100%; height: auto; }
-  @media (max-width: 560px) { .ai-story-scroll { overflow-x: auto; } .ai-story-svg { min-width: 620px; } }
+  .ai-story-svg.diagram { display: block; width: 100%; height: auto; min-width: 0; }
+  @media (max-width: 560px) { .ai-story-scroll { overflow-x: auto; } .ai-story-svg.diagram { min-width: 620px; } }
   /* Try-it labs (tools/ai_lessons/labs.py): controls on the left, the live result on the right. */
   .lab-grid { display: grid; gap: var(--space-md); margin-top: var(--space-md); min-width: 0; }
   @media (min-width: 900px) { .lab-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
@@ -79,6 +79,7 @@
   .ai-step { display: grid; gap: var(--space-sm); min-width: 0; }
   .ai-step h3, .ai-step .do { margin: 0; }
   .ai-list { margin: 0; padding-left: var(--space-md); display: grid; gap: var(--space-3xs); }
+  .ai-list .mono, .ai-step .do .mono, .note .mono { overflow-wrap: anywhere; }
   .ai-guide { display: grid; gap: var(--space-md); min-width: 0; }
   .ai-refs { display: grid; gap: var(--space-sm); min-width: 0; }
   .ai-cols { display: grid; gap: var(--space-sm); min-width: 0; grid-template-columns: minmax(0, 1fr); }
@@ -96,6 +97,7 @@
 <summary>AI pages</summary>
 <nav aria-label="AI pages">
 <a class="wb-road" href="index.html">AI roadmap</a>
+<a class="wb-road" href="workshop.html">Agent workshop</a>
 <details class="wb-g"><summary>Phase 1: LLM foundations</summary><ul>
 <li><a href="llm-fundamentals.html"><span class="t">How LLMs work</span><span class="n">AI1</span></a></li>
 <li><a href="prompting-structured-output.html"><span class="t">Prompting &amp; structured output</span><span class="n">AI2</span></a></li>
@@ -133,6 +135,7 @@
 <li><a href="serving-ai-app.html"><span class="t">Serving an AI app</span><span class="n">AI22</span></a></li>
 <li><a href="cost-latency.html"><span class="t">Cost &amp; latency</span><span class="n">AI23</span></a></li>
 <li><a href="deploying-aws.html"><span class="t">Deploying on AWS</span><span class="n">AI24</span></a></li>
+<li><a href="agents-on-aws.html"><span class="t">Agents on AWS: Bedrock &amp; AgentCore</span><span class="n">AI28</span></a></li>
 <li><a href="ai-system-design-interview.html"><span class="t">AI system design interview</span><span class="n">AI25</span></a></li>
 </ul></details>
 <details class="wb-g"><summary>Phase 8: Build</summary><ul>
@@ -145,7 +148,7 @@
 <li><a href="../aws-cloud-practitioner/index.html">AWS<span class="n">100</span></a></li>
 <li><a href="../python-fundamentals/index.html">Python<span class="n">20</span></a></li>
 <li><a href="index.html">Angular<span class="n">15</span></a></li>
-<li><a href="index.html" aria-current="true">AI<span class="n">27</span></a></li></ul></nav>
+<li><a href="index.html" aria-current="true">AI<span class="n">28</span></a></li></ul></nav>
 </aside>
 <!-- shell:end -->
 
@@ -312,12 +315,74 @@
         <p class="note"><b>You should see.</b> The first query returns d1 only. The paraphrase returns an empty list, so the refund document is missed. That is the case hybrid search and rewriting exist to cover.</p>
         <ul class="ai-list"><li>Pick two queries from your own notes: one with an exact name or code, one with a paraphrase. Run both methods on each.</li></ul>
       </article>
+      <article class="card ai-step">
+        <h3>Step 7: BM25, multi-query, HyDE and re-ranking</h3>
+        <p class="do">Put the three upgrades together. BM25 alone finds nothing for “money back”, because the documents say “refunds”. Multi-query and HyDE add phrasings in the documents’ own words, rank fusion merges the results, and a model re-ranks the shortlist. Install your provider package, set its key, and replace <span class="mono">your-model-name</span>; with no key, swap in the workshop’s <span class="mono">ScriptedModel</span>. Install <span class="mono">rank_bm25</span>.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-k">import</span> re</span>
+<span class="l"><span class="t-k">from</span> collections <span class="t-k">import</span> Counter</span>
+<span class="l"><span class="t-k">from</span> pydantic <span class="t-k">import</span> BaseModel</span>
+<span class="l"><span class="t-k">from</span> rank_bm25 <span class="t-k">import</span> BM25Okapi</span>
+<span class="l"><span class="t-k">from</span> langchain.chat_models <span class="t-k">import</span> init_chat_model</span>
+<span class="l"></span>
+<span class="l">DOCS = {<span class="t-s">"sku.md"</span>: <span class="t-s">"SKU-4471 has a special refund exception for damaged screens."</span>,</span>
+<span class="l">        <span class="t-s">"refunds.md"</span>: <span class="t-s">"Refunds take 5 working days to reach the original card."</span>,</span>
+<span class="l">        <span class="t-s">"returns.md"</span>: <span class="t-s">"You can return most items within 30 days of delivery."</span>,</span>
+<span class="l">        <span class="t-s">"shipping.md"</span>: <span class="t-s">"Shipping is free on orders over Rs 500."</span>}</span>
+<span class="l">names = <span class="t-b">list</span>(DOCS)</span>
+<span class="l">tokenize = <span class="t-k">lambda</span> t: re.<span class="t-f">findall</span>(<span class="t-s">r"[a-z0-9-]+"</span>, t.<span class="t-f">lower</span>())</span>
+<span class="l">bm25 = <span class="t-f">BM25Okapi</span>([<span class="t-f">tokenize</span>(DOCS[n]) <span class="t-k">for</span> n <span class="t-k">in</span> names])           <span class="t-c"># the standard keyword ranker</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">keyword_search</span>(query: <span class="t-b">str</span>, k: <span class="t-b">int</span> = <span class="t-n">3</span>) -&gt; <span class="t-b">list</span>[<span class="t-b">str</span>]:</span>
+<span class="l">    scores = bm25.<span class="t-f">get_scores</span>(<span class="t-f">tokenize</span>(query))</span>
+<span class="l">    <span class="t-k">return</span> [names[i] <span class="t-k">for</span> i <span class="t-k">in</span> <span class="t-b">sorted</span>(<span class="t-b">range</span>(<span class="t-b">len</span>(names)), key=<span class="t-k">lambda</span> i: -scores[i])[:k] <span class="t-k">if</span> scores[i] &gt; <span class="t-n">0</span>]</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">rrf</span>(rankings, k=<span class="t-n">60</span>):</span>
+<span class="l">    total = <span class="t-f">Counter</span>()</span>
+<span class="l">    <span class="t-k">for</span> ranking <span class="t-k">in</span> rankings:</span>
+<span class="l">        <span class="t-k">for</span> rank, name <span class="t-k">in</span> <span class="t-b">enumerate</span>(ranking, <span class="t-n">1</span>):</span>
+<span class="l">            total[name] += <span class="t-n">1</span> / (k + rank)</span>
+<span class="l">    <span class="t-k">return</span> [n <span class="t-k">for</span> n, _ <span class="t-k">in</span> total.<span class="t-f">most_common</span>()]</span>
+<span class="l"></span>
+<span class="l">model = <span class="t-f">init_chat_model</span>(<span class="t-s">"anthropic:your-model-name"</span>, temperature=<span class="t-n">0</span>)</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">class</span> <span class="t-f">Queries</span>(BaseModel):</span>
+<span class="l">    queries: <span class="t-b">list</span>[<span class="t-b">str</span>]</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">multi_query</span>(question: <span class="t-b">str</span>) -&gt; <span class="t-b">list</span>[<span class="t-b">str</span>]:</span>
+<span class="l">    <span class="t-s">"""Ask for rewrites, plus a hypothetical answer (HyDE): search with all of them, fuse the results."""</span></span>
+<span class="l">    alts = model.<span class="t-f">with_structured_output</span>(Queries).<span class="t-f">invoke</span>(</span>
+<span class="l">        <span class="t-s">f"Write 3 different search queries for: {question}"</span>).queries</span>
+<span class="l">    hyde = model.<span class="t-f">invoke</span>(<span class="t-s">f"Write one sentence a policy document might contain that answers: {question}"</span>).content</span>
+<span class="l">    <span class="t-k">return</span> <span class="t-f">rrf</span>([<span class="t-f">keyword_search</span>(q) <span class="t-k">for</span> q <span class="t-k">in</span> [question, *alts, hyde]])</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">class</span> <span class="t-f">Ranked</span>(BaseModel):</span>
+<span class="l">    best_first: <span class="t-b">list</span>[<span class="t-b">str</span>]</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">rerank</span>(question: <span class="t-b">str</span>, candidates: <span class="t-b">list</span>[<span class="t-b">str</span>], top: <span class="t-b">int</span> = <span class="t-n">2</span>) -&gt; <span class="t-b">list</span>[<span class="t-b">str</span>]:</span>
+<span class="l">    <span class="t-s">"""Re-rank: let a model read question and candidates together, which retrieval scores cannot."""</span></span>
+<span class="l">    listing = <span class="t-s">"\n"</span>.<span class="t-f">join</span>(<span class="t-s">f"{n}: {DOCS[n]}"</span> <span class="t-k">for</span> n <span class="t-k">in</span> candidates)</span>
+<span class="l">    order = model.<span class="t-f">with_structured_output</span>(Ranked).<span class="t-f">invoke</span>(</span>
+<span class="l">        <span class="t-s">f"Order these documents by how well they answer '{question}'. Return names only.\n{listing}"</span>).best_first</span>
+<span class="l">    <span class="t-k">return</span> [n <span class="t-k">for</span> n <span class="t-k">in</span> order <span class="t-k">if</span> n <span class="t-k">in</span> candidates][:top]</span>
+<span class="l"></span>
+<span class="l"><span class="t-b">print</span>(<span class="t-s">"bm25:"</span>, <span class="t-f">keyword_search</span>(<span class="t-s">"When do I get my money back?"</span>))</span>
+<span class="l">found = <span class="t-f">multi_query</span>(<span class="t-s">"When do I get my money back?"</span>)</span>
+<span class="l"><span class="t-b">print</span>(<span class="t-s">"multi-query + HyDE:"</span>, found)</span>
+<span class="l"><span class="t-b">print</span>(<span class="t-s">"re-ranked:"</span>, <span class="t-f">rerank</span>(<span class="t-s">"When do I get my money back?"</span>, found))</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> <span class="mono">bm25: []</span>, then a fused list led by <span class="mono">refunds.md</span>, then the re-ranked top two. The paraphrase that keyword search missed is found.</p>
+        <ul class="ai-list"><li>Run <span class="mono">keyword_search("SKU-4471 refund")</span> and confirm BM25 still wins on exact codes.</li><li>Count the model calls per question. Decide where you would spend them: rewrites, HyDE or re-ranking.</li></ul>
+      </article>
     </div>
   </section>
 
   <section aria-labelledby="doneH">
     <h2 id="doneH">Done when</h2>
     <div class="card"><ul class="ai-list"><li>You can explain why keyword and vector search fail on different queries.</li><li>Your fused ranking puts documents that score well in both lists at the top.</li><li>You have seen query rewriting and parent retrieval work, and can name what each costs.</li><li>You can say when re-ranking is worth its extra latency.</li></ul></div>
+  </section>
+
+  <section aria-labelledby="practiseH">
+    <h2 id="practiseH">Practise without help</h2>
+    <div class="card ws-pointer"><p>Solve it on your own: a brief, acceptance tests that run offline, hints you open one at a time, and a reference solution.</p><ul class="ai-list"><li><a href="workshop.html#w5"><b>W5</b> Hybrid search with rank fusion</a></li></ul></div>
   </section>
 
   <section aria-labelledby="cheatH">
@@ -335,6 +400,7 @@
     <h2 id="refH">Reference</h2>
     <div class="ai-refs">
       <div class="card ai-ref"><h3>Why one method is not enough, and what fixes it</h3><div class="ai-cols"><div class="ai-col"><h4>Keyword search</h4><ul><li>Exact: finds SKU-4471, a name or an error code</li><li>Blind to paraphrase: “money back” will not match “refund”</li></ul></div><div class="ai-col"><h4>Vector search</h4><ul><li>Meaning: finds “money back” when the text says “refunds”</li><li>Weak on exact codes and rare names, which embeddings blur</li></ul></div></div><p>Hybrid search keeps both strengths. The hard part is merging two lists whose scores are not comparable, which rank-based fusion solves.</p><ul><li><b>Reciprocal rank fusion</b> scores each document by 1 divided by (60 plus its rank) in each list, then adds the results. It uses ranks, so the scales do not matter.</li><li><b>Query rewriting</b> asks the model, or a rule, for a few phrasings of the question. Each phrasing searches, and the results are fused.</li><li><b>Re-ranking</b> scores the top results again with a stronger model. It is slower, so it runs on a short list only.</li><li><b>Parent retrieval</b> matches a small chunk for precision, then returns its larger parent section for context.</li></ul></div>
+      <div class="card ai-ref"><h3>Re-ranking, HyDE and multi-query</h3><ul><li><b>BM25</b> is the standard keyword ranker: it rewards rare words and does not over-reward repeated ones. Use it for the keyword side of hybrid search.</li><li><b>Multi-query</b> asks a model for several phrasings of the question and searches with each; <b>HyDE</b> searches with a hypothetical answer, which often uses the documents’ vocabulary.</li><li><b>Re-ranking</b> reads the question and each candidate together, which a vector or keyword score cannot. Dedicated cross-encoder re-rankers do this fast; a chat model can do it too, at a higher cost.</li></ul></div>
     </div>
   </section>
 

@@ -32,8 +32,8 @@
     font: 400 13.5px/1.7 var(--mono); white-space: pre; tab-size: 4; font-variant-ligatures: none; color: var(--code-ink); background: transparent; }
   .ai-pre:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
   /* Walkthrough diagram: full width on desktop; on phones it keeps a readable size and scrolls sideways. */
-  .ai-story-svg { display: block; width: 100%; height: auto; }
-  @media (max-width: 560px) { .ai-story-scroll { overflow-x: auto; } .ai-story-svg { min-width: 620px; } }
+  .ai-story-svg.diagram { display: block; width: 100%; height: auto; min-width: 0; }
+  @media (max-width: 560px) { .ai-story-scroll { overflow-x: auto; } .ai-story-svg.diagram { min-width: 620px; } }
   /* Try-it labs (tools/ai_lessons/labs.py): controls on the left, the live result on the right. */
   .lab-grid { display: grid; gap: var(--space-md); margin-top: var(--space-md); min-width: 0; }
   @media (min-width: 900px) { .lab-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
@@ -79,6 +79,7 @@
   .ai-step { display: grid; gap: var(--space-sm); min-width: 0; }
   .ai-step h3, .ai-step .do { margin: 0; }
   .ai-list { margin: 0; padding-left: var(--space-md); display: grid; gap: var(--space-3xs); }
+  .ai-list .mono, .ai-step .do .mono, .note .mono { overflow-wrap: anywhere; }
   .ai-guide { display: grid; gap: var(--space-md); min-width: 0; }
   .ai-refs { display: grid; gap: var(--space-sm); min-width: 0; }
   .ai-cols { display: grid; gap: var(--space-sm); min-width: 0; grid-template-columns: minmax(0, 1fr); }
@@ -96,6 +97,7 @@
 <summary>AI pages</summary>
 <nav aria-label="AI pages">
 <a class="wb-road" href="index.html">AI roadmap</a>
+<a class="wb-road" href="workshop.html">Agent workshop</a>
 <details class="wb-g"><summary>Phase 1: LLM foundations</summary><ul>
 <li><a href="llm-fundamentals.html"><span class="t">How LLMs work</span><span class="n">AI1</span></a></li>
 <li><a href="prompting-structured-output.html"><span class="t">Prompting &amp; structured output</span><span class="n">AI2</span></a></li>
@@ -133,6 +135,7 @@
 <li><a href="serving-ai-app.html"><span class="t">Serving an AI app</span><span class="n">AI22</span></a></li>
 <li><a href="cost-latency.html"><span class="t">Cost &amp; latency</span><span class="n">AI23</span></a></li>
 <li><a href="deploying-aws.html"><span class="t">Deploying on AWS</span><span class="n">AI24</span></a></li>
+<li><a href="agents-on-aws.html"><span class="t">Agents on AWS: Bedrock &amp; AgentCore</span><span class="n">AI28</span></a></li>
 <li><a href="ai-system-design-interview.html"><span class="t">AI system design interview</span><span class="n">AI25</span></a></li>
 </ul></details>
 <details class="wb-g"><summary>Phase 8: Build</summary><ul>
@@ -145,7 +148,7 @@
 <li><a href="../aws-cloud-practitioner/index.html">AWS<span class="n">100</span></a></li>
 <li><a href="../python-fundamentals/index.html">Python<span class="n">20</span></a></li>
 <li><a href="index.html">Angular<span class="n">15</span></a></li>
-<li><a href="index.html" aria-current="true">AI<span class="n">27</span></a></li></ul></nav>
+<li><a href="index.html" aria-current="true">AI<span class="n">28</span></a></li></ul></nav>
 </aside>
 <!-- shell:end -->
 
@@ -159,7 +162,7 @@
   <header>
     <p class="crumbs">AI16, Phase 4: Orchestration with LangGraph, a code guide</p>
     <h1>Agentic RAG</h1>
-    <ul class="lede"><li>Basic RAG retrieves once and hopes. Agentic RAG checks what came back and tries again when it is not good enough.</li><li>The loop has three decisions: is the context relevant, should the query change, and have we tried enough times.</li><li>You will build the loop as a LangGraph graph, with a grader and a rewriter. Both are rules here, so every step runs offline.</li></ul>
+    <ul class="lede"><li>Basic RAG retrieves once and hopes. Agentic RAG checks what came back and tries again when it is not good enough.</li><li>The loop has three decisions: is the context relevant, should the query change, and have we tried enough times.</li><li>You will build the loop as a LangGraph graph with a rule-based grader and rewriter, then offer retrieval to a model as a tool and let a model grade the results.</li></ul>
   </header>
 
   <section aria-labelledby="storyH">
@@ -184,7 +187,7 @@
 
   <section aria-labelledby="buildH">
     <h2 class="stage-title" id="buildH">Build it</h2>
-    <div class="stage-kind">Install the package first: <span class="mono">pip install langgraph</span>. Build <span class="mono">agentic_rag.py</span> in one file, one step at a time. The grader and the rewriter are rules, so the loop runs offline. Swap in model calls once the graph is right.</div>
+    <div class="stage-kind">Install the package first: <span class="mono">pip install langgraph</span>. Build <span class="mono">agentic_rag.py</span> in one file, one step at a time. Steps 1 to 4 run offline, with rules as the grader and rewriter; step 5 uses a model for both.</div>
     <div class="ai-guide">
       <article class="card ai-step">
         <h3>Step 1: Retrieve, grade, and answer</h3>
@@ -332,12 +335,86 @@
         <p class="note"><b>You should see.</b> The question succeeds on the first try, so the bad rule never runs. Run the next check to see the damage.</p>
         <ul class="ai-list"><li>Predict the attempts for the query <span class="mono">refunds</span> alone, then run it. The grader rejects it, the rewrite changes it to <span class="mono">returns</span>, and the loop gives up after 3 attempts. Write down what a rewrite should be checked against.</li></ul>
       </article>
+      <article class="card ai-step">
+        <h3>Step 5: Retrieval as a tool, graded by a model</h3>
+        <p class="do">Offer retrieval to the model <b>as a tool</b>, so it decides when to search, and let a model grade what comes back. Not relevant: rewrite the question and search again, up to a limit. This is the corrective loop from steps 1 to 3, with models instead of rules. Install <span class="mono">langchain</span> and a provider package (for example <span class="mono">langchain-anthropic</span>), set your key, and put a model name from your provider’s list in place of <span class="mono">your-model-name</span>. No key yet? Swap in the workshop’s <span class="mono">ScriptedModel</span>.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-k">from</span> typing <span class="t-k">import</span> Literal</span>
+<span class="l"><span class="t-k">from</span> pydantic <span class="t-k">import</span> BaseModel</span>
+<span class="l"><span class="t-k">from</span> langchain.chat_models <span class="t-k">import</span> init_chat_model</span>
+<span class="l"><span class="t-k">from</span> langchain_core.messages <span class="t-k">import</span> HumanMessage</span>
+<span class="l"><span class="t-k">from</span> langchain_core.tools <span class="t-k">import</span> tool</span>
+<span class="l"><span class="t-k">from</span> langgraph.graph <span class="t-k">import</span> StateGraph, MessagesState, START, END</span>
+<span class="l"><span class="t-k">from</span> langgraph.prebuilt <span class="t-k">import</span> ToolNode, tools_condition</span>
+<span class="l"></span>
+<span class="l">DOCS = {<span class="t-s">"policy.md"</span>: <span class="t-s">"Refunds take 5 business days to reach the original card."</span>,</span>
+<span class="l">        <span class="t-s">"shipping.md"</span>: <span class="t-s">"Shipping is free on orders over 50 dollars."</span>}</span>
+<span class="l"></span>
+<span class="l"><span class="t-d">@tool</span></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">search_docs</span>(query: <span class="t-b">str</span>) -&gt; <span class="t-b">str</span>:</span>
+<span class="l">    <span class="t-s">"""Search the help-centre documents. Use for any question about policy."""</span></span>
+<span class="l">    hits = [<span class="t-s">f"[{name}] {text}"</span> <span class="t-k">for</span> name, text <span class="t-k">in</span> DOCS.<span class="t-f">items</span>()</span>
+<span class="l">            <span class="t-k">if</span> <span class="t-b">any</span>(w <span class="t-k">in</span> text.<span class="t-f">lower</span>() <span class="t-k">for</span> w <span class="t-k">in</span> query.<span class="t-f">lower</span>().<span class="t-f">split</span>() <span class="t-k">if</span> <span class="t-b">len</span>(w) &gt; <span class="t-n">3</span>)]</span>
+<span class="l">    <span class="t-k">return</span> <span class="t-s">"\n"</span>.<span class="t-f">join</span>(hits) <span class="t-k">or</span> <span class="t-s">"no matches"</span></span>
+<span class="l"></span>
+<span class="l">model = <span class="t-f">init_chat_model</span>(<span class="t-s">"anthropic:your-model-name"</span>, temperature=<span class="t-n">0</span>)</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">class</span> <span class="t-f">Grade</span>(BaseModel):</span>
+<span class="l">    <span class="t-s">"""Whether the retrieved text answers the question."""</span></span>
+<span class="l">    relevant: Literal[<span class="t-s">"yes"</span>, <span class="t-s">"no"</span>]</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">agent</span>(state: MessagesState) -&gt; <span class="t-b">dict</span>:          <span class="t-c"># decides: search, or answer directly</span></span>
+<span class="l">    <span class="t-k">return</span> {<span class="t-s">"messages"</span>: [model.<span class="t-f">bind_tools</span>([search_docs]).<span class="t-f">invoke</span>(state[<span class="t-s">"messages"</span>])]}</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">grade</span>(state: MessagesState) -&gt; <span class="t-b">str</span>:            <span class="t-c"># routes after every search</span></span>
+<span class="l">    question, found = state[<span class="t-s">"messages"</span>][<span class="t-n">0</span>].content, state[<span class="t-s">"messages"</span>][-<span class="t-n">1</span>].content</span>
+<span class="l">    tries = <span class="t-b">sum</span>(<span class="t-n">1</span> <span class="t-k">for</span> m <span class="t-k">in</span> state[<span class="t-s">"messages"</span>] <span class="t-k">if</span> m.<span class="t-b">type</span> == <span class="t-s">"tool"</span>)</span>
+<span class="l">    verdict = model.<span class="t-f">with_structured_output</span>(Grade).<span class="t-f">invoke</span>(</span>
+<span class="l">        <span class="t-s">f"Question: {question}\nRetrieved: {found}\nDoes the text answer the question?"</span>)</span>
+<span class="l">    <span class="t-k">if</span> verdict.relevant == <span class="t-s">"yes"</span>:</span>
+<span class="l">        <span class="t-k">return</span> <span class="t-s">"answer"</span></span>
+<span class="l">    <span class="t-k">return</span> <span class="t-s">"rewrite"</span> <span class="t-k">if</span> tries &lt; <span class="t-n">3</span> <span class="t-k">else</span> <span class="t-s">"give_up"</span>   <span class="t-c"># the retry limit</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">rewrite</span>(state: MessagesState) -&gt; <span class="t-b">dict</span>:</span>
+<span class="l">    better = model.<span class="t-f">invoke</span>(<span class="t-s">f"Rewrite this as a search query with the words a policy document would use: "</span></span>
+<span class="l">                          <span class="t-s">f"{state['messages'][0].content}"</span>).content</span>
+<span class="l">    <span class="t-k">return</span> {<span class="t-s">"messages"</span>: [<span class="t-f">HumanMessage</span>(<span class="t-s">f"Search again with: {better}"</span>)]}</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">answer</span>(state: MessagesState) -&gt; <span class="t-b">dict</span>:</span>
+<span class="l">    reply = model.<span class="t-f">invoke</span>(<span class="t-s">f"Answer from this text only and cite the file in brackets.\n"</span></span>
+<span class="l">                         <span class="t-s">f"Question: {state['messages'][0].content}\nText: {state['messages'][-1].content}"</span>)</span>
+<span class="l">    <span class="t-k">return</span> {<span class="t-s">"messages"</span>: [reply]}</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">give_up</span>(state: MessagesState) -&gt; <span class="t-b">dict</span>:</span>
+<span class="l">    <span class="t-k">return</span> {<span class="t-s">"messages"</span>: [(<span class="t-s">"ai"</span>, <span class="t-s">"I could not find that in the documents."</span>)]}</span>
+<span class="l"></span>
+<span class="l">g = <span class="t-f">StateGraph</span>(MessagesState)</span>
+<span class="l"><span class="t-k">for</span> name, fn <span class="t-k">in</span> [(<span class="t-s">"agent"</span>, agent), (<span class="t-s">"rewrite"</span>, rewrite), (<span class="t-s">"answer"</span>, answer), (<span class="t-s">"give_up"</span>, give_up)]:</span>
+<span class="l">    g.<span class="t-f">add_node</span>(name, fn)</span>
+<span class="l">g.<span class="t-f">add_node</span>(<span class="t-s">"search"</span>, <span class="t-f">ToolNode</span>([search_docs]))</span>
+<span class="l">g.<span class="t-f">add_edge</span>(START, <span class="t-s">"agent"</span>)</span>
+<span class="l">g.<span class="t-f">add_conditional_edges</span>(<span class="t-s">"agent"</span>, tools_condition, {<span class="t-s">"tools"</span>: <span class="t-s">"search"</span>, END: END})</span>
+<span class="l">g.<span class="t-f">add_conditional_edges</span>(<span class="t-s">"search"</span>, grade, {<span class="t-s">"answer"</span>: <span class="t-s">"answer"</span>, <span class="t-s">"rewrite"</span>: <span class="t-s">"rewrite"</span>, <span class="t-s">"give_up"</span>: <span class="t-s">"give_up"</span>})</span>
+<span class="l">g.<span class="t-f">add_edge</span>(<span class="t-s">"rewrite"</span>, <span class="t-s">"agent"</span>)</span>
+<span class="l">g.<span class="t-f">add_edge</span>(<span class="t-s">"answer"</span>, END)</span>
+<span class="l">g.<span class="t-f">add_edge</span>(<span class="t-s">"give_up"</span>, END)</span>
+<span class="l">app = g.<span class="t-f">compile</span>()</span>
+<span class="l"></span>
+<span class="l">out = app.<span class="t-f">invoke</span>({<span class="t-s">"messages"</span>: [(<span class="t-s">"user"</span>, <span class="t-s">"When do I get my money back?"</span>)]})</span>
+<span class="l"><span class="t-b">print</span>(out[<span class="t-s">"messages"</span>][-<span class="t-n">1</span>].content)</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> “When do I get my money back?” finds nothing at first (the documents say “refunds”). The grader says no, the rewrite asks for refunds, the second search hits <span class="mono">policy.md</span>, and the answer cites it. A question the documents cannot answer ends with “I could not find that in the documents.” after three searches.</p>
+        <ul class="ai-list"><li>Ask “hello”. The model answers without searching: retrieval as a tool means it can choose not to.</li><li>Self-RAG goes one step further: grade the <b>answer</b> too (is it supported by the text?) and regenerate if not. Add that check after <span class="mono">answer</span>.</li></ul>
+      </article>
     </div>
   </section>
 
   <section aria-labelledby="doneH">
     <h2 id="doneH">Done when</h2>
     <div class="card"><ul class="ai-list"><li>Your graph retrieves, grades, and answers only from relevant context.</li><li>Your loop has a limit, and the limit produces an honest answer.</li><li>You have seen a rewrite that makes the query worse, and can say how to guard against it.</li><li>You can say which decision (grade, rewrite or limit) a model should make, and which can be a rule.</li></ul></div>
+  </section>
+
+  <section aria-labelledby="practiseH">
+    <h2 id="practiseH">Practise without help</h2>
+    <div class="card ws-pointer"><p>Solve it on your own: a brief, acceptance tests that run offline, hints you open one at a time, and a reference solution.</p><ul class="ai-list"><li><a href="workshop.html#w8"><b>W8</b> Corrective RAG that knows when to give up</a></li></ul></div>
   </section>
 
   <section aria-labelledby="cheatH">

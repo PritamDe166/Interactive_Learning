@@ -32,8 +32,8 @@
     font: 400 13.5px/1.7 var(--mono); white-space: pre; tab-size: 4; font-variant-ligatures: none; color: var(--code-ink); background: transparent; }
   .ai-pre:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
   /* Walkthrough diagram: full width on desktop; on phones it keeps a readable size and scrolls sideways. */
-  .ai-story-svg { display: block; width: 100%; height: auto; }
-  @media (max-width: 560px) { .ai-story-scroll { overflow-x: auto; } .ai-story-svg { min-width: 620px; } }
+  .ai-story-svg.diagram { display: block; width: 100%; height: auto; min-width: 0; }
+  @media (max-width: 560px) { .ai-story-scroll { overflow-x: auto; } .ai-story-svg.diagram { min-width: 620px; } }
   /* Try-it labs (tools/ai_lessons/labs.py): controls on the left, the live result on the right. */
   .lab-grid { display: grid; gap: var(--space-md); margin-top: var(--space-md); min-width: 0; }
   @media (min-width: 900px) { .lab-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
@@ -79,6 +79,7 @@
   .ai-step { display: grid; gap: var(--space-sm); min-width: 0; }
   .ai-step h3, .ai-step .do { margin: 0; }
   .ai-list { margin: 0; padding-left: var(--space-md); display: grid; gap: var(--space-3xs); }
+  .ai-list .mono, .ai-step .do .mono, .note .mono { overflow-wrap: anywhere; }
   .ai-guide { display: grid; gap: var(--space-md); min-width: 0; }
   .ai-refs { display: grid; gap: var(--space-sm); min-width: 0; }
   .ai-cols { display: grid; gap: var(--space-sm); min-width: 0; grid-template-columns: minmax(0, 1fr); }
@@ -96,6 +97,7 @@
 <summary>AI pages</summary>
 <nav aria-label="AI pages">
 <a class="wb-road" href="index.html">AI roadmap</a>
+<a class="wb-road" href="workshop.html">Agent workshop</a>
 <details class="wb-g"><summary>Phase 1: LLM foundations</summary><ul>
 <li><a href="llm-fundamentals.html"><span class="t">How LLMs work</span><span class="n">AI1</span></a></li>
 <li><a href="prompting-structured-output.html"><span class="t">Prompting &amp; structured output</span><span class="n">AI2</span></a></li>
@@ -133,6 +135,7 @@
 <li><a href="serving-ai-app.html"><span class="t">Serving an AI app</span><span class="n">AI22</span></a></li>
 <li><a href="cost-latency.html"><span class="t">Cost &amp; latency</span><span class="n">AI23</span></a></li>
 <li><a href="deploying-aws.html"><span class="t">Deploying on AWS</span><span class="n">AI24</span></a></li>
+<li><a href="agents-on-aws.html"><span class="t">Agents on AWS: Bedrock &amp; AgentCore</span><span class="n">AI28</span></a></li>
 <li><a href="ai-system-design-interview.html"><span class="t">AI system design interview</span><span class="n">AI25</span></a></li>
 </ul></details>
 <details class="wb-g"><summary>Phase 8: Build</summary><ul>
@@ -145,7 +148,7 @@
 <li><a href="../aws-cloud-practitioner/index.html">AWS<span class="n">100</span></a></li>
 <li><a href="../python-fundamentals/index.html">Python<span class="n">20</span></a></li>
 <li><a href="index.html">Angular<span class="n">15</span></a></li>
-<li><a href="index.html" aria-current="true">AI<span class="n">27</span></a></li></ul></nav>
+<li><a href="index.html" aria-current="true">AI<span class="n">28</span></a></li></ul></nav>
 </aside>
 <!-- shell:end -->
 
@@ -353,6 +356,11 @@
     <div class="card"><ul class="ai-list"><li>Your decorator records every span, including the failed ones, and re-raises errors.</li><li>You can rebuild a request tree from parent ids.</li><li>You can explain why percentiles beat averages for latency.</li><li>You can say what a silent error costs, and why traces must not hide them.</li></ul></div>
   </section>
 
+  <section aria-labelledby="practiseH">
+    <h2 id="practiseH">Practise without help</h2>
+    <div class="card ws-pointer"><p>Solve it on your own: a brief, acceptance tests that run offline, hints you open one at a time, and a reference solution.</p><ul class="ai-list"><li><a href="workshop.html#w12"><b>W12</b> A cost-capped router with fallback</a></li></ul></div>
+  </section>
+
   <section aria-labelledby="cheatH">
     <h2 id="cheatH">Cheat-sheet</h2>
     <ul class="cheat">
@@ -368,6 +376,7 @@
     <h2 id="refH">Reference</h2>
     <div class="ai-refs">
       <div class="card ai-ref"><h3>Spans, and what to record on each one</h3><div class="ai-cols"><div class="ai-col"><h4>Every span</h4><ul><li>Name, start time, duration, parent span</li><li>Status: ok or error, with the error message</li></ul></div><div class="ai-col"><h4>Model spans</h4><ul><li>Model name and version</li><li>Input and output tokens, so cost can be computed</li></ul></div></div><ul><li>Record inputs and outputs carefully: they can contain personal data (AI19). Redact before storing.</li><li>Keep the trace even when the call fails. An error is the most useful record.</li><li>Standard names help. OpenTelemetry defines GenAI attributes for model calls, so one tool can read another’s traces.</li></ul></div>
+      <div class="card ai-ref"><h3>Standard names and tracing platforms</h3><ul><li>OpenTelemetry’s GenAI conventions name the attributes so any backend can read them, for example <span class="mono">gen_ai.operation.name</span>, <span class="mono">gen_ai.request.model</span>, <span class="mono">gen_ai.provider.name</span>, <span class="mono">gen_ai.usage.input_tokens</span> and <span class="mono">gen_ai.usage.output_tokens</span>. Use these names on your own spans.</li><li><b>LangSmith</b>: set <span class="mono">LANGSMITH_TRACING=true</span> and <span class="mono">LANGSMITH_API_KEY</span>, and LangChain and LangGraph runs are traced with no code changes.</li><li><b>Langfuse</b> is an open-source alternative you can host yourself; it plugs into LangChain through a callback handler, or reads OpenTelemetry. Pick one platform and use it everywhere.</li></ul></div>
     </div>
   </section>
 

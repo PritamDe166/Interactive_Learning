@@ -1,3 +1,5 @@
+from ai_lessons._snip import snip
+
 LESSON = {
     'crumb': 'AI12, Phase 4: Orchestration with LangGraph, a code guide',
     'summary': 'Model an agent as a graph: state flows through nodes, edges decide the next node, and conditional routing and loops make the control flow visible and testable.',
@@ -34,7 +36,7 @@ LESSON = {
             ]),
         ]),
     ],
-    'build_intro': 'Install the package first: `pip install langgraph`. Build `graph_basics.py` in one file, one step at a time. Every step runs offline, because the nodes are plain Python functions.',
+    'build_intro': 'Install the package first: `pip install langgraph`. Build `graph_basics.py` in one file, one step at a time. Steps 1 to 6 run offline with plain Python functions as nodes; step 7 puts a real model in the graph.',
     'steps': [
         {
             'title': 'Step 1: A two-branch router',
@@ -197,6 +199,17 @@ print("node tests passed")''',
             'expect': '`node tests passed`.',
             'checks': [
                 'Add a test for the edge case: a question in capital letters, such as "REFUND". Does it route correctly?',
+            ],
+        },
+        {
+            'title': 'Step 7: Put a model in the graph',
+            'do': 'Everything so far used plain functions as nodes. A real agent graph has a **model node** that may ask for tools, a **tool node** that runs them, and a conditional edge between them. `MessagesState` holds the conversation and appends each node’s messages. Install `langchain` and a provider package (for example `langchain-anthropic`), set your key, and put a model name from your provider’s list in place of `your-model-name`. No key yet? Swap in the workshop’s `ScriptedModel`.',
+            'code': snip('ai12/model_graph.py'),
+            'expect': 'Three updates, one per node that ran: `model -> [the tool call]`, `tools -> shipped, arriving Thursday`, `model -> the final answer`. This is the loop from AI5, now as a graph you can extend.',
+            'checks': [
+                'Draw the graph: START, model, tools, and the edge back. Mark where `tools_condition` decides.',
+                'Add a node between `tools` and `model` that logs every tool result. What changed in the wiring, and what did not?',
+                'Compare with `create_agent` (AI5). It builds this same graph for you; build it yourself when you need nodes it does not have.',
             ],
         },
     ],

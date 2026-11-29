@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" href="../assets/img/logo.svg?v=1" type="image/svg+xml">
 <title>AI in .NET</title>
-<meta name="description" content="Build a .NET chat backend with Microsoft.Extensions.AI: one IChatClient interface, streamed to the browser as server-sent events, and ready to swap in a real provider.">
+<meta name="description" content="Build agents in .NET: one IChatClient interface for any provider, tools with automatic function calling, an agent with Microsoft Agent Framework, tools from any MCP server, and a reply streamed to the browser as server-sent events.">
 <link rel="stylesheet" href="../assets/css/theme.css?v=20261122">
 <link rel="stylesheet" href="../assets/css/base.css?v=20261122">
 <link rel="stylesheet" href="../assets/css/explainer.css?v=20261122">
@@ -32,8 +32,8 @@
     font: 400 13.5px/1.7 var(--mono); white-space: pre; tab-size: 4; font-variant-ligatures: none; color: var(--code-ink); background: transparent; }
   .ai-pre:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
   /* Walkthrough diagram: full width on desktop; on phones it keeps a readable size and scrolls sideways. */
-  .ai-story-svg { display: block; width: 100%; height: auto; }
-  @media (max-width: 560px) { .ai-story-scroll { overflow-x: auto; } .ai-story-svg { min-width: 620px; } }
+  .ai-story-svg.diagram { display: block; width: 100%; height: auto; min-width: 0; }
+  @media (max-width: 560px) { .ai-story-scroll { overflow-x: auto; } .ai-story-svg.diagram { min-width: 620px; } }
   /* Try-it labs (tools/ai_lessons/labs.py): controls on the left, the live result on the right. */
   .lab-grid { display: grid; gap: var(--space-md); margin-top: var(--space-md); min-width: 0; }
   @media (min-width: 900px) { .lab-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
@@ -79,6 +79,7 @@
   .ai-step { display: grid; gap: var(--space-sm); min-width: 0; }
   .ai-step h3, .ai-step .do { margin: 0; }
   .ai-list { margin: 0; padding-left: var(--space-md); display: grid; gap: var(--space-3xs); }
+  .ai-list .mono, .ai-step .do .mono, .note .mono { overflow-wrap: anywhere; }
   .ai-guide { display: grid; gap: var(--space-md); min-width: 0; }
   .ai-refs { display: grid; gap: var(--space-sm); min-width: 0; }
   .ai-cols { display: grid; gap: var(--space-sm); min-width: 0; grid-template-columns: minmax(0, 1fr); }
@@ -96,6 +97,7 @@
 <summary>AI pages</summary>
 <nav aria-label="AI pages">
 <a class="wb-road" href="index.html">AI roadmap</a>
+<a class="wb-road" href="workshop.html">Agent workshop</a>
 <details class="wb-g"><summary>Phase 1: LLM foundations</summary><ul>
 <li><a href="llm-fundamentals.html"><span class="t">How LLMs work</span><span class="n">AI1</span></a></li>
 <li><a href="prompting-structured-output.html"><span class="t">Prompting &amp; structured output</span><span class="n">AI2</span></a></li>
@@ -133,6 +135,7 @@
 <li><a href="serving-ai-app.html"><span class="t">Serving an AI app</span><span class="n">AI22</span></a></li>
 <li><a href="cost-latency.html"><span class="t">Cost &amp; latency</span><span class="n">AI23</span></a></li>
 <li><a href="deploying-aws.html"><span class="t">Deploying on AWS</span><span class="n">AI24</span></a></li>
+<li><a href="agents-on-aws.html"><span class="t">Agents on AWS: Bedrock &amp; AgentCore</span><span class="n">AI28</span></a></li>
 <li><a href="ai-system-design-interview.html"><span class="t">AI system design interview</span><span class="n">AI25</span></a></li>
 </ul></details>
 <details class="wb-g"><summary>Phase 8: Build</summary><ul>
@@ -145,7 +148,7 @@
 <li><a href="../aws-cloud-practitioner/index.html">AWS<span class="n">100</span></a></li>
 <li><a href="../python-fundamentals/index.html">Python<span class="n">20</span></a></li>
 <li><a href="index.html">Angular<span class="n">15</span></a></li>
-<li><a href="index.html" aria-current="true">AI<span class="n">27</span></a></li></ul></nav>
+<li><a href="index.html" aria-current="true">AI<span class="n">28</span></a></li></ul></nav>
 </aside>
 <!-- shell:end -->
 
@@ -159,7 +162,7 @@
   <header>
     <p class="crumbs">AI18, Phase 5: Tools &amp; integration, a code guide</p>
     <h1>AI in .NET</h1>
-    <ul class="lede"><li>Microsoft.Extensions.AI gives .NET one interface, IChatClient, for any model provider. Your code depends on the interface, not the vendor.</li><li>Streaming matters for chat: the first words should reach the user before the whole answer exists.</li><li>You will build a fake chat client, stream it, serve it from ASP.NET Core as server-sent events, and check it with curl. The steps need only the .NET SDK.</li></ul>
+    <ul class="lede"><li><b>Microsoft.Extensions.AI</b> gives .NET one interface, <span class="mono">IChatClient</span>, for any model provider, plus middleware such as automatic tool calling.</li><li><b>Microsoft Agent Framework</b> (1.0, April 2026) builds agents on top of it: instructions, tools and sessions. It replaces Semantic Kernel and AutoGen.</li><li>The <b>MCP C# SDK</b> lets the same agent use tools from any MCP server, including the Python one from AI17.</li><li>Steps 1 to 3 run offline with a fake client; steps 4 to 6 use a free local model through Ollama.</li></ul>
   </header>
 
   <section aria-labelledby="storyH">
@@ -184,7 +187,7 @@
 
   <section aria-labelledby="buildH">
     <h2 class="stage-title" id="buildH">Build it</h2>
-    <div class="stage-kind">Install the .NET SDK (version 8 or 9). Each step creates a project with <span class="mono">dotnet new</span>. No key is needed: the fake client answers offline. The real provider is covered at the end, as a step to take later.</div>
+    <div class="stage-kind">Install the .NET SDK (8 or later; 10 is the current long-term release). Steps 1 to 3 need nothing else. For steps 4 to 6 install Ollama from ollama.com and pull a model that supports tools, for example <span class="mono">ollama pull qwen3</span>. Package versions move quickly: if a name below is not found, check the package page on NuGet.</div>
     <div class="ai-guide">
       <article class="card ai-step">
         <h3>Step 1: A fake client behind the interface</h3>
@@ -263,18 +266,99 @@
         <p class="do">Change the <span class="mono">$"data: {update.Text}\n\n"</span> line so the event ends with a single newline. The SSE format ends an event with a blank line. Check how the client reads it.</p>
         <figure class="ai-code" data-lang="csharp"><figcaption class="ai-code-bar"><span class="ai-code-file">C#</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="C# code"><code><span class="l"><span class="t-c">// inside the loop, replace the write with a single newline</span></span>
 <span class="l"><span class="t-k">await</span> http.Response.<span class="t-f">WriteAsync</span>(<span class="t-s">$"data: {update.Text}\n"</span>, ct);</span></code></pre></figure>
-        <p class="note"><b>You should see.</b> The client receives no separate events: the words run together until the blank line, which never comes. A browser EventSource would show nothing until the stream closes.</p>
+        <p class="note"><b>You should see.</b> curl prints the lines without a break between events. A browser <span class="mono">EventSource</span> shows nothing at all: an event is dispatched only at a blank line, and an unfinished event is thrown away when the stream closes.</p>
         <ul class="ai-list"><li>Restore the blank line. Explain why the format uses a blank line rather than a length or a counter.</li></ul>
       </article>
       <article class="card ai-step">
-        <h3>Step 4: Swap in a real provider</h3>
-        <p class="do">This step is not run here. Replace <span class="mono">FakeChat</span> with a client for a real provider, using a package from the Microsoft.Extensions.AI family for that provider. Keep the endpoint unchanged: it depends only on <span class="mono">IChatClient</span>. Set the key in configuration or user secrets, never in the code.</p>
-        
-        <p class="note"><b>You should see.</b> The same endpoint now streams a real model answer. Nothing in the endpoint changed, which is the point of the interface.</p>
-        <ul class="ai-list"><li>Find the provider package in the NuGet docs for your provider. Note its version, and whether it targets the same Microsoft.Extensions.AI version as your project.</li><li>Write down where the API key is read from, and confirm it is not in source control.</li></ul>
+        <h3>Step 4: Tools with automatic function calling</h3>
+        <p class="do">Create a console project. Wrap a real client in <span class="mono">ChatClientBuilder(...).UseFunctionInvocation()</span>: when the model asks for a tool, this middleware runs the C# method and sends the result back, the same loop you wrote by hand in AI5.</p>
+        <figure class="ai-code is-numbered" data-lang="shell+csharp"><figcaption class="ai-code-bar"><span class="ai-code-file">Terminal + C#</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Terminal + C# code"><code><span class="l"><span class="t-f">dotnet</span> new console <span class="t-d">-n</span> OrdersTools</span>
+<span class="l"><span class="t-f">cd</span> OrdersTools</span>
+<span class="l"><span class="t-f">dotnet</span> add package Microsoft.Extensions.AI</span>
+<span class="l"><span class="t-f">dotnet</span> add package OllamaSharp</span>
+<span class="l"></span>
+<span class="l"><span class="t-c">// Program.cs</span></span>
+<span class="l"><span class="t-k">using</span> System.ComponentModel;</span>
+<span class="l"><span class="t-k">using</span> Microsoft.Extensions.AI;</span>
+<span class="l"><span class="t-k">using</span> OllamaSharp;</span>
+<span class="l"></span>
+<span class="l">IChatClient client = <span class="t-k">new</span> <span class="t-f">ChatClientBuilder</span>(</span>
+<span class="l">        <span class="t-k">new</span> <span class="t-f">OllamaApiClient</span>(<span class="t-k">new</span> <span class="t-f">Uri</span>(<span class="t-s">"http://localhost:11434"</span>), <span class="t-s">"qwen3"</span>))</span>
+<span class="l">    .<span class="t-f">UseFunctionInvocation</span>()          <span class="t-c">// runs tool calls and feeds the results back</span></span>
+<span class="l">    .<span class="t-f">Build</span>();</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">var</span> options = <span class="t-k">new</span> ChatOptions { Tools = [AIFunctionFactory.<span class="t-f">Create</span>(Orders.GetOrderStatus)] };</span>
+<span class="l"><span class="t-k">var</span> reply = <span class="t-k">await</span> client.<span class="t-f">GetResponseAsync</span>(<span class="t-s">"Where is order 1042?"</span>, options);</span>
+<span class="l">Console.<span class="t-f">WriteLine</span>(reply.Text);</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">static</span> <span class="t-k">class</span> <span class="t-f">Orders</span></span>
+<span class="l">{</span>
+<span class="l">    [<span class="t-f">Description</span>(<span class="t-s">"Look up the shipping status of a customer order by its order ID."</span>)]</span>
+<span class="l">    <span class="t-k">public</span> <span class="t-k">static</span> <span class="t-k">string</span> <span class="t-f">GetOrderStatus</span>(<span class="t-k">string</span> orderId) =&gt; orderId <span class="t-k">switch</span></span>
+<span class="l">    {</span>
+<span class="l">        <span class="t-s">"1042"</span> =&gt; <span class="t-s">"shipped, arriving Thursday"</span>,</span>
+<span class="l">        <span class="t-s">"1043"</span> =&gt; <span class="t-s">"processing, ships in 2 days"</span>,</span>
+<span class="l">        _ =&gt; <span class="t-s">$"error: no order with id {orderId}"</span>,</span>
+<span class="l">    };</span>
+<span class="l">}</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> One sentence saying order 1042 has shipped and arrives Thursday. The model asked for <span class="mono">GetOrderStatus</span>, the middleware ran it, and the model used the result.</p>
+        <ul class="ai-list"><li>Remove <span class="mono">.UseFunctionInvocation()</span> and run again. Read <span class="mono">reply.Messages</span>: the model asked for the tool, but nothing ran it.</li><li>Swap Ollama for another provider (for example the <span class="mono">Microsoft.Extensions.AI.OpenAI</span> package). Only the line that builds the client changes.</li></ul>
       </article>
       <article class="card ai-step">
-        <h3>Step 5: Consume it from the browser</h3>
+        <h3>Step 5: An agent with Microsoft Agent Framework</h3>
+        <p class="do">Add the Agent Framework package and turn the client into an agent with instructions and tools. A session keeps the conversation, so the second question can say “it”. The agent adds the tool-calling loop itself.</p>
+        <figure class="ai-code is-numbered" data-lang="shell+csharp"><figcaption class="ai-code-bar"><span class="ai-code-file">Terminal + C#</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Terminal + C# code"><code><span class="l"><span class="t-f">dotnet</span> add package Microsoft.Agents.AI</span>
+<span class="l"></span>
+<span class="l"><span class="t-c">// Program.cs (keep the Orders class from step 4)</span></span>
+<span class="l"><span class="t-k">using</span> Microsoft.Agents.AI;</span>
+<span class="l"><span class="t-k">using</span> Microsoft.Extensions.AI;</span>
+<span class="l"><span class="t-k">using</span> OllamaSharp;</span>
+<span class="l"></span>
+<span class="l">IChatClient chat = <span class="t-k">new</span> <span class="t-f">OllamaApiClient</span>(<span class="t-k">new</span> <span class="t-f">Uri</span>(<span class="t-s">"http://localhost:11434"</span>), <span class="t-s">"qwen3"</span>);</span>
+<span class="l"></span>
+<span class="l">AIAgent agent = chat.<span class="t-f">AsAIAgent</span>(</span>
+<span class="l">    name: <span class="t-s">"OrdersAgent"</span>,</span>
+<span class="l">    instructions: <span class="t-s">"You answer order questions. Use the tools; never guess a status."</span>,</span>
+<span class="l">    tools: [AIFunctionFactory.<span class="t-f">Create</span>(Orders.GetOrderStatus)]);</span>
+<span class="l"></span>
+<span class="l">AgentSession session = <span class="t-k">await</span> agent.<span class="t-f">CreateSessionAsync</span>();</span>
+<span class="l">Console.<span class="t-f">WriteLine</span>(<span class="t-k">await</span> agent.<span class="t-f">RunAsync</span>(<span class="t-s">"Where is order 1042?"</span>, session));</span>
+<span class="l">Console.<span class="t-f">WriteLine</span>(<span class="t-k">await</span> agent.<span class="t-f">RunAsync</span>(<span class="t-s">"When will it arrive?"</span>, session));</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> Two answers. The second one knows “it” means order 1042, because both runs share the session.</p>
+        <ul class="ai-list"><li>Run the second question without the session. Explain the difference with AI6 (short-term memory).</li><li>Map the parts to Python: <span class="mono">AsAIAgent</span> is <span class="mono">create_agent</span>, <span class="mono">AgentSession</span> is a <span class="mono">thread_id</span> with a checkpointer.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 6: Tools from an MCP server</h3>
+        <p class="do">Add the MCP C# SDK and connect to the Python server you built in AI17 over stdio. MCP tools arrive as <span class="mono">AIFunction</span> objects, so they go straight into the agent. The server’s language does not matter.</p>
+        <figure class="ai-code is-numbered" data-lang="shell+csharp"><figcaption class="ai-code-bar"><span class="ai-code-file">Terminal + C#</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Terminal + C# code"><code><span class="l"><span class="t-f">dotnet</span> add package ModelContextProtocol</span>
+<span class="l"></span>
+<span class="l"><span class="t-c">// Program.cs</span></span>
+<span class="l"><span class="t-k">using</span> Microsoft.Agents.AI;</span>
+<span class="l"><span class="t-k">using</span> Microsoft.Extensions.AI;</span>
+<span class="l"><span class="t-k">using</span> ModelContextProtocol.Client;</span>
+<span class="l"><span class="t-k">using</span> OllamaSharp;</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">var</span> transport = <span class="t-k">new</span> <span class="t-f">StdioClientTransport</span>(<span class="t-k">new</span> StdioClientTransportOptions</span>
+<span class="l">{</span>
+<span class="l">    Name = <span class="t-s">"orders"</span>,</span>
+<span class="l">    Command = <span class="t-s">"../orders-server/.venv/bin/python"</span>,          <span class="t-c">// the server from AI17</span></span>
+<span class="l">    Arguments = [<span class="t-s">"../orders-server/orders_server.py"</span>],</span>
+<span class="l">});</span>
+<span class="l"><span class="t-k">await</span> <span class="t-k">using</span> <span class="t-k">var</span> mcp = <span class="t-k">await</span> McpClient.<span class="t-f">CreateAsync</span>(transport);</span>
+<span class="l"></span>
+<span class="l">IList&lt;McpClientTool&gt; tools = <span class="t-k">await</span> mcp.<span class="t-f">ListToolsAsync</span>();</span>
+<span class="l">Console.<span class="t-f">WriteLine</span>(<span class="t-s">"tools: "</span> + <span class="t-k">string</span>.<span class="t-f">Join</span>(<span class="t-s">", "</span>, tools.<span class="t-f">Select</span>(t =&gt; t.Name)));</span>
+<span class="l"></span>
+<span class="l">IChatClient chat = <span class="t-k">new</span> <span class="t-f">OllamaApiClient</span>(<span class="t-k">new</span> <span class="t-f">Uri</span>(<span class="t-s">"http://localhost:11434"</span>), <span class="t-s">"qwen3"</span>);</span>
+<span class="l">AIAgent agent = chat.<span class="t-f">AsAIAgent</span>(</span>
+<span class="l">    instructions: <span class="t-s">"You answer order questions. Use the tools; never guess a status."</span>,</span>
+<span class="l">    tools: [.. tools]);</span>
+<span class="l">Console.<span class="t-f">WriteLine</span>(<span class="t-k">await</span> agent.<span class="t-f">RunAsync</span>(<span class="t-s">"Can you cancel order 1043?"</span>));</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> <span class="mono">tools: get_order_status, cancel_order</span>, then an answer that comes from the Python server’s <span class="mono">cancel_order</span> tool.</p>
+        <ul class="ai-list"><li>Point the transport at a ready-made server (for example the GitHub one) and list its tools. Decide which ones you would allow this agent to call.</li><li>Turn it around: build a C# server with <span class="mono">AddMcpServer().WithStdioServerTransport().WithToolsFromAssembly()</span> and a <span class="mono">[McpServerToolType]</span> class, then call it from the Python client in AI17.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 7: Consume it from the browser</h3>
         <p class="do">This step is not run here, because no Angular project is part of this lesson. The browser side needs one line for a GET stream: <span class="mono">new EventSource(url)</span>, with a handler that appends each <span class="mono">data</span> event. Angular wraps this in a service in AI27. Test the URL with curl first, as in step 2.</p>
         
         <p class="note"><b>You should see.</b> The text appears in the browser word by word. If it does not, check the content type and the blank lines first, not the browser.</p>
@@ -285,7 +369,12 @@
 
   <section aria-labelledby="doneH">
     <h2 id="doneH">Done when</h2>
-    <div class="card"><ul class="ai-list"><li>Your endpoint depends only on IChatClient, not on a vendor.</li><li>You can stream a reply and see each event with curl.</li><li>You can explain the SSE format: the data prefix, the blank line, and the content type.</li><li>You know which step needs a real key, and where the key should live.</li></ul></div>
+    <div class="card"><ul class="ai-list"><li>Your endpoint depends only on IChatClient, not on a vendor, and streams with correct SSE framing.</li><li>You ran tools through UseFunctionInvocation and can say what it does for you.</li><li>You built an Agent Framework agent with a session, and gave it tools from an MCP server.</li><li>You can map each .NET piece to its Python counterpart from the earlier lessons.</li></ul></div>
+  </section>
+
+  <section aria-labelledby="practiseH">
+    <h2 id="practiseH">Practise without help</h2>
+    <div class="card ws-pointer"><p>Solve it on your own: a brief, acceptance tests that run offline, hints you open one at a time, and a reference solution.</p><ul class="ai-list"><li><a href="workshop.html#w10"><b>W10</b> An MCP server for clinic appointments</a></li></ul></div>
   </section>
 
   <section aria-labelledby="cheatH">
@@ -296,13 +385,17 @@
       <li><span class="if">The events run together</span><span class="arrow">→</span><span class="then">The blank line after each event is missing</span></li>
       <li><span class="if">The endpoint names a vendor</span><span class="arrow">→</span><span class="then">Move the provider behind IChatClient, and register it once in the builder</span></li>
       <li><span class="if">The key appears in the repository</span><span class="arrow">→</span><span class="then">Move it to configuration or user secrets, and add the file to .gitignore</span></li>
+      <li><span class="if">The model asks for a tool but nothing happens</span><span class="arrow">→</span><span class="then">Add .UseFunctionInvocation() to the client, or use an Agent Framework agent, which adds it</span></li>
+      <li><span class="if">The agent forgets the previous question</span><span class="arrow">→</span><span class="then">Pass the same AgentSession to every RunAsync call</span></li>
+      <li><span class="if">You need a tool another team wrote</span><span class="arrow">→</span><span class="then">Connect to their MCP server with McpClient; its tools are AIFunctions</span></li>
+      <li><span class="if">Old samples use Semantic Kernel</span><span class="arrow">→</span><span class="then">New code: Microsoft Agent Framework. The concepts map across; check the migration guide</span></li>
     </ul>
   </section>
 
   <section aria-labelledby="refH">
     <h2 id="refH">Reference</h2>
     <div class="ai-refs">
-      <div class="card ai-ref"><h3>IChatClient, and why streaming needs its own path</h3><div class="ai-cols"><div class="ai-col"><h4>GetResponseAsync</h4><ul><li>Returns the full answer in one value</li><li>Simple, but the user waits for the whole reply</li></ul></div><div class="ai-col"><h4>GetStreamingResponseAsync</h4><ul><li>Yields updates as an IAsyncEnumerable</li><li>Your endpoint writes each one to the response right away</li></ul></div></div><ul><li>Use the same messages for both. Only the delivery differs.</li><li>Keep provider code in one place, behind the interface, so the endpoint never names a vendor.</li><li>Server-sent events are one-way, text-based, and supported by browsers without a library.</li></ul></div>
+      <div class="card ai-ref"><h3>Three layers, one interface</h3><div class="ai-cols"><div class="ai-col"><h4>Microsoft.Extensions.AI</h4><ul><li><span class="mono">IChatClient</span>: <span class="mono">GetResponseAsync</span> and <span class="mono">GetStreamingResponseAsync</span></li><li><span class="mono">AIFunctionFactory.Create</span> turns a C# method into a tool</li><li><span class="mono">ChatClientBuilder</span> adds middleware: function invocation, caching, telemetry</li></ul></div><div class="ai-col"><h4>Microsoft Agent Framework</h4><ul><li><span class="mono">AsAIAgent</span> turns any <span class="mono">IChatClient</span> into an <span class="mono">AIAgent</span></li><li><span class="mono">AgentSession</span> keeps one conversation; <span class="mono">RunAsync</span> takes a message and a session</li><li>Also: workflows, multi-agent orchestration, memory providers</li></ul></div></div><ul><li>Semantic Kernel and AutoGen are the predecessors. New .NET agent code starts on Agent Framework; Microsoft publishes migration guides.</li><li>Keep provider code in one place, behind the interface, so endpoints and agents never name a vendor.</li><li>Server-sent events are one-way, text-based, and supported by browsers without a library.</li></ul></div>
     </div>
   </section>
 
@@ -318,16 +411,20 @@
         <div class="ans"><p><b>Answer.</b> A blank line after the data. Without it, the client keeps reading the same event.</p></div></details>
       <details><summary>Why is the streaming path separate from GetResponseAsync?<span class="go">Show answer</span></summary>
         <div class="ans"><p><b>Answer.</b> Streaming delivers the first words early, which makes a chat feel responsive. The full-response call is simpler when nothing needs to be shown early.</p></div></details>
+      <details><summary>What does UseFunctionInvocation add to an IChatClient?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> The tool loop: it runs the tools the model asks for and sends the results back until the model answers.</p></div></details>
+      <details><summary>What does an AgentSession hold?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> One conversation, so later questions can refer to earlier ones. Without it each run starts fresh.</p></div></details>
     </div>
   </section>
 
-  <footer>Tested in this lesson: Microsoft.Extensions.AI 9.x (IChatClient, ChatMessage, ChatResponseUpdate) and an ASP.NET Core minimal API on .NET 8 and 9, with curl. Not run here: a real provider client and the browser side. Check current package versions before you install.</footer>
+  <footer>Sources: Microsoft Learn, Microsoft.Extensions.AI (IChatClient, tool calling with OllamaSharp); Microsoft Agent Framework 1.0 documentation (AsAIAgent, sessions); MCP C# SDK getting-started guide. Steps 1 to 3 use only the Microsoft.Extensions.AI abstractions. The C# was written against these documents and not compiled for this page: check names against the package versions you install.</footer>
 </div>
 
 <script>
   /* ===== Walkthrough: request-path diagram (spec in tools/ai_lessons/diagrams.py) ===== */
   (function () {
-    const D = {"nodes": {"model": {"x": 80, "y": 170, "icon": "cloud", "label": "Model provider", "sub": "", "kind": "net"}, "ichat": {"x": 270, "y": 170, "icon": "code", "label": "IChatClient", "sub": "Microsoft.Extensions.AI", "kind": "mgmt"}, "endpoint": {"x": 470, "y": 170, "icon": "server", "label": "ASP.NET Core", "sub": "/chat endpoint", "kind": "compute"}, "browser": {"x": 670, "y": 170, "icon": "laptop", "label": "Browser", "sub": "Angular", "kind": "user"}}, "links": [{"a": "model", "b": "ichat", "label": "", "via": [], "kind": "pub"}, {"a": "ichat", "b": "endpoint", "label": "", "via": [], "kind": "pub"}, {"a": "endpoint", "b": "browser", "label": "text/event-stream", "via": [], "kind": "pub"}], "steps": [{"title": "IChatClient", "text": "The interface your code calls. Any provider can sit behind it.", "send": [], "label": "", "tone": "orange", "on": ["ichat"], "ok": [], "down": [], "hot": [], "badge": {"ichat": "any provider behind it"}, "focus": null}, {"title": "Streaming updates", "text": "Small pieces of text, yielded as the model produces them.", "send": [["model", "ichat"], ["model", "ichat"]], "label": "update", "tone": "orange", "on": ["model", "ichat"], "ok": [], "down": [], "hot": [], "badge": {}, "focus": null}, {"title": "ASP.NET Core endpoint", "text": "Writes each piece as an event, and flushes it at once.", "send": [["ichat", "endpoint", "browser"]], "label": "data: Refunds", "tone": "orange", "on": ["endpoint"], "ok": [], "down": [], "hot": [], "badge": {"endpoint": "write + flush"}, "focus": null}, {"title": "Browser", "text": "Reads the events and shows the text as it arrives (Angular, AI27).", "send": [["endpoint", "browser"]], "label": "data: take", "tone": "orange", "on": [], "ok": ["browser"], "down": [], "hot": [], "badge": {"browser": "text appears"}, "focus": null}]};
+    const D = {"nodes": {"model": {"x": 70, "y": 90, "icon": "cloud", "label": "Model", "sub": "Ollama or a provider", "kind": "net"}, "ichat": {"x": 230, "y": 90, "icon": "code", "label": "IChatClient", "sub": "Microsoft.Extensions.AI", "kind": "mgmt"}, "fn": {"x": 390, "y": 90, "icon": "gear", "label": "Function invocation", "sub": "runs tool calls", "kind": "mgmt"}, "agent": {"x": 390, "y": 250, "icon": "cpu", "label": "AIAgent", "sub": "instructions + session", "kind": "compute"}, "mcp": {"x": 560, "y": 250, "icon": "server", "label": "MCP server", "sub": "Python, from AI17", "kind": "compute"}, "endpoint": {"x": 560, "y": 90, "icon": "server", "label": "ASP.NET Core", "sub": "/chat, SSE", "kind": "compute"}, "browser": {"x": 710, "y": 90, "icon": "laptop", "label": "Browser", "sub": "Angular", "kind": "user"}}, "links": [{"a": "model", "b": "ichat", "label": "", "via": [], "kind": "pub"}, {"a": "ichat", "b": "fn", "label": "", "via": [], "kind": "pub"}, {"a": "fn", "b": "endpoint", "label": "", "via": [], "kind": "pub"}, {"a": "endpoint", "b": "browser", "label": "text/event-stream", "via": [], "kind": "pub"}, {"a": "fn", "b": "agent", "label": "", "via": [], "kind": "pub"}, {"a": "agent", "b": "mcp", "label": "tools/list, call", "via": [], "kind": "pub"}], "steps": [{"title": "IChatClient", "text": "The interface your code calls. Ollama, OpenAI or any other provider sits behind it.", "send": [], "label": "", "tone": "orange", "on": ["ichat"], "ok": [], "down": [], "hot": [], "badge": {"ichat": "any provider behind it"}, "focus": null}, {"title": "Streaming to the browser", "text": "The endpoint writes each update as a server-sent event and flushes it at once.", "send": [["model", "ichat", "fn", "endpoint", "browser"]], "label": "data: Refunds", "tone": "orange", "on": ["endpoint"], "ok": [], "down": [], "hot": [], "badge": {"endpoint": "write + flush"}, "focus": null}, {"title": "Tools", "text": "UseFunctionInvocation runs the tool calls the model asks for and sends the results back.", "send": [["ichat", "fn"], ["fn", "ichat", "model"]], "label": "tool result", "tone": "orange", "on": ["fn"], "ok": [], "down": [], "hot": [], "badge": {"fn": "GetOrderStatus(\"1042\")"}, "focus": null}, {"title": "Agent", "text": "AsAIAgent wraps the client with instructions, tools and a session that remembers the conversation.", "send": [["fn", "agent"]], "label": "", "tone": "orange", "on": ["agent"], "ok": [], "down": [], "hot": [], "badge": {"agent": "session remembers"}, "focus": null}, {"title": "MCP tools", "text": "The MCP C# client lists a server’s tools; they plug into the agent like your own.", "send": [["agent", "mcp"], ["mcp", "agent"]], "label": "cancel_order", "tone": "orange", "on": ["mcp"], "ok": [], "down": [], "hot": [], "badge": {"mcp": "AIFunctions"}, "focus": null}, {"title": "Browser", "text": "Reads the events and shows the text as it arrives (Angular, AI27).", "send": [["endpoint", "browser"]], "label": "data: …", "tone": "orange", "on": [], "ok": ["browser"], "down": [], "hot": [], "badge": {"browser": "text appears"}, "focus": null}]};
     const svg = Kit.$('storySvg');
     const net = Kit.net(svg, { nodes: D.nodes, links: D.links });
     function paint(s) {

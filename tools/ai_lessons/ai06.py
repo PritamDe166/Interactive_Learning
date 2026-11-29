@@ -1,3 +1,5 @@
+from ai_lessons._snip import snip
+
 LESSON = {
     'crumb': 'AI6, Phase 2: Agents with LangChain, a code guide',
     'summary': 'Give an agent memory: keep the conversation in a database, trim and summarise it to fit the window, and store durable facts that survive every trim.',
@@ -231,6 +233,16 @@ print("name after storing a fact:", "Asha" in seen)''',
                 'Decide what a good fact looks like, and write it in one line of your own notes.',
             ],
         },
+        {
+            'title': 'Step 7: The same memory with LangChain',
+            'do': 'Steps 1 to 5 built memory by hand so you can see it. In LangChain 1.x the same three pieces are parameters of `create_agent`: a **checkpointer** saves the conversation per `thread_id`, **summarisation middleware** shrinks old turns, and a **store** keeps long-term facts that tools read through `runtime`.',
+            'code': snip('ai06/step7_langchain.py'),
+            'expect': 'The agent calls `get_user_fact`, the store returns Gold, and it answers. Ask more questions on `chat-1`: once 8 messages pile up, the oldest are replaced by one summary message and the newest 4 stay word for word. A new `thread_id` starts empty, but the store still knows the plan. A Pydantic warning about `context` may appear; it comes from inside LangGraph and is harmless.',
+            'checks': [
+                'Map each parameter to your hand-written step: checkpointer (step 1), middleware (steps 2 and 3), store (step 4).',
+                'Swap `InMemorySaver` for a database checkpointer (for example the Postgres one) and explain what that buys you after a restart.',
+            ],
+        },
     ],
     'done': [
         'You can explain the difference between the conversation store and the facts store.',
@@ -251,5 +263,5 @@ print("name after storing a fact:", "Asha" in seen)''',
         ('Why keep facts in a database instead of in the conversation?', 'Facts are included every turn no matter how the history is trimmed, so the important details survive.'),
         ('Why refuse secrets in code instead of only telling the model not to store them?', 'A prompt is a request, and a request can be ignored or overridden. A check in code cannot be talked around.'),
     ],
-    'sources': 'Built for the Notion AI tracker, AI6 "Memory". Memory patterns follow standard chat-history and summarisation practice. LangGraph’s checkpointers (AI12) persist the whole state between turns, which is the production version of step 1.',
+    'sources': 'Memory patterns follow standard chat-history and summarisation practice. LangChain 1.x middleware, checkpointers and stores (step 7) are the production version; tested with langchain 1.5 and langgraph 1.2 using a scripted model. LangGraph’s checkpointers (AI12) persist the whole state between turns, which is the production version of step 1.',
 }

@@ -32,8 +32,8 @@
     font: 400 13.5px/1.7 var(--mono); white-space: pre; tab-size: 4; font-variant-ligatures: none; color: var(--code-ink); background: transparent; }
   .ai-pre:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
   /* Walkthrough diagram: full width on desktop; on phones it keeps a readable size and scrolls sideways. */
-  .ai-story-svg { display: block; width: 100%; height: auto; }
-  @media (max-width: 560px) { .ai-story-scroll { overflow-x: auto; } .ai-story-svg { min-width: 620px; } }
+  .ai-story-svg.diagram { display: block; width: 100%; height: auto; min-width: 0; }
+  @media (max-width: 560px) { .ai-story-scroll { overflow-x: auto; } .ai-story-svg.diagram { min-width: 620px; } }
   /* Try-it labs (tools/ai_lessons/labs.py): controls on the left, the live result on the right. */
   .lab-grid { display: grid; gap: var(--space-md); margin-top: var(--space-md); min-width: 0; }
   @media (min-width: 900px) { .lab-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
@@ -79,6 +79,7 @@
   .ai-step { display: grid; gap: var(--space-sm); min-width: 0; }
   .ai-step h3, .ai-step .do { margin: 0; }
   .ai-list { margin: 0; padding-left: var(--space-md); display: grid; gap: var(--space-3xs); }
+  .ai-list .mono, .ai-step .do .mono, .note .mono { overflow-wrap: anywhere; }
   .ai-guide { display: grid; gap: var(--space-md); min-width: 0; }
   .ai-refs { display: grid; gap: var(--space-sm); min-width: 0; }
   .ai-cols { display: grid; gap: var(--space-sm); min-width: 0; grid-template-columns: minmax(0, 1fr); }
@@ -96,6 +97,7 @@
 <summary>AI pages</summary>
 <nav aria-label="AI pages">
 <a class="wb-road" href="index.html">AI roadmap</a>
+<a class="wb-road" href="workshop.html">Agent workshop</a>
 <details class="wb-g"><summary>Phase 1: LLM foundations</summary><ul>
 <li><a href="llm-fundamentals.html"><span class="t">How LLMs work</span><span class="n">AI1</span></a></li>
 <li><a href="prompting-structured-output.html"><span class="t">Prompting &amp; structured output</span><span class="n">AI2</span></a></li>
@@ -133,6 +135,7 @@
 <li><a href="serving-ai-app.html"><span class="t">Serving an AI app</span><span class="n">AI22</span></a></li>
 <li><a href="cost-latency.html"><span class="t">Cost &amp; latency</span><span class="n">AI23</span></a></li>
 <li><a href="deploying-aws.html"><span class="t">Deploying on AWS</span><span class="n">AI24</span></a></li>
+<li><a href="agents-on-aws.html"><span class="t">Agents on AWS: Bedrock &amp; AgentCore</span><span class="n">AI28</span></a></li>
 <li><a href="ai-system-design-interview.html"><span class="t">AI system design interview</span><span class="n">AI25</span></a></li>
 </ul></details>
 <details class="wb-g"><summary>Phase 8: Build</summary><ul>
@@ -145,7 +148,7 @@
 <li><a href="../aws-cloud-practitioner/index.html">AWS<span class="n">100</span></a></li>
 <li><a href="../python-fundamentals/index.html">Python<span class="n">20</span></a></li>
 <li><a href="index.html">Angular<span class="n">15</span></a></li>
-<li><a href="index.html" aria-current="true">AI<span class="n">27</span></a></li></ul></nav>
+<li><a href="index.html" aria-current="true">AI<span class="n">28</span></a></li></ul></nav>
 </aside>
 <!-- shell:end -->
 
@@ -324,12 +327,51 @@
         <p class="note"><b>You should see.</b> The number of pages, metadata with the source and page, and the first 200 characters of text. Check that the text reads in the right order.</p>
         <ul class="ai-list"><li>Find one page where the text order is wrong or a table is garbled. Decide whether to fix it, skip it, or flag it in the metadata.</li><li>Name the metadata you would keep from a Notion page or a web page, and why.</li></ul>
       </article>
+      <article class="card ai-step">
+        <h3>Step 7: Split where the meaning changes</h3>
+        <p class="do"><b>Semantic chunking</b> cuts where adjacent sentences stop being similar, instead of at a fixed size. The stand-in embedding here counts words so it runs offline; with the embedding model from AI8 the same code catches paraphrases. Heading-based splitting (step 3) plus parent retrieval (AI11) is the <b>hierarchical</b> approach.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-k">import</span> math, re</span>
+<span class="l"><span class="t-k">from</span> collections <span class="t-k">import</span> Counter</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">embed</span>(text: <span class="t-b">str</span>) -&gt; Counter:</span>
+<span class="l">    <span class="t-s">"""Stand-in embedding (word counts) so this runs offline. Use your embedding model from AI8 instead."""</span></span>
+<span class="l">    <span class="t-k">return</span> <span class="t-f">Counter</span>(re.<span class="t-f">findall</span>(<span class="t-s">r"[a-z]+"</span>, text.<span class="t-f">lower</span>()))</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">cosine</span>(a: Counter, b: Counter) -&gt; <span class="t-b">float</span>:</span>
+<span class="l">    dot = <span class="t-b">sum</span>(a[w] * b[w] <span class="t-k">for</span> w <span class="t-k">in</span> a)</span>
+<span class="l">    <span class="t-k">return</span> dot / (math.<span class="t-f">sqrt</span>(<span class="t-b">sum</span>(v * v <span class="t-k">for</span> v <span class="t-k">in</span> a.<span class="t-f">values</span>())) * math.<span class="t-f">sqrt</span>(<span class="t-b">sum</span>(v * v <span class="t-k">for</span> v <span class="t-k">in</span> b.<span class="t-f">values</span>())) <span class="t-k">or</span> <span class="t-n">1</span>)</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">semantic_chunks</span>(text: <span class="t-b">str</span>, threshold: <span class="t-b">float</span> = <span class="t-n">0.1</span>) -&gt; <span class="t-b">list</span>[<span class="t-b">str</span>]:</span>
+<span class="l">    <span class="t-s">"""Start a new chunk wherever a sentence is unlike the one before it."""</span></span>
+<span class="l">    sentences = re.<span class="t-f">split</span>(<span class="t-s">r"(?&lt;=[.!?])\s+"</span>, text.<span class="t-f">strip</span>())</span>
+<span class="l">    chunks, current = [], [sentences[<span class="t-n">0</span>]]</span>
+<span class="l">    <span class="t-k">for</span> prev, sent <span class="t-k">in</span> <span class="t-b">zip</span>(sentences, sentences[<span class="t-n">1</span>:]):</span>
+<span class="l">        <span class="t-k">if</span> <span class="t-f">cosine</span>(<span class="t-f">embed</span>(prev), <span class="t-f">embed</span>(sent)) &lt; threshold:      <span class="t-c"># the topic changed</span></span>
+<span class="l">            chunks.<span class="t-f">append</span>(<span class="t-s">" "</span>.<span class="t-f">join</span>(current))</span>
+<span class="l">            current = []</span>
+<span class="l">        current.<span class="t-f">append</span>(sent)</span>
+<span class="l">    chunks.<span class="t-f">append</span>(<span class="t-s">" "</span>.<span class="t-f">join</span>(current))</span>
+<span class="l">    <span class="t-k">return</span> chunks</span>
+<span class="l"></span>
+<span class="l">DOC = (<span class="t-s">"Refunds go back to the original card. Refunds take 5 working days to arrive. "</span></span>
+<span class="l">       <span class="t-s">"Shipping is free on orders over Rs 500. Shipping to Kerala takes 4 days. "</span></span>
+<span class="l">       <span class="t-s">"Reset your password from the login page."</span>)</span>
+<span class="l"><span class="t-k">for</span> i, chunk <span class="t-k">in</span> <span class="t-b">enumerate</span>(<span class="t-f">semantic_chunks</span>(DOC), <span class="t-n">1</span>):</span>
+<span class="l">    <span class="t-b">print</span>(i, chunk)</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> Three chunks: refunds, shipping, and passwords, each kept whole although the sentences have different lengths.</p>
+        <ul class="ai-list"><li>Raise the threshold to 0.3 and watch the refund sentences split apart. What does the threshold trade off?</li><li>Swap <span class="mono">embed</span> for a real embedding model and compare the cuts on one of your own documents.</li></ul>
+      </article>
     </div>
   </section>
 
   <section aria-labelledby="doneH">
     <h2 id="doneH">Done when</h2>
     <div class="card"><ul class="ai-list"><li>You can explain the trade-off between chunk size and precision, and between overlap and duplication.</li><li>Your splitters pass their self-checks, and none of them loses a character.</li><li>Every chunk carries its source, heading and chunk number.</li><li>You have seen a fact split across chunks, and know how overlap changes that.</li></ul></div>
+  </section>
+
+  <section aria-labelledby="practiseH">
+    <h2 id="practiseH">Practise without help</h2>
+    <div class="card ws-pointer"><p>Solve it on your own: a brief, acceptance tests that run offline, hints you open one at a time, and a reference solution.</p><ul class="ai-list"><li><a href="workshop.html#w4"><b>W4</b> Policy answers with citations you can trust</a></li></ul></div>
   </section>
 
   <section aria-labelledby="cheatH">

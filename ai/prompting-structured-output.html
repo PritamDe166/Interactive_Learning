@@ -32,8 +32,8 @@
     font: 400 13.5px/1.7 var(--mono); white-space: pre; tab-size: 4; font-variant-ligatures: none; color: var(--code-ink); background: transparent; }
   .ai-pre:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
   /* Walkthrough diagram: full width on desktop; on phones it keeps a readable size and scrolls sideways. */
-  .ai-story-svg { display: block; width: 100%; height: auto; }
-  @media (max-width: 560px) { .ai-story-scroll { overflow-x: auto; } .ai-story-svg { min-width: 620px; } }
+  .ai-story-svg.diagram { display: block; width: 100%; height: auto; min-width: 0; }
+  @media (max-width: 560px) { .ai-story-scroll { overflow-x: auto; } .ai-story-svg.diagram { min-width: 620px; } }
   /* Try-it labs (tools/ai_lessons/labs.py): controls on the left, the live result on the right. */
   .lab-grid { display: grid; gap: var(--space-md); margin-top: var(--space-md); min-width: 0; }
   @media (min-width: 900px) { .lab-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
@@ -79,6 +79,7 @@
   .ai-step { display: grid; gap: var(--space-sm); min-width: 0; }
   .ai-step h3, .ai-step .do { margin: 0; }
   .ai-list { margin: 0; padding-left: var(--space-md); display: grid; gap: var(--space-3xs); }
+  .ai-list .mono, .ai-step .do .mono, .note .mono { overflow-wrap: anywhere; }
   .ai-guide { display: grid; gap: var(--space-md); min-width: 0; }
   .ai-refs { display: grid; gap: var(--space-sm); min-width: 0; }
   .ai-cols { display: grid; gap: var(--space-sm); min-width: 0; grid-template-columns: minmax(0, 1fr); }
@@ -125,6 +126,7 @@
 <summary>AI pages</summary>
 <nav aria-label="AI pages">
 <a class="wb-road" href="index.html">AI roadmap</a>
+<a class="wb-road" href="workshop.html">Agent workshop</a>
 <details class="wb-g" open><summary>Phase 1: LLM foundations</summary><ul>
 <li><a href="llm-fundamentals.html"><span class="t">How LLMs work</span><span class="n">AI1</span></a></li>
 <li><a href="prompting-structured-output.html" aria-current="page"><span class="t">Prompting &amp; structured output</span><span class="n">AI2</span></a></li>
@@ -162,6 +164,7 @@
 <li><a href="serving-ai-app.html"><span class="t">Serving an AI app</span><span class="n">AI22</span></a></li>
 <li><a href="cost-latency.html"><span class="t">Cost &amp; latency</span><span class="n">AI23</span></a></li>
 <li><a href="deploying-aws.html"><span class="t">Deploying on AWS</span><span class="n">AI24</span></a></li>
+<li><a href="agents-on-aws.html"><span class="t">Agents on AWS: Bedrock &amp; AgentCore</span><span class="n">AI28</span></a></li>
 <li><a href="ai-system-design-interview.html"><span class="t">AI system design interview</span><span class="n">AI25</span></a></li>
 </ul></details>
 <details class="wb-g"><summary>Phase 8: Build</summary><ul>
@@ -174,7 +177,7 @@
 <li><a href="../aws-cloud-practitioner/index.html">AWS<span class="n">100</span></a></li>
 <li><a href="../python-fundamentals/index.html">Python<span class="n">20</span></a></li>
 <li><a href="index.html">Angular<span class="n">15</span></a></li>
-<li><a href="index.html" aria-current="true">AI<span class="n">27</span></a></li></ul></nav>
+<li><a href="index.html" aria-current="true">AI<span class="n">28</span></a></li></ul></nav>
 </aside>
 <!-- shell:end -->
 
@@ -309,12 +312,43 @@
         <p class="note"><b>You should see.</b> The object is accepted. The shape is valid, the label is not.</p>
         <ul class="ai-list"><li>Write one test that would catch this: a ticket with a known category, and the expected answer.</li></ul>
       </article>
+      <article class="card ai-step">
+        <h3>Step 5: Prompt templates and few-shot examples</h3>
+        <p class="do">Hard-coded strings get messy once a prompt has a system message, examples and a variable. A <span class="mono">ChatPromptTemplate</span> keeps them in one place, and <span class="mono">FewShotChatMessagePromptTemplate</span> turns a list of examples into human and AI turns. Pipe the template into a model to make a chain.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-k">from</span> langchain_core.prompts <span class="t-k">import</span> ChatPromptTemplate, FewShotChatMessagePromptTemplate</span>
+<span class="l"></span>
+<span class="l">examples = [</span>
+<span class="l">    {<span class="t-s">"ticket"</span>: <span class="t-s">"I was charged twice this month"</span>, <span class="t-s">"label"</span>: <span class="t-s">"billing"</span>},</span>
+<span class="l">    {<span class="t-s">"ticket"</span>: <span class="t-s">"The app crashes when I log in"</span>, <span class="t-s">"label"</span>: <span class="t-s">"technical"</span>},</span>
+<span class="l">]</span>
+<span class="l">shot = ChatPromptTemplate.<span class="t-f">from_messages</span>([(<span class="t-s">"human"</span>, <span class="t-s">"{ticket}"</span>), (<span class="t-s">"ai"</span>, <span class="t-s">"{label}"</span>)])</span>
+<span class="l"></span>
+<span class="l">prompt = ChatPromptTemplate.<span class="t-f">from_messages</span>([</span>
+<span class="l">    (<span class="t-s">"system"</span>, <span class="t-s">"Classify the ticket as billing, technical, account or other. Reply with the label only."</span>),</span>
+<span class="l">    <span class="t-f">FewShotChatMessagePromptTemplate</span>(examples=examples, example_prompt=shot),   <span class="t-c"># the few-shot pairs</span></span>
+<span class="l">    (<span class="t-s">"human"</span>, <span class="t-s">"{ticket}"</span>),</span>
+<span class="l">])</span>
+<span class="l"></span>
+<span class="l">messages = prompt.<span class="t-f">invoke</span>({<span class="t-s">"ticket"</span>: <span class="t-s">"I can't reset my password"</span>}).<span class="t-f">to_messages</span>()</span>
+<span class="l"><span class="t-k">for</span> m <span class="t-k">in</span> messages:</span>
+<span class="l">    <span class="t-b">print</span>(<span class="t-s">f"{m.type:6} | {m.content}"</span>)</span>
+<span class="l"></span>
+<span class="l"><span class="t-c"># chain = prompt | init_chat_model("anthropic:your-model-name", temperature=0)</span></span>
+<span class="l"><span class="t-c"># print(chain.invoke({"ticket": "I can't reset my password"}).content)</span></span></code></pre></figure>
+        <p class="note"><b>You should see.</b> Six messages: the system rule, two example pairs (human then ai), and your ticket last. The examples teach the format better than another sentence of instructions.</p>
+        <ul class="ai-list"><li>Add an example for “account” and check that it appears in the right place.</li><li>Uncomment the two chain lines with your model and classify five tickets.</li></ul>
+      </article>
     </div>
   </section>
 
   <section aria-labelledby="doneH">
     <h2 id="doneH">Done when</h2>
     <div class="card"><ul class="ai-list"><li>Your schema rejects a reply with an invented category or an urgency of 9.</li><li>You can explain why a valid shape does not prove a correct answer.</li><li>You know which step needs a key and which runs offline.</li></ul></div>
+  </section>
+
+  <section aria-labelledby="practiseH">
+    <h2 id="practiseH">Practise without help</h2>
+    <div class="card ws-pointer"><p>Solve it on your own: a brief, acceptance tests that run offline, hints you open one at a time, and a reference solution.</p><ul class="ai-list"><li><a href="workshop.html#w1"><b>W1</b> Ticket triage that fixes its own mistakes</a></li></ul></div>
   </section>
 
   <section aria-labelledby="cheatH">
@@ -332,6 +366,7 @@
     <h2 id="refH">Reference</h2>
     <div class="ai-refs">
       <div class="card ai-ref"><h3>Roles, examples and schemas</h3><p>A prompt is a list of messages with roles. The system message holds the rules; the user message holds the task.</p><ul><li>Few-shot examples show where one label ends and another begins, which a written rule often describes poorly.</li><li>A free-text reply can be fenced or padded. A schema makes the shape a contract.</li><li>A schema checks shape and allowed values. It does not check whether the answer is true.</li></ul></div>
+      <div class="card ai-ref"><h3>The other sampling knob: top-p</h3><ul><li><b>Temperature</b> reshapes the probabilities: low for repeatable answers, higher for variety.</li><li><b>top-p</b> (nucleus sampling) keeps only the smallest set of likely tokens whose probabilities add up to p, for example 0.9, and samples from those.</li><li>Adjust one of the two, not both. For structured output and agents, keep temperature low and leave top-p at its default.</li></ul></div>
     </div>
   </section>
 
@@ -350,7 +385,7 @@
     </div>
   </section>
 
-  <footer>Built from the AI tracker, Phase 1 “Prompting and structured output” (Notion). The Python uses LangChain’s <span class="mono">init_chat_model</span> and <span class="mono">with_structured_output</span> with Pydantic models; check the current LangChain docs for the exact provider string before you run it.</footer>
+  <footer>The Python uses LangChain’s <span class="mono">init_chat_model</span> and <span class="mono">with_structured_output</span> with Pydantic models; check the current LangChain docs for the exact provider string before you run it.</footer>
 </div>
 
 <script>

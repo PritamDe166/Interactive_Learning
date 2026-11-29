@@ -1,3 +1,5 @@
+from ai_lessons._snip import snip
+
 LESSON = {
     'crumb': 'AI19, Phase 6: Safety, evals & observability, a code guide',
     'summary': 'Protect an agent in layers: redact personal data, treat retrieved text as data, limit which tools each user may call, and validate what comes out. Each layer is code you can test.',
@@ -161,6 +163,16 @@ for text in attacks:
                 'Name two layers from this lesson that would still stop the second attack even though the flag missed it, and explain which one is strongest.',
             ],
         },
+        {
+            'title': 'Step 6: Built-in layers as middleware',
+            'do': 'LangChain ships some of these layers ready-made. `PIIMiddleware` checks messages before the model sees them, with built-in detectors (email, credit card, IP address and others) or your own pattern. Choose a strategy per type: redact, mask, hash or block.',
+            'code': snip('ai19/step6_middleware.py'),
+            'expect': '`the model saw: Email me at [REDACTED_EMAIL] or call ****2345 about order 1042.` A message containing a card number raises `PIIDetectionError` instead of reaching the model.',
+            'checks': [
+                'Set `apply_to_output=True` on the email rule and explain which leak that closes.',
+                'Write a pattern that misses something (for example a number written as words), and decide which layer from steps 3 to 5 still protects you.',
+            ],
+        },
     ],
     'done': [
         'Your redaction catches the common personal data forms, and you know which forms it misses.',
@@ -181,5 +193,5 @@ for text in attacks:
         ('Why wrap retrieved text as data?', 'A document can contain instructions. Marking it as content tells the model it is not a command, which lowers the chance of obeying it.'),
         ('What does a flagged injection attempt give you?', 'A signal: a log entry and a reason to review. It does not prove the attack is stopped, so the other layers still matter.'),
     ],
-    'sources': 'Sources: the OWASP Top 10 for LLM applications (prompt injection, sensitive information disclosure, excessive agency); the layered-defence principle. The patterns are teaching examples, not a complete filter.',
+    'sources': 'Sources: the OWASP Top 10 for LLM applications (prompt injection, sensitive information disclosure, excessive agency); the layered-defence principle. The patterns are teaching examples, not a complete filter. Step 6 (PIIMiddleware) was run with langchain 1.5, using a scripted model.',
 }

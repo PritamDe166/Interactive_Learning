@@ -1,0 +1,1099 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="../assets/img/logo.svg?v=1" type="image/svg+xml">
+<title>Agent workshop</title>
+<meta name="description" content="13 agent-building problems with offline acceptance tests, staged hints and reference solutions, one or more per phase of the Agentic AI roadmap.">
+<link rel="stylesheet" href="../assets/css/theme.css?v=20261122">
+<link rel="stylesheet" href="../assets/css/base.css?v=20261122">
+<link rel="stylesheet" href="../assets/css/explainer.css?v=20261122">
+<script src="../assets/js/theme.js?v=20261122"></script>
+<script src="../assets/js/explainer-kit.js?v=20261122"></script>
+<style>
+  /* Code panel: an editor-style block on the near-black field, in both themes. */
+  :root { --code-panel: var(--color-field); --code-bar: oklch(23.5% 0.011 265); --code-rule: oklch(100% 0 0 / 0.1);
+    --code-ink: oklch(93% 0.006 265); --code-muted: oklch(66% 0.014 265); --code-kw: oklch(76% 0.13 264);
+    --code-str: oklch(87% 0.14 120); --code-num: oklch(81% 0.12 65); --code-fn: oklch(84% 0.09 205); --code-var: oklch(80% 0.1 330); }
+  :root[data-theme="dark"] { --code-panel: oklch(12.5% 0.008 265); --code-bar: oklch(17% 0.01 265); --code-rule: oklch(100% 0 0 / 0.12); }
+  .ai-code { margin: 0; min-width: 0; background: var(--code-panel); color: var(--code-ink); box-shadow: inset 0 0 0 1px var(--code-rule); }
+  .ai-code-bar { display: flex; align-items: center; gap: var(--space-sm); min-height: 44px; padding: 0 var(--space-2xs) 0 var(--space-md);
+    background: var(--code-bar); border-bottom: 1px solid var(--code-rule); font: 500 var(--text-xs)/1.2 var(--font-body); }
+  .ai-code-file { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); font-weight: 500; color: var(--code-ink); }
+  .ai-code-lang { color: var(--code-muted); white-space: nowrap; }
+  .ai-copy { margin-left: auto; display: inline-flex; align-items: center; gap: var(--space-xs); min-height: 36px; padding: 0 var(--space-sm);
+    font: 500 var(--text-xs)/1 var(--font-body); color: var(--code-ink); background: transparent; border: 0; border-radius: 0;
+    box-shadow: inset 0 0 0 1px var(--code-rule); cursor: pointer; transition: box-shadow var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out); }
+  .ai-copy:hover { box-shadow: inset 0 0 0 1px var(--code-muted); }
+  .ai-copy:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+  .ai-copy.is-done { color: var(--code-str); box-shadow: inset 0 0 0 1px var(--code-str); }
+  .ai-pre { margin: 0; padding: var(--space-md) var(--space-md) var(--space-md) var(--space-md); overflow-x: auto; max-width: 100%;
+    font: 400 13.5px/1.7 var(--mono); white-space: pre; tab-size: 4; font-variant-ligatures: none; color: var(--code-ink); background: transparent; }
+  .ai-pre:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+  /* Walkthrough diagram: full width on desktop; on phones it keeps a readable size and scrolls sideways. */
+  .ai-story-svg.diagram { display: block; width: 100%; height: auto; min-width: 0; }
+  @media (max-width: 560px) { .ai-story-scroll { overflow-x: auto; } .ai-story-svg.diagram { min-width: 620px; } }
+  /* Try-it labs (tools/ai_lessons/labs.py): controls on the left, the live result on the right. */
+  .lab-grid { display: grid; gap: var(--space-md); margin-top: var(--space-md); min-width: 0; }
+  @media (min-width: 900px) { .lab-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+  .lab-in { display: grid; gap: var(--space-sm); align-content: start; min-width: 0; }
+  .lab-ctl { min-width: 0; }
+  .lab-ctl label, .lab-lab { display: flex; justify-content: space-between; gap: var(--space-xs); margin: 0 0 var(--space-3xs); font-size: 14px; color: var(--fg-soft); }
+  .lab-ctl output { font-family: var(--mono); font-size: 13px; color: var(--fg); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .lab-range { width: 100%; min-height: 32px; accent-color: var(--accent-text); }
+  .lab-range:focus-visible, .lab-check input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+  .lab-seg { justify-content: flex-start; margin: 0; }
+  .lab-check { display: flex; gap: var(--space-xs); align-items: flex-start; min-height: 32px; font-size: 14px; color: var(--fg-soft); cursor: pointer; }
+  .lab-check input { width: 18px; height: 18px; margin: var(--space-3xs) 0 0; flex: none; accent-color: var(--accent-text); }
+  .lab-out { min-width: 0; display: grid; gap: var(--space-xs); align-content: start; padding-top: var(--space-sm); border-top: 2px solid var(--line); }
+  @media (min-width: 900px) { .lab-out { padding: 0 0 0 var(--space-md); border-top: 0; border-left: 2px solid var(--line); } }
+  .lab-head { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.3; color: var(--fg); font-variant-numeric: tabular-nums; }
+  .lab-head.ok { color: var(--good-text); } .lab-head.bad { color: var(--bad-text); }
+  .lab-rows { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-3xs) var(--space-sm); margin: 0; font-size: 14px; }
+  .lab-rows dt { color: var(--muted); min-width: 0; } .lab-rows dd { margin: 0; text-align: right; font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  .lab-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2xs); }
+  .lab-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-3xs) var(--space-xs); font-size: 13.5px; }
+  .lab-bar .w { min-width: 0; overflow-wrap: anywhere; color: var(--fg-soft); }
+  .lab-bar .x { font-family: var(--mono); font-size: 12.5px; color: var(--fg); font-variant-numeric: tabular-nums; }
+  .lab-bar .track { grid-column: 1 / -1; height: 10px; background: var(--panel-2); }
+  .lab-bar .track i { display: block; height: 100%; background: var(--accent-text); transform-origin: left; transform: scaleX(var(--p, 0)); transition: transform 200ms ease-out; }
+  .lab-bar.ok .track i { background: var(--good-text); } .lab-bar.bad .track i { background: var(--red); }
+  .lab-rows:empty, .lab-bars:empty, .lab-checks:empty { display: none; }
+  .lab-checks li { font-family: var(--font-body, inherit); font-size: 14px; }
+  @media (prefers-reduced-motion: reduce) { .lab-bar .track i { transition: none; } }
+  .ai-pre code { font: inherit; color: inherit; background: none; padding: 0; border: 0; border-radius: 0; counter-reset: ln; }
+  .ai-code.is-numbered .ai-pre { padding-left: var(--space-xs); }
+  .ai-code.is-numbered .l::before { counter-increment: ln; content: counter(ln); display: inline-block; width: 3ch; margin-right: var(--space-md);
+    text-align: right; color: var(--code-muted); opacity: 0.7; user-select: none; -webkit-user-select: none; }
+  .ai-pre .t-c { color: var(--code-muted); }
+  .ai-pre .t-s { color: var(--code-str); }
+  .ai-pre .t-n, .ai-pre .t-b { color: var(--code-num); }
+  .ai-pre .t-k { color: var(--code-kw); font-weight: 500; }
+  .ai-pre .t-f { color: var(--code-fn); }
+  .ai-pre .t-d { color: var(--code-kw); }
+  .ai-pre .t-v { color: var(--code-var); }
+  .ai-pre ::selection { background: var(--color-mark); color: var(--color-mark-ink); }
+  @media (max-width: 560px) { .ai-pre { font-size: 12.5px; padding: var(--space-sm); } .ai-code-bar { padding-left: var(--space-sm); } }
+  @media (prefers-reduced-motion: reduce) { .ai-copy { transition: none; } }
+  .ai-list { margin: 0; padding-left: var(--space-md); display: grid; gap: var(--space-3xs); }
+  .ws-grid { display: grid; gap: var(--space-xs); grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); margin-top: var(--space-sm); }
+  .ws-card { display: grid; gap: var(--space-3xs); padding: var(--space-sm); background: var(--panel); color: var(--fg); text-decoration: none; min-width: 0; border-top: 3px solid var(--line); }
+  .ws-card:hover { border-top-color: var(--accent-text); }
+  .ws-card:focus-visible { outline: 2px solid var(--color-focus, var(--accent-text)); outline-offset: 2px; }
+  .ws-id { font-family: var(--mono); font-size: 13px; color: var(--accent-text); }
+  .ws-t { font-weight: 600; line-height: 1.35; }
+  .ws-meta { font-size: 13px; color: var(--muted); }
+  .ws-prob { display: grid; gap: var(--space-sm); min-width: 0; }
+  .ws-prob h3 { margin: 0 0 var(--space-2xs); font-size: 16px; }
+  .ws-brief { margin: 0; font-size: 17px; }
+  .ws-files { margin: var(--space-sm) 0 0; font-size: 14px; color: var(--fg-soft); overflow-wrap: anywhere; }
+  .ws-prob details > summary { cursor: pointer; font-weight: 600; min-height: 36px; display: flex; align-items: center; }
+  .ws-prob details > summary:focus-visible { outline: 2px solid var(--color-focus, var(--accent-text)); outline-offset: 2px; }
+  .ws-hints { display: grid; gap: var(--space-2xs); }
+  .ws-hint { background: var(--panel); padding: 0 var(--space-sm); }
+  .ws-hint p { margin: 0 0 var(--space-sm); }
+  .ws-sol > summary { color: var(--bad-text); }
+  .ws-tests[open] > summary, .ws-sol[open] > summary { margin-bottom: var(--space-xs); }
+  .ws-pointer p { margin: 0 0 var(--space-xs); }
+  .ws-prob code, .ws-prob .mono, .ws-files code { overflow-wrap: anywhere; }
+</style>
+</head>
+<body class="wb">
+<!-- shell:start -->
+<aside class="wb-side" aria-label="Site">
+<a class="wb-mark" href="../index.html" aria-label="See How It Works, home"><span>See How</span><span>It Works</span></a>
+<details class="wb-pages" open data-wb-pages>
+<summary>AI pages</summary>
+<nav aria-label="AI pages">
+<a class="wb-road" href="index.html">AI roadmap</a>
+<a class="wb-road" href="workshop.html" aria-current="page">Agent workshop</a>
+<details class="wb-g"><summary>Phase 1: LLM foundations</summary><ul>
+<li><a href="llm-fundamentals.html"><span class="t">How LLMs work</span><span class="n">AI1</span></a></li>
+<li><a href="prompting-structured-output.html"><span class="t">Prompting &amp; structured output</span><span class="n">AI2</span></a></li>
+<li><a href="calling-models-in-code.html"><span class="t">Calling models in code</span><span class="n">AI3</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 2: Agents with LangChain</summary><ul>
+<li><a href="tools-function-calling.html"><span class="t">Tools &amp; function calling</span><span class="n">AI4</span></a></li>
+<li><a href="agent-loop.html"><span class="t">The agent loop</span><span class="n">AI5</span></a></li>
+<li><a href="memory.html"><span class="t">Memory</span><span class="n">AI6</span></a></li>
+<li><a href="context-engineering.html"><span class="t">Context engineering</span><span class="n">AI7</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 3: RAG</summary><ul>
+<li><a href="embeddings-vector-stores.html"><span class="t">Embeddings &amp; vector stores</span><span class="n">AI8</span></a></li>
+<li><a href="ingestion-chunking.html"><span class="t">Ingestion &amp; chunking</span><span class="n">AI9</span></a></li>
+<li><a href="basic-rag-chain.html"><span class="t">Basic RAG chain</span><span class="n">AI10</span></a></li>
+<li><a href="advanced-retrieval.html"><span class="t">Advanced retrieval</span><span class="n">AI11</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 4: Orchestration with LangGraph</summary><ul>
+<li><a href="langgraph-basics.html"><span class="t">LangGraph basics</span><span class="n">AI12</span></a></li>
+<li><a href="agent-design-patterns.html"><span class="t">Agent design patterns</span><span class="n">AI13</span></a></li>
+<li><a href="human-in-the-loop.html"><span class="t">Human in the loop</span><span class="n">AI14</span></a></li>
+<li><a href="multi-agent-systems.html"><span class="t">Multi-agent systems</span><span class="n">AI15</span></a></li>
+<li><a href="agentic-rag.html"><span class="t">Agentic RAG</span><span class="n">AI16</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 5: Tools &amp; integration</summary><ul>
+<li><a href="mcp.html"><span class="t">MCP</span><span class="n">AI17</span></a></li>
+<li><a href="ai-in-dotnet.html"><span class="t">AI in .NET</span><span class="n">AI18</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 6: Safety, evals &amp; observability</summary><ul>
+<li><a href="guardrails-security.html"><span class="t">Guardrails &amp; security</span><span class="n">AI19</span></a></li>
+<li><a href="evaluation.html"><span class="t">Evaluation</span><span class="n">AI20</span></a></li>
+<li><a href="observability.html"><span class="t">Observability</span><span class="n">AI21</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 7: Production &amp; AI system design</summary><ul>
+<li><a href="serving-ai-app.html"><span class="t">Serving an AI app</span><span class="n">AI22</span></a></li>
+<li><a href="cost-latency.html"><span class="t">Cost &amp; latency</span><span class="n">AI23</span></a></li>
+<li><a href="deploying-aws.html"><span class="t">Deploying on AWS</span><span class="n">AI24</span></a></li>
+<li><a href="agents-on-aws.html"><span class="t">Agents on AWS: Bedrock &amp; AgentCore</span><span class="n">AI28</span></a></li>
+<li><a href="ai-system-design-interview.html"><span class="t">AI system design interview</span><span class="n">AI25</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 8: Build</summary><ul>
+<li><a href="capstone-python.html"><span class="t">Capstone 1 (Python)</span><span class="n">AI26</span></a></li>
+<li><a href="capstone-portfolio.html"><span class="t">Capstone 2 (portfolio)</span><span class="n">AI27</span></a></li>
+</ul></details>
+</nav></details>
+<nav class="wb-subjects" aria-label="Subjects"><h2>Subjects</h2><ul>
+<li><a href="../system-design/index.html">System Design<span class="n">39</span></a></li>
+<li><a href="../aws-cloud-practitioner/index.html">AWS<span class="n">100</span></a></li>
+<li><a href="../python-fundamentals/index.html">Python<span class="n">20</span></a></li>
+<li><a href="index.html">Angular<span class="n">15</span></a></li>
+<li><a href="index.html" aria-current="true">AI<span class="n">28</span></a></li></ul></nav>
+</aside>
+<!-- shell:end -->
+
+<div class="wrap explainer">
+  <div class="topbar">
+    <a class="wordmark" href="../index.html" aria-label="See How It Works, home"><span>See How</span><span>It Works</span></a>
+    <a class="back" href="index.html">Back to AI roadmap</a>
+    <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch theme"></button>
+  </div>
+
+  <header>
+    <p class="crumbs">Agentic AI / Practice</p>
+    <h1>Agent workshop</h1>
+    <ul class="lede">
+      <li><b>13 problems</b>, from a self-correcting classifier to an agent on Amazon Bedrock, in the order of the roadmap.</li>
+      <li>Each one gives you a brief and <b>acceptance tests</b>, not steps. You are done when the tests pass.</li>
+      <li>The tests run <b>offline</b>: a scripted model plays back fixed replies, so they are free, fast and repeatable. Then try your solution with a real model.</li>
+      <li>Hints open one at a time. The reference solution passes the same tests; open it last.</li>
+    </ul>
+  </header>
+
+  <section aria-labelledby="howH">
+    <h2 class="stage-title" id="howH">How to work a problem</h2>
+    <div class="stage-kind">Download <a href="workshop/kit/scripted.py" download><code>scripted.py</code></a> once; copy it into each problem folder.</div>
+    <div class="card">
+      <ul class="ai-list">
+        <li>Make a folder per problem with its own virtual environment, and put <code>scripted.py</code> and the problem’s test file in it.</li>
+        <li>Read the tests: they are the precise specification. Write the solution file they import until <code>python -m pytest</code> passes.</li>
+        <li><code>ScriptedModel(replies=[...])</code> stands in for a chat model: each call returns the next reply, text or a tool call made with <code>tool_call(name, **args)</code>. It records every call in <code>model.seen</code>.</li>
+        <li>When the tests pass, replace it with <code>init_chat_model("provider:model")</code> and try real questions. Real models will surprise you; add a test for each surprise.</li>
+      </ul>
+    </div>
+    <figure class="ai-code" data-lang="shell"><figcaption class="ai-code-bar"><span class="ai-code-file">Terminal</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Terminal code"><code><span class="l"><span class="t-f">mkdir</span> w02 <span class="t-k">&amp;&amp;</span> cd w02</span>
+<span class="l"><span class="t-f">python</span> <span class="t-d">-m</span> venv .venv <span class="t-k">&amp;&amp;</span> source .venv/bin/activate</span>
+<span class="l"><span class="t-f">pip</span> install langchain langgraph pytest</span>
+<span class="l"><span class="t-c"># put scripted.py and the test file here, write your solution, then:</span></span>
+<span class="l"><span class="t-f">python</span> <span class="t-d">-m</span> pytest</span></code></pre></figure>
+    <div class="ws-grid"><a class="ws-card" href="#w1"><span class="ws-id">W1</span><span class="ws-t">Ticket triage that fixes its own mistakes</span><span class="ws-meta">AI2, AI3, level 1</span></a><a class="ws-card" href="#w2"><span class="ws-id">W2</span><span class="ws-t">An order agent from scratch</span><span class="ws-meta">AI4, AI5, level 1</span></a><a class="ws-card" href="#w3"><span class="ws-id">W3</span><span class="ws-t">A support bot that remembers the right things</span><span class="ws-meta">AI6, AI7, level 2</span></a><a class="ws-card" href="#w4"><span class="ws-id">W4</span><span class="ws-t">Policy answers with citations you can trust</span><span class="ws-meta">AI8, AI9, AI10, level 2</span></a><a class="ws-card" href="#w5"><span class="ws-id">W5</span><span class="ws-t">Hybrid search with rank fusion</span><span class="ws-meta">AI11, level 1</span></a><a class="ws-card" href="#w6"><span class="ws-id">W6</span><span class="ws-t">A ticket router that reviews its own reply</span><span class="ws-meta">AI12, AI13, level 2</span></a><a class="ws-card" href="#w7"><span class="ws-id">W7</span><span class="ws-t">Refunds that wait for a human</span><span class="ws-meta">AI14, level 2</span></a><a class="ws-card" href="#w9"><span class="ws-id">W9</span><span class="ws-t">A supervisor with two worker agents</span><span class="ws-meta">AI15, level 3</span></a><a class="ws-card" href="#w8"><span class="ws-id">W8</span><span class="ws-t">Corrective RAG that knows when to give up</span><span class="ws-meta">AI16, level 2</span></a><a class="ws-card" href="#w10"><span class="ws-id">W10</span><span class="ws-t">An MCP server for clinic appointments</span><span class="ws-meta">AI17, AI18, level 2</span></a><a class="ws-card" href="#w11"><span class="ws-id">W11</span><span class="ws-t">An eval gate for your RAG bot</span><span class="ws-meta">AI19, AI20, level 2</span></a><a class="ws-card" href="#w13"><span class="ws-id">W13</span><span class="ws-t">A Bedrock agent behind a guardrail</span><span class="ws-meta">AI28, AI24, AI19, level 2</span></a><a class="ws-card" href="#w12"><span class="ws-id">W12</span><span class="ws-t">A cost-capped router with fallback</span><span class="ws-meta">AI21, AI22, AI23, level 2</span></a></div>
+  </section>
+
+  <section class="ws-prob" id="w1" aria-labelledby="w1H">
+    <h2 class="stage-title" id="w1H">W1: Ticket triage that fixes its own mistakes</h2>
+    <div class="stage-kind">Practises <a href="prompting-structured-output.html">AI2 Prompting &amp; structured output</a>, <a href="calling-models-in-code.html">AI3 Calling models in code</a>. Level 1 of 3.</div>
+    <p class="ws-brief">Support tickets arrive as free text. Turn each into a typed <span class="mono">Ticket</span>, and recover when the model returns something invalid.</p>
+    <div class="card"><h3>Requirements</h3><ul class="ai-list"><li>Write <span class="mono">triage(ticket, model, max_attempts=2) -&gt; Ticket</span> in <span class="mono">triage.py</span>, with <span class="mono">Ticket</span> a Pydantic model: <span class="mono">category</span> one of billing, technical, account, other; <span class="mono">urgency</span> 1 to 5; <span class="mono">summary</span> at most 120 characters.</li><li>Ask the model for JSON only. Accept a reply wrapped in a ```json code fence.</li><li>If the reply does not validate, call the model again and tell it what was wrong (the field and the error).</li><li>After <span class="mono">max_attempts</span> invalid replies, raise <span class="mono">ValueError</span>. Never call the model more often than that.</li></ul>
+      <p class="ws-files">Tests: <a href="workshop/w01/test_triage.py" download><code>test_triage.py</code></a>. Environment: <code>pip install langchain langgraph pytest</code>. Write <code>triage.py</code> next to the test file, then run <code>python -m pytest</code>.</p></div>
+    <details class="ws-tests"><summary>Read the acceptance tests</summary><figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">test_triage.py</span><span class="ai-code-lang">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="test_triage.py code"><code><span class="l"><span class="t-k">import</span> pytest</span>
+<span class="l"><span class="t-k">from</span> scripted <span class="t-k">import</span> ScriptedModel</span>
+<span class="l"><span class="t-k">from</span> triage <span class="t-k">import</span> triage, Ticket</span>
+<span class="l"></span>
+<span class="l">GOOD = <span class="t-s">'{"category": "billing", "urgency": 4, "summary": "Charged twice for order 1042"}'</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">test_valid_json_becomes_a_ticket</span>():</span>
+<span class="l">    t = <span class="t-f">triage</span>(<span class="t-s">"I was charged twice for order 1042!"</span>, <span class="t-f">ScriptedModel</span>(replies=[GOOD]))</span>
+<span class="l">    <span class="t-k">assert</span> <span class="t-b">isinstance</span>(t, Ticket) <span class="t-k">and</span> t.category == <span class="t-s">"billing"</span> <span class="t-k">and</span> t.urgency == <span class="t-n">4</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">test_code_fences_are_tolerated</span>():</span>
+<span class="l">    t = <span class="t-f">triage</span>(<span class="t-s">"charged twice"</span>, <span class="t-f">ScriptedModel</span>(replies=[<span class="t-s">"```json\n"</span> + GOOD + <span class="t-s">"\n```"</span>]))</span>
+<span class="l">    <span class="t-k">assert</span> t.summary.<span class="t-f">startswith</span>(<span class="t-s">"Charged twice"</span>)</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">test_invalid_reply_is_retried_with_the_error</span>():</span>
+<span class="l">    model = <span class="t-f">ScriptedModel</span>(replies=[<span class="t-s">'{"category": "refunds", "urgency": 4, "summary": "x"}'</span>, GOOD])</span>
+<span class="l">    t = <span class="t-f">triage</span>(<span class="t-s">"charged twice"</span>, model)</span>
+<span class="l">    <span class="t-k">assert</span> t.category == <span class="t-s">"billing"</span></span>
+<span class="l">    second_call = <span class="t-s">" "</span>.<span class="t-f">join</span>(<span class="t-b">str</span>(m) <span class="t-k">for</span> m <span class="t-k">in</span> model.seen[<span class="t-n">1</span>])</span>
+<span class="l">    <span class="t-k">assert</span> <span class="t-s">"category"</span> <span class="t-k">in</span> second_call, <span class="t-s">"the retry must tell the model what was wrong"</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">test_gives_up_after_two_bad_replies</span>():</span>
+<span class="l">    model = <span class="t-f">ScriptedModel</span>(replies=[<span class="t-s">'{"urgency": 9}'</span>, <span class="t-s">"not json at all"</span>])</span>
+<span class="l">    <span class="t-k">with</span> pytest.<span class="t-f">raises</span>(ValueError):</span>
+<span class="l">        <span class="t-f">triage</span>(<span class="t-s">"charged twice"</span>, model)</span>
+<span class="l">    <span class="t-k">assert</span> model.i == <span class="t-n">2</span>, <span class="t-s">"exactly two model calls, then stop"</span></span></code></pre></figure></details>
+    <div class="ws-hints"><details class="ws-hint"><summary>Hint 1</summary><p><span class="mono">Ticket.model_validate_json(text)</span> raises <span class="mono">ValidationError</span>; <span class="mono">e.errors()[0]</span> has <span class="mono">loc</span> and <span class="mono">msg</span>.</p></details><details class="ws-hint"><summary>Hint 2</summary><p>Keep a growing message list: the bad reply as an <span class="mono">("ai", ...)</span> turn, then a <span class="mono">("user", ...)</span> turn with the error.</p></details><details class="ws-hint"><summary>Hint 3</summary><p>Strip a fence with <span class="mono">text.strip().removeprefix("</span>`<span class="mono">json").removeprefix("</span>`<span class="mono">").removesuffix("</span>`<span class="mono">")</span>.</p></details></div>
+    <details class="ws-sol"><summary>Reference solution (try first)</summary><figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">triage.py</span><span class="ai-code-lang">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="triage.py code"><code><span class="l"><span class="t-k">from</span> typing <span class="t-k">import</span> Literal</span>
+<span class="l"><span class="t-k">from</span> pydantic <span class="t-k">import</span> BaseModel, Field, ValidationError</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">class</span> <span class="t-f">Ticket</span>(BaseModel):</span>
+<span class="l">    category: Literal[<span class="t-s">"billing"</span>, <span class="t-s">"technical"</span>, <span class="t-s">"account"</span>, <span class="t-s">"other"</span>]</span>
+<span class="l">    urgency: <span class="t-b">int</span> = <span class="t-f">Field</span>(ge=<span class="t-n">1</span>, le=<span class="t-n">5</span>)</span>
+<span class="l">    summary: <span class="t-b">str</span> = <span class="t-f">Field</span>(max_length=<span class="t-n">120</span>)</span>
+<span class="l"></span>
+<span class="l">PROMPT = <span class="t-s">"""Classify this support ticket. Reply with JSON only, like</span></span>
+<span class="l"><span class="t-s">{{"category": "billing|technical|account|other", "urgency": 1-5, "summary": "one line"}}</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-s">Ticket: {ticket}"""</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">triage</span>(ticket: <span class="t-b">str</span>, model, max_attempts: <span class="t-b">int</span> = <span class="t-n">2</span>) -&gt; Ticket:</span>
+<span class="l">    messages = [(<span class="t-s">"system"</span>, <span class="t-s">"You triage support tickets. Output JSON only."</span>),</span>
+<span class="l">                (<span class="t-s">"user"</span>, PROMPT.<span class="t-f">format</span>(ticket=ticket))]</span>
+<span class="l">    <span class="t-k">for</span> attempt <span class="t-k">in</span> <span class="t-b">range</span>(max_attempts):</span>
+<span class="l">        reply = model.<span class="t-f">invoke</span>(messages).content</span>
+<span class="l">        text = reply.<span class="t-f">strip</span>().<span class="t-f">removeprefix</span>(<span class="t-s">"```json"</span>).<span class="t-f">removeprefix</span>(<span class="t-s">"```"</span>).<span class="t-f">removesuffix</span>(<span class="t-s">"```"</span>).<span class="t-f">strip</span>()</span>
+<span class="l">        <span class="t-k">try</span>:</span>
+<span class="l">            <span class="t-k">return</span> Ticket.<span class="t-f">model_validate_json</span>(text)</span>
+<span class="l">        <span class="t-k">except</span> ValidationError <span class="t-k">as</span> e:</span>
+<span class="l">            messages += [(<span class="t-s">"ai"</span>, reply), (<span class="t-s">"user"</span>, <span class="t-s">f"That was not valid: {e.errors()[0]['msg']} "</span></span>
+<span class="l">                                                 <span class="t-s">f"at {e.errors()[0]['loc']}. Reply with corrected JSON only."</span>)]</span>
+<span class="l">    <span class="t-k">raise</span> <span class="t-f">ValueError</span>(<span class="t-s">f"no valid ticket after {max_attempts} attempts"</span>)</span></code></pre></figure></details>
+    <div class="ws-stretch"><h3>Stretch</h3><ul class="ai-list"><li>Swap the hand-written JSON prompt for <span class="mono">model.with_structured_output(Ticket)</span> and compare the failure modes.</li><li>Run it with a real model on twenty real tickets and count how often the retry was needed.</li></ul></div>
+  </section>
+  <section class="ws-prob" id="w2" aria-labelledby="w2H">
+    <h2 class="stage-title" id="w2H">W2: An order agent from scratch</h2>
+    <div class="stage-kind">Practises <a href="tools-function-calling.html">AI4 Tools &amp; function calling</a>, <a href="agent-loop.html">AI5 The agent loop</a>. Level 1 of 3.</div>
+    <p class="ws-brief">Build the agent behind “Where is my order?” and “Cancel my order”, with rules a model cannot talk its way around.</p>
+    <div class="card"><h3>Requirements</h3><ul class="ai-list"><li>In <span class="mono">orders_agent.py</span>, keep orders in a module-level <span class="mono">ORDERS</span> dict and write two tools: <span class="mono">get_order_status(order_id)</span> and <span class="mono">cancel_order(order_id)</span>.</li><li>Unknown orders return a string starting with <span class="mono">error:</span>, never an exception.</li><li><span class="mono">cancel_order</span> refuses a shipped order (the message contains “already shipped”) and leaves it unchanged; a processing order becomes <span class="mono">cancelled</span>.</li><li><span class="mono">build_agent(model, max_model_calls=6)</span> returns a <span class="mono">create_agent</span> agent that makes at most <span class="mono">max_model_calls</span> model calls per question.</li></ul>
+      <p class="ws-files">Tests: <a href="workshop/w02/test_orders_agent.py" download><code>test_orders_agent.py</code></a>. Environment: <code>pip install langchain langgraph pytest</code>. Write <code>orders_agent.py</code> next to the test file, then run <code>python -m pytest</code>.</p></div>
+    <details class="ws-tests"><summary>Read the acceptance tests</summary><figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">test_orders_agent.py</span><span class="ai-code-lang">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="test_orders_agent.py code"><code><span class="l"><span class="t-k">from</span> scripted <span class="t-k">import</span> ScriptedModel, tool_call</span>
+<span class="l"><span class="t-k">import</span> orders_agent <span class="t-k">as</span> oa</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">setup_function</span>():</span>
+<span class="l">    oa.ORDERS.<span class="t-f">update</span>({<span class="t-s">"1042"</span>: <span class="t-s">"shipped"</span>, <span class="t-s">"1043"</span>: <span class="t-s">"processing"</span>})</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">tool_results</span>(agent_messages):</span>
+<span class="l">    <span class="t-k">return</span> [m.content <span class="t-k">for</span> m <span class="t-k">in</span> agent_messages <span class="t-k">if</span> m.<span class="t-b">type</span> == <span class="t-s">"tool"</span>]</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">test_answers_from_the_tool</span>():</span>
+<span class="l">    m = <span class="t-f">ScriptedModel</span>(replies=[<span class="t-f">tool_call</span>(<span class="t-s">"get_order_status"</span>, order_id=<span class="t-s">"1042"</span>), <span class="t-s">"Order 1042 has shipped."</span>])</span>
+<span class="l">    r = oa.<span class="t-f">build_agent</span>(m).<span class="t-f">invoke</span>({<span class="t-s">"messages"</span>: [(<span class="t-s">"user"</span>, <span class="t-s">"Where is 1042?"</span>)]})</span>
+<span class="l">    <span class="t-k">assert</span> <span class="t-f">tool_results</span>(r[<span class="t-s">"messages"</span>]) == [<span class="t-s">"shipped"</span>]</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">test_cannot_cancel_a_shipped_order</span>():</span>
+<span class="l">    m = <span class="t-f">ScriptedModel</span>(replies=[<span class="t-f">tool_call</span>(<span class="t-s">"cancel_order"</span>, order_id=<span class="t-s">"1042"</span>), <span class="t-s">"Sorry, it has shipped."</span>])</span>
+<span class="l">    r = oa.<span class="t-f">build_agent</span>(m).<span class="t-f">invoke</span>({<span class="t-s">"messages"</span>: [(<span class="t-s">"user"</span>, <span class="t-s">"Cancel 1042"</span>)]})</span>
+<span class="l">    <span class="t-k">assert</span> <span class="t-s">"already shipped"</span> <span class="t-k">in</span> <span class="t-f">tool_results</span>(r[<span class="t-s">"messages"</span>])[<span class="t-n">0</span>]</span>
+<span class="l">    <span class="t-k">assert</span> oa.ORDERS[<span class="t-s">"1042"</span>] == <span class="t-s">"shipped"</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">test_cancels_a_processing_order</span>():</span>
+<span class="l">    m = <span class="t-f">ScriptedModel</span>(replies=[<span class="t-f">tool_call</span>(<span class="t-s">"cancel_order"</span>, order_id=<span class="t-s">"1043"</span>), <span class="t-s">"Done."</span>])</span>
+<span class="l">    oa.<span class="t-f">build_agent</span>(m).<span class="t-f">invoke</span>({<span class="t-s">"messages"</span>: [(<span class="t-s">"user"</span>, <span class="t-s">"Cancel 1043"</span>)]})</span>
+<span class="l">    <span class="t-k">assert</span> oa.ORDERS[<span class="t-s">"1043"</span>] == <span class="t-s">"cancelled"</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">test_unknown_order_is_an_error_message_not_an_exception</span>():</span>
+<span class="l">    m = <span class="t-f">ScriptedModel</span>(replies=[<span class="t-f">tool_call</span>(<span class="t-s">"get_order_status"</span>, order_id=<span class="t-s">"9999"</span>), <span class="t-s">"I can't find it."</span>])</span>
+<span class="l">    r = oa.<span class="t-f">build_agent</span>(m).<span class="t-f">invoke</span>({<span class="t-s">"messages"</span>: [(<span class="t-s">"user"</span>, <span class="t-s">"Where is 9999?"</span>)]})</span>
+<span class="l">    <span class="t-k">assert</span> <span class="t-f">tool_results</span>(r[<span class="t-s">"messages"</span>])[<span class="t-n">0</span>].<span class="t-f">startswith</span>(<span class="t-s">"error:"</span>)</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">test_a_stuck_model_is_stopped</span>():</span>
+<span class="l">    m = <span class="t-f">ScriptedModel</span>(replies=[<span class="t-f">tool_call</span>(<span class="t-s">"get_order_status"</span>, call_id=<span class="t-s">f"c{i}"</span>, order_id=<span class="t-s">"1042"</span>) <span class="t-k">for</span> i <span class="t-k">in</span> <span class="t-b">range</span>(<span class="t-n">20</span>)])</span>
+<span class="l">    oa.<span class="t-f">build_agent</span>(m, max_model_calls=<span class="t-n">6</span>).<span class="t-f">invoke</span>({<span class="t-s">"messages"</span>: [(<span class="t-s">"user"</span>, <span class="t-s">"Where is 1042?"</span>)]})</span>
+<span class="l">    <span class="t-k">assert</span> m.i == <span class="t-n">6</span>, <span class="t-s">f"expected 6 model calls, got {m.i}"</span></span></code></pre></figure></details>
+    <div class="ws-hints"><details class="ws-hint"><summary>Hint 1</summary><p>The rule lives in the tool, not the prompt: the model can be wrong, the tool cannot.</p></details><details class="ws-hint"><summary>Hint 2</summary><p><span class="mono">ModelCallLimitMiddleware(run_limit=..., exit_behavior="end")</span> from <span class="mono">langchain.agents.middleware</span>.</p></details><details class="ws-hint"><summary>Hint 3</summary><p>The test reads tool results from messages whose <span class="mono">type</span> is <span class="mono">"tool"</span>.</p></details></div>
+    <details class="ws-sol"><summary>Reference solution (try first)</summary><figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">orders_agent.py</span><span class="ai-code-lang">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="orders_agent.py code"><code><span class="l"><span class="t-k">from</span> langchain.agents <span class="t-k">import</span> create_agent</span>
+<span class="l"><span class="t-k">from</span> langchain.agents.middleware <span class="t-k">import</span> ModelCallLimitMiddleware</span>
+<span class="l"><span class="t-k">from</span> langchain_core.tools <span class="t-k">import</span> tool</span>
+<span class="l"></span>
+<span class="l">ORDERS = {<span class="t-s">"1042"</span>: <span class="t-s">"shipped"</span>, <span class="t-s">"1043"</span>: <span class="t-s">"processing"</span>}</span>
+<span class="l"></span>
+<span class="l"><span class="t-d">@tool</span></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">get_order_status</span>(order_id: <span class="t-b">str</span>) -&gt; <span class="t-b">str</span>:</span>
+<span class="l">    <span class="t-s">"""Look up the shipping status of a customer order by its numeric order ID."""</span></span>
+<span class="l">    <span class="t-k">if</span> order_id <span class="t-k">not</span> <span class="t-k">in</span> ORDERS:</span>
+<span class="l">        <span class="t-k">return</span> <span class="t-s">f"error: no order with id {order_id}"</span></span>
+<span class="l">    <span class="t-k">return</span> ORDERS[order_id]</span>
+<span class="l"></span>
+<span class="l"><span class="t-d">@tool</span></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">cancel_order</span>(order_id: <span class="t-b">str</span>) -&gt; <span class="t-b">str</span>:</span>
+<span class="l">    <span class="t-s">"""Cancel an order that has not shipped yet. Only when the customer asks to cancel."""</span></span>
+<span class="l">    status = ORDERS.<span class="t-f">get</span>(order_id)</span>
+<span class="l">    <span class="t-k">if</span> status <span class="t-k">is</span> <span class="t-b">None</span>:</span>
+<span class="l">        <span class="t-k">return</span> <span class="t-s">f"error: no order with id {order_id}"</span></span>
+<span class="l">    <span class="t-k">if</span> status == <span class="t-s">"shipped"</span>:</span>
+<span class="l">        <span class="t-k">return</span> <span class="t-s">"error: order already shipped, cannot cancel"</span></span>
+<span class="l">    ORDERS[order_id] = <span class="t-s">"cancelled"</span></span>
+<span class="l">    <span class="t-k">return</span> <span class="t-s">f"order {order_id} cancelled"</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">build_agent</span>(model, max_model_calls: <span class="t-b">int</span> = <span class="t-n">6</span>):</span>
+<span class="l">    <span class="t-k">return</span> <span class="t-f">create_agent</span>(</span>
+<span class="l">        model=model,</span>
+<span class="l">        tools=[get_order_status, cancel_order],</span>
+<span class="l">        system_prompt=<span class="t-s">"You handle order questions. Always use the tools; never guess a status."</span>,</span>
+<span class="l">        middleware=[<span class="t-f">ModelCallLimitMiddleware</span>(run_limit=max_model_calls, exit_behavior=<span class="t-s">"end"</span>)],</span>
+<span class="l">    )</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">ask</span>(agent, question: <span class="t-b">str</span>) -&gt; <span class="t-b">str</span>:</span>
+<span class="l">    <span class="t-k">return</span> agent.<span class="t-f">invoke</span>({<span class="t-s">"messages"</span>: [(<span class="t-s">"user"</span>, question)]})[<span class="t-s">"messages"</span>][-<span class="t-n">1</span>].content</span></code></pre></figure></details>
+    <div class="ws-stretch"><h3>Stretch</h3><ul class="ai-list"><li>Add a <span class="mono">refund_order</span> tool behind human approval (see W7).</li><li>Port it to .NET with Microsoft Agent Framework: <span class="mono">AsAIAgent</span> with two <span class="mono">AIFunctionFactory.Create</span> tools (AI18).</li></ul></div>
+  </section>
+  <section class="ws-prob" id="w3" aria-labelledby="w3H">
+    <h2 class="stage-title" id="w3H">W3: A support bot that remembers the right things</h2>
+    <div class="stage-kind">Practises <a href="memory.html">AI6 Memory</a>, <a href="context-engineering.html">AI7 Context engineering</a>. Level 2 of 3.</div>
+    <p class="ws-brief">Conversations continue within a chat; durable facts follow the user into new chats; nothing leaks between users.</p>
+    <div class="card"><h3>Requirements</h3><ul class="ai-list"><li>In <span class="mono">support_bot.py</span>, write tools <span class="mono">remember(key, value)</span> and <span class="mono">recall(key)</span> that read and write a store under the namespace <span class="mono">("users", user_id)</span>; <span class="mono">recall</span> returns <span class="mono">"unknown"</span> when nothing is saved.</li><li>The user id comes from the run context (a <span class="mono">Context</span> dataclass with <span class="mono">user_id</span>), never from the model.</li><li><span class="mono">build_bot(model, store=None)</span> returns an agent with a checkpointer and a store; <span class="mono">chat(bot, text, user_id, thread_id)</span> runs one turn.</li><li>A second message on the same thread sees the first; a new thread starts empty; facts saved by one user are invisible to another.</li></ul>
+      <p class="ws-files">Tests: <a href="workshop/w03/test_support_bot.py" download><code>test_support_bot.py</code></a>. Environment: <code>pip install langchain langgraph pytest</code>. Write <code>support_bot.py</code> next to the test file, then run <code>python -m pytest</code>.</p></div>
+    <details class="ws-tests"><summary>Read the acceptance tests</summary><figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">test_support_bot.py</span><span class="ai-code-lang">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="test_support_bot.py code"><code><span class="l"><span class="t-k">from</span> scripted <span class="t-k">import</span> ScriptedModel, tool_call</span>
+<span class="l"><span class="t-k">from</span> support_bot <span class="t-k">import</span> build_bot, chat</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">test_the_conversation_continues_within_a_thread</span>():</span>
+<span class="l">    bot = <span class="t-f">build_bot</span>(<span class="t-f">ScriptedModel</span>(replies=[<span class="t-s">"Hi Asha."</span>, <span class="t-s">"You said your name is Asha."</span>]))</span>
+<span class="l">    <span class="t-f">chat</span>(bot, <span class="t-s">"I'm Asha"</span>, <span class="t-s">"u1"</span>, <span class="t-s">"t1"</span>)</span>
+<span class="l">    r = <span class="t-f">chat</span>(bot, <span class="t-s">"What's my name?"</span>, <span class="t-s">"u1"</span>, <span class="t-s">"t1"</span>)</span>
+<span class="l">    <span class="t-k">assert</span> <span class="t-b">any</span>(<span class="t-s">"I'm Asha"</span> <span class="t-k">in</span> <span class="t-b">str</span>(m.content) <span class="t-k">for</span> m <span class="t-k">in</span> r[<span class="t-s">"messages"</span>]), <span class="t-s">"the second turn must see the first"</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">test_a_new_thread_starts_empty</span>():</span>
+<span class="l">    bot = <span class="t-f">build_bot</span>(<span class="t-f">ScriptedModel</span>(replies=[<span class="t-s">"Hi."</span>, <span class="t-s">"Hello."</span>]))</span>
+<span class="l">    <span class="t-f">chat</span>(bot, <span class="t-s">"I'm Asha"</span>, <span class="t-s">"u1"</span>, <span class="t-s">"t1"</span>)</span>
+<span class="l">    r = <span class="t-f">chat</span>(bot, <span class="t-s">"hello"</span>, <span class="t-s">"u1"</span>, <span class="t-s">"t2"</span>)</span>
+<span class="l">    <span class="t-k">assert</span> <span class="t-b">len</span>(r[<span class="t-s">"messages"</span>]) == <span class="t-n">2</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">test_facts_survive_across_threads_for_the_same_user</span>():</span>
+<span class="l">    m = <span class="t-f">ScriptedModel</span>(replies=[<span class="t-f">tool_call</span>(<span class="t-s">"remember"</span>, key=<span class="t-s">"plan"</span>, value=<span class="t-s">"Gold"</span>), <span class="t-s">"Saved."</span>,</span>
+<span class="l">                               <span class="t-f">tool_call</span>(<span class="t-s">"recall"</span>, key=<span class="t-s">"plan"</span>), <span class="t-s">"You are on Gold."</span>])</span>
+<span class="l">    bot = <span class="t-f">build_bot</span>(m)</span>
+<span class="l">    <span class="t-f">chat</span>(bot, <span class="t-s">"I'm on the Gold plan"</span>, <span class="t-s">"u1"</span>, <span class="t-s">"t1"</span>)</span>
+<span class="l">    r = <span class="t-f">chat</span>(bot, <span class="t-s">"Which plan am I on?"</span>, <span class="t-s">"u1"</span>, <span class="t-s">"t2"</span>)</span>
+<span class="l">    <span class="t-k">assert</span> [x.content <span class="t-k">for</span> x <span class="t-k">in</span> r[<span class="t-s">"messages"</span>] <span class="t-k">if</span> x.<span class="t-b">type</span> == <span class="t-s">"tool"</span>] == [<span class="t-s">"Gold"</span>]</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">test_facts_do_not_leak_between_users</span>():</span>
+<span class="l">    m = <span class="t-f">ScriptedModel</span>(replies=[<span class="t-f">tool_call</span>(<span class="t-s">"remember"</span>, key=<span class="t-s">"plan"</span>, value=<span class="t-s">"Gold"</span>), <span class="t-s">"Saved."</span>,</span>
+<span class="l">                               <span class="t-f">tool_call</span>(<span class="t-s">"recall"</span>, key=<span class="t-s">"plan"</span>), <span class="t-s">"I don't know your plan."</span>])</span>
+<span class="l">    bot = <span class="t-f">build_bot</span>(m)</span>
+<span class="l">    <span class="t-f">chat</span>(bot, <span class="t-s">"I'm on Gold"</span>, <span class="t-s">"u1"</span>, <span class="t-s">"t1"</span>)</span>
+<span class="l">    r = <span class="t-f">chat</span>(bot, <span class="t-s">"Which plan am I on?"</span>, <span class="t-s">"u2"</span>, <span class="t-s">"t9"</span>)</span>
+<span class="l">    <span class="t-k">assert</span> [x.content <span class="t-k">for</span> x <span class="t-k">in</span> r[<span class="t-s">"messages"</span>] <span class="t-k">if</span> x.<span class="t-b">type</span> == <span class="t-s">"tool"</span>] == [<span class="t-s">"unknown"</span>]</span></code></pre></figure></details>
+    <div class="ws-hints"><details class="ws-hint"><summary>Hint 1</summary><p>Tools get the store and the context through a <span class="mono">runtime: ToolRuntime</span> parameter.</p></details><details class="ws-hint"><summary>Hint 2</summary><p>Pass <span class="mono">checkpointer=InMemorySaver()</span>, <span class="mono">store=...</span> and <span class="mono">context_schema=Context</span> to <span class="mono">create_agent</span>.</p></details><details class="ws-hint"><summary>Hint 3</summary><p>The thread goes in <span class="mono">config={"configurable": {"thread_id": ...}}</span>; the user goes in <span class="mono">context=Context(user_id=...)</span>.</p></details></div>
+    <details class="ws-sol"><summary>Reference solution (try first)</summary><figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">support_bot.py</span><span class="ai-code-lang">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="support_bot.py code"><code><span class="l"><span class="t-k">from</span> dataclasses <span class="t-k">import</span> dataclass</span>
+<span class="l"><span class="t-k">from</span> langchain.agents <span class="t-k">import</span> create_agent</span>
+<span class="l"><span class="t-k">from</span> langchain.tools <span class="t-k">import</span> tool, ToolRuntime</span>
+<span class="l"><span class="t-k">from</span> langgraph.checkpoint.memory <span class="t-k">import</span> InMemorySaver</span>
+<span class="l"><span class="t-k">from</span> langgraph.store.memory <span class="t-k">import</span> InMemoryStore</span>
+<span class="l"></span>
+<span class="l"><span class="t-d">@dataclass</span></span>
+<span class="l"><span class="t-k">class</span> <span class="t-f">Context</span>:</span>
+<span class="l">    user_id: <span class="t-b">str</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-d">@tool</span></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">remember</span>(key: <span class="t-b">str</span>, value: <span class="t-b">str</span>, runtime: ToolRuntime) -&gt; <span class="t-b">str</span>:</span>
+<span class="l">    <span class="t-s">"""Save a lasting fact about the current user, such as their plan or preferred contact."""</span></span>
+<span class="l">    runtime.store.<span class="t-f">put</span>((<span class="t-s">"users"</span>, runtime.context.user_id), key, {<span class="t-s">"value"</span>: value})</span>
+<span class="l">    <span class="t-k">return</span> <span class="t-s">f"saved {key}"</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-d">@tool</span></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">recall</span>(key: <span class="t-b">str</span>, runtime: ToolRuntime) -&gt; <span class="t-b">str</span>:</span>
+<span class="l">    <span class="t-s">"""Read a saved fact about the current user."""</span></span>
+<span class="l">    item = runtime.store.<span class="t-f">get</span>((<span class="t-s">"users"</span>, runtime.context.user_id), key)</span>
+<span class="l">    <span class="t-k">return</span> item.value[<span class="t-s">"value"</span>] <span class="t-k">if</span> item <span class="t-k">else</span> <span class="t-s">"unknown"</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">build_bot</span>(model, store=<span class="t-b">None</span>):</span>
+<span class="l">    <span class="t-k">return</span> <span class="t-f">create_agent</span>(model=model, tools=[remember, recall],</span>
+<span class="l">                        system_prompt=<span class="t-s">"You are a support assistant. Save lasting facts with remember."</span>,</span>
+<span class="l">                        checkpointer=<span class="t-f">InMemorySaver</span>(), store=store <span class="t-k">or</span> <span class="t-f">InMemoryStore</span>(), context_schema=Context)</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">chat</span>(bot, text: <span class="t-b">str</span>, user_id: <span class="t-b">str</span>, thread_id: <span class="t-b">str</span>) -&gt; <span class="t-b">dict</span>:</span>
+<span class="l">    <span class="t-k">return</span> bot.<span class="t-f">invoke</span>({<span class="t-s">"messages"</span>: [(<span class="t-s">"user"</span>, text)]},</span>
+<span class="l">                      {<span class="t-s">"configurable"</span>: {<span class="t-s">"thread_id"</span>: thread_id}}, context=<span class="t-f">Context</span>(user_id=user_id))</span></code></pre></figure></details>
+    <div class="ws-stretch"><h3>Stretch</h3><ul class="ai-list"><li>Add <span class="mono">SummarizationMiddleware</span> and write a test that a long conversation keeps its facts.</li><li>Swap the in-memory store for AgentCore Memory (AI28) and keep the same tests passing with a stub.</li></ul></div>
+  </section>
+  <section class="ws-prob" id="w4" aria-labelledby="w4H">
+    <h2 class="stage-title" id="w4H">W4: Policy answers with citations you can trust</h2>
+    <div class="stage-kind">Practises <a href="embeddings-vector-stores.html">AI8 Embeddings &amp; vector stores</a>, <a href="ingestion-chunking.html">AI9 Ingestion &amp; chunking</a>, <a href="basic-rag-chain.html">AI10 Basic RAG chain</a>. Level 2 of 3.</div>
+    <p class="ws-brief">Answer from a set of policy documents, cite them, and refuse rather than guess.</p>
+    <div class="card"><h3>Requirements</h3><ul class="ai-list"><li>In <span class="mono">policy_qa.py</span>, <span class="mono">retrieve(question, docs, k=3)</span> returns <span class="mono">(name, text)</span> pairs ranked by shared words (ignore common words), dropping documents with no match.</li><li><span class="mono">answer(question, docs, model)</span> returns <span class="mono">{"answer": ..., "sources": [names]}</span>. With no matching document, return <span class="mono">REFUSAL</span> without calling the model.</li><li>Number the sources in the prompt. Accept the reply only if it cites at least one source and every number it cites exists; otherwise return <span class="mono">REFUSAL</span>.</li><li><span class="mono">sources</span> lists the cited documents’ names.</li></ul>
+      <p class="ws-files">Tests: <a href="workshop/w04/test_policy_qa.py" download><code>test_policy_qa.py</code></a>. Environment: <code>pip install langchain langgraph pytest</code>. Write <code>policy_qa.py</code> next to the test file, then run <code>python -m pytest</code>.</p></div>
+    <details class="ws-tests"><summary>Read the acceptance tests</summary><figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">test_policy_qa.py</span><span class="ai-code-lang">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="test_policy_qa.py code"><code><span class="l"><span class="t-k">from</span> scripted <span class="t-k">import</span> ScriptedModel</span>
+<span class="l"><span class="t-k">from</span> policy_qa <span class="t-k">import</span> answer, retrieve, REFUSAL</span>
+<span class="l"></span>
+<span class="l">DOCS = {<span class="t-s">"refunds.md"</span>: <span class="t-s">"Refunds take 5 working days to reach the original card."</span>,</span>
+<span class="l">        <span class="t-s">"shipping.md"</span>: <span class="t-s">"Shipping is free on orders over Rs 500."</span>,</span>
+<span class="l">        <span class="t-s">"account.md"</span>: <span class="t-s">"Reset your password from the login page."</span>}</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">test_retrieve_finds_the_refund_policy_first</span>():</span>
+<span class="l">    <span class="t-k">assert</span> <span class="t-f">retrieve</span>(<span class="t-s">"How long do refunds take?"</span>, DOCS)[<span class="t-n">0</span>][<span class="t-n">0</span>] == <span class="t-s">"refunds.md"</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">test_answer_keeps_valid_citations_and_names_the_source</span>():</span>
+<span class="l">    r = <span class="t-f">answer</span>(<span class="t-s">"How long do refunds take?"</span>, DOCS, <span class="t-f">ScriptedModel</span>(replies=[<span class="t-s">"Refunds take 5 working days [1]."</span>]))</span>
+<span class="l">    <span class="t-k">assert</span> r[<span class="t-s">"sources"</span>] == [<span class="t-s">"refunds.md"</span>] <span class="t-k">and</span> <span class="t-s">"[1]"</span> <span class="t-k">in</span> r[<span class="t-s">"answer"</span>]</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">test_an_invented_citation_is_rejected</span>():</span>
+<span class="l">    r = <span class="t-f">answer</span>(<span class="t-s">"How long do refunds take?"</span>, DOCS, <span class="t-f">ScriptedModel</span>(replies=[<span class="t-s">"Refunds take 2 days [7]."</span>]))</span>
+<span class="l">    <span class="t-k">assert</span> r[<span class="t-s">"answer"</span>] == REFUSAL</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">test_an_uncited_answer_is_rejected</span>():</span>
+<span class="l">    r = <span class="t-f">answer</span>(<span class="t-s">"How long do refunds take?"</span>, DOCS, <span class="t-f">ScriptedModel</span>(replies=[<span class="t-s">"About a week."</span>]))</span>
+<span class="l">    <span class="t-k">assert</span> r[<span class="t-s">"answer"</span>] == REFUSAL</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">test_no_match_means_no_model_call</span>():</span>
+<span class="l">    m = <span class="t-f">ScriptedModel</span>(replies=[])</span>
+<span class="l">    <span class="t-k">assert</span> <span class="t-f">answer</span>(<span class="t-s">"Do you sell gift cards?"</span>, DOCS, m)[<span class="t-s">"answer"</span>] == REFUSAL</span>
+<span class="l">    <span class="t-k">assert</span> m.i == <span class="t-n">0</span></span></code></pre></figure></details>
+    <div class="ws-hints"><details class="ws-hint"><summary>Hint 1</summary><p><span class="mono">re.findall(r"\[(\d+)\]", reply)</span> finds the citation numbers.</p></details><details class="ws-hint"><summary>Hint 2</summary><p>A set comparison checks “every cited number exists”: <span class="mono">cited &lt;= set(range(1, len(hits) + 1))</span>.</p></details><details class="ws-hint"><summary>Hint 3</summary><p>Decide the refusal text once, as a module constant, so tests and code agree.</p></details></div>
+    <details class="ws-sol"><summary>Reference solution (try first)</summary><figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">policy_qa.py</span><span class="ai-code-lang">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="policy_qa.py code"><code><span class="l"><span class="t-k">import</span> re</span>
+<span class="l"></span>
+<span class="l">STOP = {<span class="t-s">"the"</span>, <span class="t-s">"a"</span>, <span class="t-s">"an"</span>, <span class="t-s">"is"</span>, <span class="t-s">"to"</span>, <span class="t-s">"how"</span>, <span class="t-s">"do"</span>, <span class="t-s">"i"</span>, <span class="t-s">"my"</span>, <span class="t-s">"what"</span>, <span class="t-s">"of"</span>, <span class="t-s">"on"</span>, <span class="t-s">"for"</span>, <span class="t-s">"in"</span>, <span class="t-s">"and"</span>, <span class="t-s">"when"</span>, <span class="t-s">"can"</span>}</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">words</span>(text: <span class="t-b">str</span>) -&gt; <span class="t-b">set</span>[<span class="t-b">str</span>]:</span>
+<span class="l">    <span class="t-k">return</span> {w <span class="t-k">for</span> w <span class="t-k">in</span> re.<span class="t-f">findall</span>(<span class="t-s">r"[a-z0-9]+"</span>, text.<span class="t-f">lower</span>()) <span class="t-k">if</span> w <span class="t-k">not</span> <span class="t-k">in</span> STOP}</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">retrieve</span>(question: <span class="t-b">str</span>, docs: <span class="t-b">dict</span>[<span class="t-b">str</span>, <span class="t-b">str</span>], k: <span class="t-b">int</span> = <span class="t-n">3</span>) -&gt; <span class="t-b">list</span>[<span class="t-b">tuple</span>[<span class="t-b">str</span>, <span class="t-b">str</span>]]:</span>
+<span class="l">    q = <span class="t-f">words</span>(question)</span>
+<span class="l">    scored = <span class="t-b">sorted</span>(((<span class="t-b">len</span>(q &amp; <span class="t-f">words</span>(text)), name, text) <span class="t-k">for</span> name, text <span class="t-k">in</span> docs.<span class="t-f">items</span>()), reverse=<span class="t-b">True</span>)</span>
+<span class="l">    <span class="t-k">return</span> [(name, text) <span class="t-k">for</span> score, name, text <span class="t-k">in</span> scored[:k] <span class="t-k">if</span> score &gt; <span class="t-n">0</span>]</span>
+<span class="l"></span>
+<span class="l">REFUSAL = <span class="t-s">"I can't find that in the documents."</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">answer</span>(question: <span class="t-b">str</span>, docs: <span class="t-b">dict</span>[<span class="t-b">str</span>, <span class="t-b">str</span>], model) -&gt; <span class="t-b">dict</span>:</span>
+<span class="l">    hits = <span class="t-f">retrieve</span>(question, docs)</span>
+<span class="l">    <span class="t-k">if</span> <span class="t-k">not</span> hits:</span>
+<span class="l">        <span class="t-k">return</span> {<span class="t-s">"answer"</span>: REFUSAL, <span class="t-s">"sources"</span>: []}               <span class="t-c"># no model call when nothing matches</span></span>
+<span class="l">    numbered = <span class="t-s">"\n"</span>.<span class="t-f">join</span>(<span class="t-s">f"[{i}] ({name}) {text}"</span> <span class="t-k">for</span> i, (name, text) <span class="t-k">in</span> <span class="t-b">enumerate</span>(hits, <span class="t-n">1</span>))</span>
+<span class="l">    reply = model.<span class="t-f">invoke</span>([</span>
+<span class="l">        (<span class="t-s">"system"</span>, <span class="t-s">"Answer only from the numbered sources. Cite each claim like [1]. "</span></span>
+<span class="l">                   <span class="t-s">"If the sources do not answer it, say you can't find it."</span>),</span>
+<span class="l">        (<span class="t-s">"user"</span>, <span class="t-s">f"Sources:\n{numbered}\n\nQuestion: {question}"</span>),</span>
+<span class="l">    ]).content</span>
+<span class="l">    cited = {<span class="t-b">int</span>(n) <span class="t-k">for</span> n <span class="t-k">in</span> re.<span class="t-f">findall</span>(<span class="t-s">r"\[(\d+)\]"</span>, reply)}</span>
+<span class="l">    <span class="t-k">if</span> <span class="t-k">not</span> cited <span class="t-k">or</span> <span class="t-k">not</span> cited &lt;= <span class="t-b">set</span>(<span class="t-b">range</span>(<span class="t-n">1</span>, <span class="t-b">len</span>(hits) + <span class="t-n">1</span>)):</span>
+<span class="l">        <span class="t-k">return</span> {<span class="t-s">"answer"</span>: REFUSAL, <span class="t-s">"sources"</span>: []}               <span class="t-c"># missing or invented citation</span></span>
+<span class="l">    <span class="t-k">return</span> {<span class="t-s">"answer"</span>: reply, <span class="t-s">"sources"</span>: [hits[n - <span class="t-n">1</span>][<span class="t-n">0</span>] <span class="t-k">for</span> n <span class="t-k">in</span> <span class="t-b">sorted</span>(cited)]}</span></code></pre></figure></details>
+    <div class="ws-stretch"><h3>Stretch</h3><ul class="ai-list"><li>Replace word overlap with embeddings in Chroma (AI8) and keep the tests green.</li><li>Add a check that the cited text actually contains the key fact (AI10 step 5).</li></ul></div>
+  </section>
+  <section class="ws-prob" id="w5" aria-labelledby="w5H">
+    <h2 class="stage-title" id="w5H">W5: Hybrid search with rank fusion</h2>
+    <div class="stage-kind">Practises <a href="advanced-retrieval.html">AI11 Advanced retrieval</a>. Level 1 of 3.</div>
+    <p class="ws-brief">Vectors find meaning but miss exact codes. Combine keyword and vector rankings so both kinds of query work.</p>
+    <div class="card"><h3>Requirements</h3><ul class="ai-list"><li>In <span class="mono">hybrid.py</span>, <span class="mono">keyword_rank(query, docs)</span> ranks documents by how many query terms they contain, keeping codes like <span class="mono">SKU-4471</span> whole.</li><li><span class="mono">rrf(rankings, k=60)</span> returns <span class="mono">(name, score)</span> pairs sorted by score, where each ranking adds <span class="mono">1 / (k + rank)</span> with ranks starting at 1.</li><li><span class="mono">hybrid_search(query, docs, vector_ranking, top=3, k=60)</span> fuses the keyword ranking with a given vector ranking.</li></ul>
+      <p class="ws-files">Tests: <a href="workshop/w05/test_hybrid.py" download><code>test_hybrid.py</code></a>. Environment: <code>pip install langchain langgraph pytest</code>. Write <code>hybrid.py</code> next to the test file, then run <code>python -m pytest</code>.</p></div>
+    <details class="ws-tests"><summary>Read the acceptance tests</summary><figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">test_hybrid.py</span><span class="ai-code-lang">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="test_hybrid.py code"><code><span class="l"><span class="t-k">import</span> pytest</span>
+<span class="l"><span class="t-k">from</span> hybrid <span class="t-k">import</span> rrf, keyword_rank, hybrid_search</span>
+<span class="l"></span>
+<span class="l">DOCS = {<span class="t-s">"sku.md"</span>: <span class="t-s">"SKU-4471 has a special refund exception."</span>,</span>
+<span class="l">        <span class="t-s">"refund.md"</span>: <span class="t-s">"Refunds take 5 working days."</span>,</span>
+<span class="l">        <span class="t-s">"damaged.md"</span>: <span class="t-s">"Damaged items are replaced."</span>,</span>
+<span class="l">        <span class="t-s">"kerala.md"</span>: <span class="t-s">"Shipping to Kerala takes 4 days."</span>}</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">test_rrf_scores_match_the_formula</span>():</span>
+<span class="l">    scores = <span class="t-b">dict</span>(<span class="t-f">rrf</span>([[<span class="t-s">"a"</span>, <span class="t-s">"b"</span>], [<span class="t-s">"b"</span>, <span class="t-s">"a"</span>]], k=<span class="t-n">60</span>))</span>
+<span class="l">    <span class="t-k">assert</span> scores[<span class="t-s">"a"</span>] == pytest.<span class="t-f">approx</span>(<span class="t-n">1</span>/<span class="t-n">61</span> + <span class="t-n">1</span>/<span class="t-n">62</span>) <span class="t-k">and</span> scores[<span class="t-s">"a"</span>] == pytest.<span class="t-f">approx</span>(scores[<span class="t-s">"b"</span>])</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">test_a_document_in_both_lists_beats_one_in_a_single_list</span>():</span>
+<span class="l">    top = <span class="t-f">rrf</span>([[<span class="t-s">"a"</span>, <span class="t-s">"b"</span>], [<span class="t-s">"b"</span>, <span class="t-s">"c"</span>]], k=<span class="t-n">60</span>)[<span class="t-n">0</span>][<span class="t-n">0</span>]</span>
+<span class="l">    <span class="t-k">assert</span> top == <span class="t-s">"b"</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">test_keyword_ranking_catches_exact_codes</span>():</span>
+<span class="l">    <span class="t-k">assert</span> <span class="t-f">keyword_rank</span>(<span class="t-s">"SKU-4471 refund"</span>, DOCS)[<span class="t-n">0</span>] == <span class="t-s">"sku.md"</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">test_hybrid_keeps_the_exact_match_the_vectors_missed</span>():</span>
+<span class="l">    vectors = [<span class="t-s">"refund.md"</span>, <span class="t-s">"damaged.md"</span>, <span class="t-s">"kerala.md"</span>, <span class="t-s">"sku.md"</span>]      <span class="t-c"># embeddings ranked the code last</span></span>
+<span class="l">    <span class="t-k">assert</span> <span class="t-s">"sku.md"</span> <span class="t-k">in</span> <span class="t-f">hybrid_search</span>(<span class="t-s">"SKU-4471 refund"</span>, DOCS, vectors, top=<span class="t-n">2</span>)</span></code></pre></figure></details>
+    <div class="ws-hints"><details class="ws-hint"><summary>Hint 1</summary><p><span class="mono">collections.Counter</span> adds scores across rankings neatly.</p></details><details class="ws-hint"><summary>Hint 2</summary><p>Tokenise with <span class="mono">[a-z0-9-]+</span> so the hyphen stays inside the code.</p></details><details class="ws-hint"><summary>Hint 3</summary><p>Break ties by name, so results are stable.</p></details></div>
+    <details class="ws-sol"><summary>Reference solution (try first)</summary><figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">hybrid.py</span><span class="ai-code-lang">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="hybrid.py code"><code><span class="l"><span class="t-k">import</span> re</span>
+<span class="l"><span class="t-k">from</span> collections <span class="t-k">import</span> Counter</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">keyword_rank</span>(query: <span class="t-b">str</span>, docs: <span class="t-b">dict</span>[<span class="t-b">str</span>, <span class="t-b">str</span>]) -&gt; <span class="t-b">list</span>[<span class="t-b">str</span>]:</span>
+<span class="l">    <span class="t-s">"""Rank by how many query terms each document contains; exact tokens like SKU-4471 count."""</span></span>
+<span class="l">    terms = <span class="t-b">set</span>(re.<span class="t-f">findall</span>(<span class="t-s">r"[a-z0-9-]+"</span>, query.<span class="t-f">lower</span>()))</span>
+<span class="l">    scores = {name: <span class="t-b">sum</span>(<span class="t-n">1</span> <span class="t-k">for</span> t <span class="t-k">in</span> terms <span class="t-k">if</span> t <span class="t-k">in</span> text.<span class="t-f">lower</span>()) <span class="t-k">for</span> name, text <span class="t-k">in</span> docs.<span class="t-f">items</span>()}</span>
+<span class="l">    <span class="t-k">return</span> [n <span class="t-k">for</span> n, s <span class="t-k">in</span> <span class="t-b">sorted</span>(scores.<span class="t-f">items</span>(), key=<span class="t-k">lambda</span> kv: -kv[<span class="t-n">1</span>]) <span class="t-k">if</span> s &gt; <span class="t-n">0</span>]</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">rrf</span>(rankings: <span class="t-b">list</span>[<span class="t-b">list</span>[<span class="t-b">str</span>]], k: <span class="t-b">int</span> = <span class="t-n">60</span>) -&gt; <span class="t-b">list</span>[<span class="t-b">tuple</span>[<span class="t-b">str</span>, <span class="t-b">float</span>]]:</span>
+<span class="l">    <span class="t-s">"""Reciprocal rank fusion: each list gives 1 / (k + rank), ranks start at 1."""</span></span>
+<span class="l">    total = <span class="t-f">Counter</span>()</span>
+<span class="l">    <span class="t-k">for</span> ranking <span class="t-k">in</span> rankings:</span>
+<span class="l">        <span class="t-k">for</span> rank, name <span class="t-k">in</span> <span class="t-b">enumerate</span>(ranking, <span class="t-n">1</span>):</span>
+<span class="l">            total[name] += <span class="t-n">1</span> / (k + rank)</span>
+<span class="l">    <span class="t-k">return</span> <span class="t-b">sorted</span>(total.<span class="t-f">items</span>(), key=<span class="t-k">lambda</span> kv: (-kv[<span class="t-n">1</span>], kv[<span class="t-n">0</span>]))</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">hybrid_search</span>(query: <span class="t-b">str</span>, docs: <span class="t-b">dict</span>[<span class="t-b">str</span>, <span class="t-b">str</span>], vector_ranking: <span class="t-b">list</span>[<span class="t-b">str</span>], top: <span class="t-b">int</span> = <span class="t-n">3</span>, k: <span class="t-b">int</span> = <span class="t-n">60</span>):</span>
+<span class="l">    <span class="t-k">return</span> [name <span class="t-k">for</span> name, _ <span class="t-k">in</span> <span class="t-f">rrf</span>([<span class="t-f">keyword_rank</span>(query, docs), vector_ranking], k)[:top]]</span></code></pre></figure></details>
+    <div class="ws-stretch"><h3>Stretch</h3><ul class="ai-list"><li>Use <span class="mono">rank_bm25</span> for the keyword side and compare the order on your own notes.</li><li>Add a re-ranking step: send the top 10 to a model and keep its top 3.</li></ul></div>
+  </section>
+  <section class="ws-prob" id="w6" aria-labelledby="w6H">
+    <h2 class="stage-title" id="w6H">W6: A ticket router that reviews its own reply</h2>
+    <div class="stage-kind">Practises <a href="langgraph-basics.html">AI12 LangGraph basics</a>, <a href="agent-design-patterns.html">AI13 Agent design patterns</a>. Level 2 of 3.</div>
+    <p class="ws-brief">Route each request to a team with a model, draft a reply, and let a critic send it back, but not forever.</p>
+    <div class="card"><h3>Requirements</h3><ul class="ai-list"><li>In <span class="mono">router_graph.py</span>, build a LangGraph graph with nodes classify, write and review, using <span class="mono">with_structured_output</span> for <span class="mono">Route</span> (team: billing, technical, general) and <span class="mono">Review</span> (approved, feedback).</li><li>The rewrite must include the critic’s feedback in its prompt.</li><li>Stop when the critic approves or after <span class="mono">max_rounds</span> drafts. <span class="mono">run(graph, request)</span> returns the final state with <span class="mono">team</span>, <span class="mono">draft</span> and <span class="mono">rounds</span>.</li></ul>
+      <p class="ws-files">Tests: <a href="workshop/w06/test_router_graph.py" download><code>test_router_graph.py</code></a>. Environment: <code>pip install langchain langgraph pytest</code>. Write <code>router_graph.py</code> next to the test file, then run <code>python -m pytest</code>.</p></div>
+    <details class="ws-tests"><summary>Read the acceptance tests</summary><figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">test_router_graph.py</span><span class="ai-code-lang">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="test_router_graph.py code"><code><span class="l"><span class="t-k">from</span> scripted <span class="t-k">import</span> ScriptedModel, tool_call</span>
+<span class="l"><span class="t-k">from</span> router_graph <span class="t-k">import</span> build_graph, run</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">test_routes_and_accepts_a_good_first_draft</span>():</span>
+<span class="l">    m = <span class="t-f">ScriptedModel</span>(replies=[<span class="t-f">tool_call</span>(<span class="t-s">"Route"</span>, team=<span class="t-s">"billing"</span>), <span class="t-s">"We will refund the extra charge."</span>,</span>
+<span class="l">                               <span class="t-f">tool_call</span>(<span class="t-s">"Review"</span>, approved=<span class="t-b">True</span>)])</span>
+<span class="l">    out = <span class="t-f">run</span>(<span class="t-f">build_graph</span>(m), <span class="t-s">"I was charged twice"</span>)</span>
+<span class="l">    <span class="t-k">assert</span> out[<span class="t-s">"team"</span>] == <span class="t-s">"billing"</span> <span class="t-k">and</span> out[<span class="t-s">"rounds"</span>] == <span class="t-n">1</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">test_rewrites_once_after_feedback</span>():</span>
+<span class="l">    m = <span class="t-f">ScriptedModel</span>(replies=[<span class="t-f">tool_call</span>(<span class="t-s">"Route"</span>, team=<span class="t-s">"technical"</span>), <span class="t-s">"Restart it."</span>,</span>
+<span class="l">                               <span class="t-f">tool_call</span>(<span class="t-s">"Review"</span>, approved=<span class="t-b">False</span>, feedback=<span class="t-s">"Give the steps"</span>),</span>
+<span class="l">                               <span class="t-s">"1. Log out. 2. Clear the cache. 3. Log in."</span>, <span class="t-f">tool_call</span>(<span class="t-s">"Review"</span>, approved=<span class="t-b">True</span>)])</span>
+<span class="l">    out = <span class="t-f">run</span>(<span class="t-f">build_graph</span>(m), <span class="t-s">"The app crashes"</span>)</span>
+<span class="l">    <span class="t-k">assert</span> out[<span class="t-s">"rounds"</span>] == <span class="t-n">2</span> <span class="t-k">and</span> out[<span class="t-s">"draft"</span>].<span class="t-f">startswith</span>(<span class="t-s">"1."</span>)</span>
+<span class="l">    <span class="t-k">assert</span> <span class="t-s">"Give the steps"</span> <span class="t-k">in</span> <span class="t-b">str</span>(m.seen[<span class="t-n">3</span>]), <span class="t-s">"the rewrite must receive the feedback"</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">test_round_limit_stops_a_picky_critic</span>():</span>
+<span class="l">    m = <span class="t-f">ScriptedModel</span>(replies=[<span class="t-f">tool_call</span>(<span class="t-s">"Route"</span>, team=<span class="t-s">"general"</span>), <span class="t-s">"v1"</span>, <span class="t-f">tool_call</span>(<span class="t-s">"Review"</span>, approved=<span class="t-b">False</span>, feedback=<span class="t-s">"no"</span>),</span>
+<span class="l">                               <span class="t-s">"v2"</span>, <span class="t-f">tool_call</span>(<span class="t-s">"Review"</span>, approved=<span class="t-b">False</span>, feedback=<span class="t-s">"still no"</span>)])</span>
+<span class="l">    out = <span class="t-f">run</span>(<span class="t-f">build_graph</span>(m, max_rounds=<span class="t-n">2</span>), <span class="t-s">"Hello?"</span>)</span>
+<span class="l">    <span class="t-k">assert</span> out[<span class="t-s">"rounds"</span>] == <span class="t-n">2</span> <span class="t-k">and</span> m.i == <span class="t-n">5</span></span></code></pre></figure></details>
+    <div class="ws-hints"><details class="ws-hint"><summary>Hint 1</summary><p>With the scripted model, a structured reply is <span class="mono">tool_call("Route", team="billing")</span>: the class name is the tool name.</p></details><details class="ws-hint"><summary>Hint 2</summary><p>Count drafts in the state (<span class="mono">rounds</span>) and check it in the edge after review.</p></details><details class="ws-hint"><summary>Hint 3</summary><p>Keep <span class="mono">feedback</span> empty when approved, so one field drives the routing.</p></details></div>
+    <details class="ws-sol"><summary>Reference solution (try first)</summary><figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">router_graph.py</span><span class="ai-code-lang">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="router_graph.py code"><code><span class="l"><span class="t-k">from</span> typing <span class="t-k">import</span> Literal, TypedDict</span>
+<span class="l"><span class="t-k">from</span> pydantic <span class="t-k">import</span> BaseModel</span>
+<span class="l"><span class="t-k">from</span> langgraph.graph <span class="t-k">import</span> StateGraph, START, END</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">class</span> <span class="t-f">Route</span>(BaseModel):</span>
+<span class="l">    team: Literal[<span class="t-s">"billing"</span>, <span class="t-s">"technical"</span>, <span class="t-s">"general"</span>]</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">class</span> <span class="t-f">Review</span>(BaseModel):</span>
+<span class="l">    approved: <span class="t-b">bool</span></span>
+<span class="l">    feedback: <span class="t-b">str</span> = <span class="t-s">""</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-k">class</span> <span class="t-f">State</span>(TypedDict):</span>
+<span class="l">    request: <span class="t-b">str</span></span>
+<span class="l">    team: <span class="t-b">str</span></span>
+<span class="l">    draft: <span class="t-b">str</span></span>
+<span class="l">    feedback: <span class="t-b">str</span></span>
+<span class="l">    rounds: <span class="t-b">int</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">build_graph</span>(model, max_rounds: <span class="t-b">int</span> = <span class="t-n">2</span>):</span>
+<span class="l">    router, critic = model.<span class="t-f">with_structured_output</span>(Route), model.<span class="t-f">with_structured_output</span>(Review)</span>
+<span class="l"></span>
+<span class="l">    <span class="t-k">def</span> <span class="t-f">classify</span>(s): <span class="t-k">return</span> {<span class="t-s">"team"</span>: router.<span class="t-f">invoke</span>(<span class="t-s">f"Which team handles: {s['request']}"</span>).team}</span>
+<span class="l">    <span class="t-k">def</span> <span class="t-f">write</span>(s):</span>
+<span class="l">        extra = <span class="t-s">f"\nImprove it: {s['feedback']}"</span> <span class="t-k">if</span> s[<span class="t-s">"feedback"</span>] <span class="t-k">else</span> <span class="t-s">""</span></span>
+<span class="l">        <span class="t-k">return</span> {<span class="t-s">"draft"</span>: model.<span class="t-f">invoke</span>(<span class="t-s">f"As the {s['team']} team, reply to: {s['request']}{extra}"</span>).content,</span>
+<span class="l">                <span class="t-s">"rounds"</span>: s[<span class="t-s">"rounds"</span>] + <span class="t-n">1</span>}</span>
+<span class="l">    <span class="t-k">def</span> <span class="t-f">review</span>(s):</span>
+<span class="l">        r = critic.<span class="t-f">invoke</span>(<span class="t-s">f"Review this reply to '{s['request']}': {s['draft']}"</span>)</span>
+<span class="l">        <span class="t-k">return</span> {<span class="t-s">"feedback"</span>: <span class="t-s">""</span> <span class="t-k">if</span> r.approved <span class="t-k">else</span> (r.feedback <span class="t-k">or</span> <span class="t-s">"improve it"</span>)}</span>
+<span class="l">    <span class="t-k">def</span> <span class="t-f">after_review</span>(s): <span class="t-k">return</span> <span class="t-s">"done"</span> <span class="t-k">if</span> <span class="t-k">not</span> s[<span class="t-s">"feedback"</span>] <span class="t-k">or</span> s[<span class="t-s">"rounds"</span>] &gt;= max_rounds <span class="t-k">else</span> <span class="t-s">"again"</span></span>
+<span class="l"></span>
+<span class="l">    g = <span class="t-f">StateGraph</span>(State)</span>
+<span class="l">    g.<span class="t-f">add_node</span>(<span class="t-s">"classify"</span>, classify); g.<span class="t-f">add_node</span>(<span class="t-s">"write"</span>, write); g.<span class="t-f">add_node</span>(<span class="t-s">"review"</span>, review)</span>
+<span class="l">    g.<span class="t-f">add_edge</span>(START, <span class="t-s">"classify"</span>); g.<span class="t-f">add_edge</span>(<span class="t-s">"classify"</span>, <span class="t-s">"write"</span>); g.<span class="t-f">add_edge</span>(<span class="t-s">"write"</span>, <span class="t-s">"review"</span>)</span>
+<span class="l">    g.<span class="t-f">add_conditional_edges</span>(<span class="t-s">"review"</span>, after_review, {<span class="t-s">"again"</span>: <span class="t-s">"write"</span>, <span class="t-s">"done"</span>: END})</span>
+<span class="l">    <span class="t-k">return</span> g.<span class="t-f">compile</span>()</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">run</span>(graph, request: <span class="t-b">str</span>) -&gt; <span class="t-b">dict</span>:</span>
+<span class="l">    <span class="t-k">return</span> graph.<span class="t-f">invoke</span>({<span class="t-s">"request"</span>: request, <span class="t-s">"team"</span>: <span class="t-s">""</span>, <span class="t-s">"draft"</span>: <span class="t-s">""</span>, <span class="t-s">"feedback"</span>: <span class="t-s">""</span>, <span class="t-s">"rounds"</span>: <span class="t-n">0</span>})</span></code></pre></figure></details>
+    <div class="ws-stretch"><h3>Stretch</h3><ul class="ai-list"><li>Add a fallback edge for requests the router cannot place, straight to a human queue.</li><li>Stream the graph with <span class="mono">stream_mode="updates"</span> and print which node ran.</li></ul></div>
+  </section>
+  <section class="ws-prob" id="w7" aria-labelledby="w7H">
+    <h2 class="stage-title" id="w7H">W7: Refunds that wait for a human</h2>
+    <div class="stage-kind">Practises <a href="human-in-the-loop.html">AI14 Human in the loop</a>. Level 2 of 3.</div>
+    <p class="ws-brief">The agent may propose refunds, but money moves only after a reviewer approves, edits or rejects.</p>
+    <div class="card"><h3>Requirements</h3><ul class="ai-list"><li>In <span class="mono">refunds.py</span>, an <span class="mono">issue_refund(order_id, amount)</span> tool appends to a module-level <span class="mono">REFUNDS</span> list.</li><li><span class="mono">build_agent(model)</span> pauses before every <span class="mono">issue_refund</span> call; <span class="mono">request(agent, text, thread_id)</span> starts a run and returns the pending action (name and args).</li><li><span class="mono">decide(agent, thread_id, "approve" | "edit" | "reject", amount=None, reason="")</span> resumes the same thread. Approve pays the requested amount, edit pays the edited amount, reject pays nothing.</li></ul>
+      <p class="ws-files">Tests: <a href="workshop/w07/test_refunds.py" download><code>test_refunds.py</code></a>. Environment: <code>pip install langchain langgraph pytest</code>. Write <code>refunds.py</code> next to the test file, then run <code>python -m pytest</code>.</p></div>
+    <details class="ws-tests"><summary>Read the acceptance tests</summary><figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">test_refunds.py</span><span class="ai-code-lang">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="test_refunds.py code"><code><span class="l"><span class="t-k">from</span> scripted <span class="t-k">import</span> ScriptedModel, tool_call</span>
+<span class="l"><span class="t-k">import</span> refunds <span class="t-k">as</span> rf</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">setup_function</span>():</span>
+<span class="l">    rf.REFUNDS.<span class="t-f">clear</span>()</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">script</span>():</span>
+<span class="l">    <span class="t-k">return</span> <span class="t-f">ScriptedModel</span>(replies=[<span class="t-f">tool_call</span>(<span class="t-s">"issue_refund"</span>, order_id=<span class="t-s">"1042"</span>, amount=<span class="t-n">2000</span>), <span class="t-s">"Done."</span>])</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">test_a_refund_waits_for_approval</span>():</span>
+<span class="l">    agent = rf.<span class="t-f">build_agent</span>(<span class="t-f">script</span>())</span>
+<span class="l">    pending = rf.<span class="t-f">request</span>(agent, <span class="t-s">"Order 1042 arrived broken"</span>, <span class="t-s">"t1"</span>)</span>
+<span class="l">    <span class="t-k">assert</span> pending[<span class="t-s">"name"</span>] == <span class="t-s">"issue_refund"</span> <span class="t-k">and</span> pending[<span class="t-s">"args"</span>][<span class="t-s">"amount"</span>] == <span class="t-n">2000</span></span>
+<span class="l">    <span class="t-k">assert</span> rf.REFUNDS == [], <span class="t-s">"nothing may be paid before approval"</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">test_approve_pays_the_requested_amount</span>():</span>
+<span class="l">    agent = rf.<span class="t-f">build_agent</span>(<span class="t-f">script</span>()); rf.<span class="t-f">request</span>(agent, <span class="t-s">"broken"</span>, <span class="t-s">"t2"</span>)</span>
+<span class="l">    rf.<span class="t-f">decide</span>(agent, <span class="t-s">"t2"</span>, <span class="t-s">"approve"</span>)</span>
+<span class="l">    <span class="t-k">assert</span> rf.REFUNDS == [(<span class="t-s">"1042"</span>, <span class="t-n">2000</span>)]</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">test_edit_pays_the_edited_amount</span>():</span>
+<span class="l">    agent = rf.<span class="t-f">build_agent</span>(<span class="t-f">script</span>()); rf.<span class="t-f">request</span>(agent, <span class="t-s">"broken"</span>, <span class="t-s">"t3"</span>)</span>
+<span class="l">    rf.<span class="t-f">decide</span>(agent, <span class="t-s">"t3"</span>, <span class="t-s">"edit"</span>, amount=<span class="t-n">1500</span>)</span>
+<span class="l">    <span class="t-k">assert</span> rf.REFUNDS == [(<span class="t-s">"1042"</span>, <span class="t-n">1500</span>)]</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">test_reject_pays_nothing</span>():</span>
+<span class="l">    agent = rf.<span class="t-f">build_agent</span>(<span class="t-f">script</span>()); rf.<span class="t-f">request</span>(agent, <span class="t-s">"broken"</span>, <span class="t-s">"t4"</span>)</span>
+<span class="l">    rf.<span class="t-f">decide</span>(agent, <span class="t-s">"t4"</span>, <span class="t-s">"reject"</span>, reason=<span class="t-s">"Needs a photo"</span>)</span>
+<span class="l">    <span class="t-k">assert</span> rf.REFUNDS == []</span></code></pre></figure></details>
+    <div class="ws-hints"><details class="ws-hint"><summary>Hint 1</summary><p><span class="mono">HumanInTheLoopMiddleware(interrupt_on={"issue_refund": {"allowed_decisions": [...]}})</span> needs a checkpointer.</p></details><details class="ws-hint"><summary>Hint 2</summary><p>The pending action is in <span class="mono">result["__interrupt__"][0].value["action_requests"][0]</span>.</p></details><details class="ws-hint"><summary>Hint 3</summary><p>Resume with <span class="mono">Command(resume={"decisions": [...]})</span> and the same <span class="mono">thread_id</span>; an edit sends the full new args.</p></details></div>
+    <details class="ws-sol"><summary>Reference solution (try first)</summary><figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">refunds.py</span><span class="ai-code-lang">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="refunds.py code"><code><span class="l"><span class="t-k">from</span> langchain.agents <span class="t-k">import</span> create_agent</span>
+<span class="l"><span class="t-k">from</span> langchain.agents.middleware <span class="t-k">import</span> HumanInTheLoopMiddleware</span>
+<span class="l"><span class="t-k">from</span> langchain_core.tools <span class="t-k">import</span> tool</span>
+<span class="l"><span class="t-k">from</span> langgraph.checkpoint.memory <span class="t-k">import</span> InMemorySaver</span>
+<span class="l"><span class="t-k">from</span> langgraph.types <span class="t-k">import</span> Command</span>
+<span class="l"></span>
+<span class="l">REFUNDS: <span class="t-b">list</span>[<span class="t-b">tuple</span>[<span class="t-b">str</span>, <span class="t-b">int</span>]] = []          <span class="t-c"># what actually got paid</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-d">@tool</span></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">issue_refund</span>(order_id: <span class="t-b">str</span>, amount: <span class="t-b">int</span>) -&gt; <span class="t-b">str</span>:</span>
+<span class="l">    <span class="t-s">"""Refund a customer order. Amount in rupees."""</span></span>
+<span class="l">    REFUNDS.<span class="t-f">append</span>((order_id, amount))</span>
+<span class="l">    <span class="t-k">return</span> <span class="t-s">f"refunded Rs {amount} for order {order_id}"</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">build_agent</span>(model):</span>
+<span class="l">    <span class="t-k">return</span> <span class="t-f">create_agent</span>(model=model, tools=[issue_refund],</span>
+<span class="l">                        system_prompt=<span class="t-s">"You process refunds for damaged orders."</span>,</span>
+<span class="l">                        checkpointer=<span class="t-f">InMemorySaver</span>(),</span>
+<span class="l">                        middleware=[<span class="t-f">HumanInTheLoopMiddleware</span>(</span>
+<span class="l">                            interrupt_on={<span class="t-s">"issue_refund"</span>: {<span class="t-s">"allowed_decisions"</span>: [<span class="t-s">"approve"</span>, <span class="t-s">"edit"</span>, <span class="t-s">"reject"</span>]}})])</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">request</span>(agent, text: <span class="t-b">str</span>, thread_id: <span class="t-b">str</span>) -&gt; <span class="t-b">dict</span>:</span>
+<span class="l">    <span class="t-s">"""Start a run; returns the pending refund for review, or None if nothing needs approval."""</span></span>
+<span class="l">    r = agent.<span class="t-f">invoke</span>({<span class="t-s">"messages"</span>: [(<span class="t-s">"user"</span>, text)]}, {<span class="t-s">"configurable"</span>: {<span class="t-s">"thread_id"</span>: thread_id}})</span>
+<span class="l">    <span class="t-k">return</span> r[<span class="t-s">"__interrupt__"</span>][<span class="t-n">0</span>].value[<span class="t-s">"action_requests"</span>][<span class="t-n">0</span>] <span class="t-k">if</span> <span class="t-s">"__interrupt__"</span> <span class="t-k">in</span> r <span class="t-k">else</span> <span class="t-b">None</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">decide</span>(agent, thread_id: <span class="t-b">str</span>, decision: <span class="t-b">str</span>, amount: <span class="t-b">int</span> | <span class="t-b">None</span> = <span class="t-b">None</span>, reason: <span class="t-b">str</span> = <span class="t-s">""</span>) -&gt; <span class="t-b">str</span>:</span>
+<span class="l">    <span class="t-k">if</span> decision == <span class="t-s">"edit"</span>:</span>
+<span class="l">        d = {<span class="t-s">"type"</span>: <span class="t-s">"edit"</span>, <span class="t-s">"edited_action"</span>: {<span class="t-s">"name"</span>: <span class="t-s">"issue_refund"</span>,</span>
+<span class="l">             <span class="t-s">"args"</span>: {**<span class="t-f">pending_args</span>(agent, thread_id), <span class="t-s">"amount"</span>: amount}}}</span>
+<span class="l">    <span class="t-k">elif</span> decision == <span class="t-s">"reject"</span>:</span>
+<span class="l">        d = {<span class="t-s">"type"</span>: <span class="t-s">"reject"</span>, <span class="t-s">"message"</span>: reason <span class="t-k">or</span> <span class="t-s">"Refund rejected by reviewer"</span>}</span>
+<span class="l">    <span class="t-k">else</span>:</span>
+<span class="l">        d = {<span class="t-s">"type"</span>: <span class="t-s">"approve"</span>}</span>
+<span class="l">    r = agent.<span class="t-f">invoke</span>(<span class="t-f">Command</span>(resume={<span class="t-s">"decisions"</span>: [d]}), {<span class="t-s">"configurable"</span>: {<span class="t-s">"thread_id"</span>: thread_id}})</span>
+<span class="l">    <span class="t-k">return</span> r[<span class="t-s">"messages"</span>][-<span class="t-n">1</span>].content</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">pending_args</span>(agent, thread_id: <span class="t-b">str</span>) -&gt; <span class="t-b">dict</span>:</span>
+<span class="l">    state = agent.<span class="t-f">get_state</span>({<span class="t-s">"configurable"</span>: {<span class="t-s">"thread_id"</span>: thread_id}})</span>
+<span class="l">    <span class="t-k">return</span> state.interrupts[<span class="t-n">0</span>].value[<span class="t-s">"action_requests"</span>][<span class="t-n">0</span>][<span class="t-s">"args"</span>]</span></code></pre></figure></details>
+    <div class="ws-stretch"><h3>Stretch</h3><ul class="ai-list"><li>Auto-approve refunds up to Rs 1,000 and pause only above that (write it as your own middleware or a gate node).</li><li>Store the pending request somewhere a web page can show it, then resume from a separate process.</li></ul></div>
+  </section>
+  <section class="ws-prob" id="w9" aria-labelledby="w9H">
+    <h2 class="stage-title" id="w9H">W9: A supervisor with two worker agents</h2>
+    <div class="stage-kind">Practises <a href="multi-agent-systems.html">AI15 Multi-agent systems</a>. Level 3 of 3.</div>
+    <p class="ws-brief">A supervisor answers customer questions by delegating to a research agent and a writer agent, with a hard cap on cost.</p>
+    <div class="card"><h3>Requirements</h3><ul class="ai-list"><li>In <span class="mono">team.py</span>, <span class="mono">build_team(supervisor_model, researcher_model, writer_model, search_policy, max_calls=6)</span> returns the supervisor agent.</li><li>The researcher is an agent with the <span class="mono">search_policy</span> tool; the writer is an agent with no tools.</li><li>The supervisor reaches them through two tools, <span class="mono">research(question)</span> and <span class="mono">write_reply(question, facts)</span>, each running one worker agent.</li><li>The supervisor makes at most <span class="mono">max_calls</span> model calls.</li></ul>
+      <p class="ws-files">Tests: <a href="workshop/w09/test_team.py" download><code>test_team.py</code></a>. Environment: <code>pip install langchain langgraph pytest</code>. Write <code>team.py</code> next to the test file, then run <code>python -m pytest</code>.</p></div>
+    <details class="ws-tests"><summary>Read the acceptance tests</summary><figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">test_team.py</span><span class="ai-code-lang">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="test_team.py code"><code><span class="l"><span class="t-k">from</span> langchain_core.tools <span class="t-k">import</span> tool</span>
+<span class="l"><span class="t-k">from</span> scripted <span class="t-k">import</span> ScriptedModel, tool_call</span>
+<span class="l"><span class="t-k">from</span> team <span class="t-k">import</span> build_team</span>
+<span class="l"></span>
+<span class="l"><span class="t-d">@tool</span></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">search_policy</span>(topic: <span class="t-b">str</span>) -&gt; <span class="t-b">str</span>:</span>
+<span class="l">    <span class="t-s">"""Search the support policy."""</span></span>
+<span class="l">    <span class="t-k">return</span> <span class="t-s">"Refunds take 5 working days."</span> <span class="t-k">if</span> <span class="t-s">"refund"</span> <span class="t-k">in</span> topic <span class="t-k">else</span> <span class="t-s">"nothing found"</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">test_supervisor_uses_both_workers_in_order</span>():</span>
+<span class="l">    sup = <span class="t-f">ScriptedModel</span>(replies=[<span class="t-f">tool_call</span>(<span class="t-s">"research"</span>, question=<span class="t-s">"refund time"</span>),</span>
+<span class="l">                                 <span class="t-f">tool_call</span>(<span class="t-s">"write_reply"</span>, question=<span class="t-s">"refund time"</span>, facts=<span class="t-s">"5 working days"</span>),</span>
+<span class="l">                                 <span class="t-s">"Your refund arrives within 5 working days."</span>])</span>
+<span class="l">    res = <span class="t-f">ScriptedModel</span>(replies=[<span class="t-f">tool_call</span>(<span class="t-s">"search_policy"</span>, topic=<span class="t-s">"refunds"</span>), <span class="t-s">"Refunds take 5 working days."</span>])</span>
+<span class="l">    wri = <span class="t-f">ScriptedModel</span>(replies=[<span class="t-s">"Your refund arrives within 5 working days."</span>])</span>
+<span class="l">    out = <span class="t-f">build_team</span>(sup, res, wri, search_policy).<span class="t-f">invoke</span>({<span class="t-s">"messages"</span>: [(<span class="t-s">"user"</span>, <span class="t-s">"How long do refunds take?"</span>)]})</span>
+<span class="l">    names = [c[<span class="t-s">"name"</span>] <span class="t-k">for</span> m <span class="t-k">in</span> out[<span class="t-s">"messages"</span>] <span class="t-k">if</span> m.<span class="t-b">type</span> == <span class="t-s">"ai"</span> <span class="t-k">for</span> c <span class="t-k">in</span> m.tool_calls]</span>
+<span class="l">    <span class="t-k">assert</span> names == [<span class="t-s">"research"</span>, <span class="t-s">"write_reply"</span>] <span class="t-k">and</span> res.i == <span class="t-n">2</span> <span class="t-k">and</span> wri.i == <span class="t-n">1</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">test_a_looping_supervisor_is_capped</span>():</span>
+<span class="l">    sup = <span class="t-f">ScriptedModel</span>(replies=[<span class="t-f">tool_call</span>(<span class="t-s">"research"</span>, call_id=<span class="t-s">f"r{i}"</span>, question=<span class="t-s">"x"</span>) <span class="t-k">for</span> i <span class="t-k">in</span> <span class="t-b">range</span>(<span class="t-n">20</span>)])</span>
+<span class="l">    res = <span class="t-f">ScriptedModel</span>(replies=[<span class="t-s">"nothing"</span>] * <span class="t-n">20</span>)</span>
+<span class="l">    <span class="t-f">build_team</span>(sup, res, <span class="t-f">ScriptedModel</span>(replies=[]), search_policy, max_calls=<span class="t-n">4</span>).<span class="t-f">invoke</span>({<span class="t-s">"messages"</span>: [(<span class="t-s">"user"</span>, <span class="t-s">"?"</span>)]})</span>
+<span class="l">    <span class="t-k">assert</span> sup.i == <span class="t-n">4</span></span></code></pre></figure></details>
+    <div class="ws-hints"><details class="ws-hint"><summary>Hint 1</summary><p>Define the two wrapper tools inside <span class="mono">build_team</span>, so they can see the worker agents.</p></details><details class="ws-hint"><summary>Hint 2</summary><p>A worker’s answer is <span class="mono">result["messages"][-1].content</span>.</p></details><details class="ws-hint"><summary>Hint 3</summary><p>The cap is the same middleware as in W2.</p></details></div>
+    <details class="ws-sol"><summary>Reference solution (try first)</summary><figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">team.py</span><span class="ai-code-lang">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="team.py code"><code><span class="l"><span class="t-k">from</span> langchain.agents <span class="t-k">import</span> create_agent</span>
+<span class="l"><span class="t-k">from</span> langchain.agents.middleware <span class="t-k">import</span> ModelCallLimitMiddleware</span>
+<span class="l"><span class="t-k">from</span> langchain_core.tools <span class="t-k">import</span> tool</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">build_team</span>(supervisor_model, researcher_model, writer_model, search_policy, max_calls: <span class="t-b">int</span> = <span class="t-n">6</span>):</span>
+<span class="l">    researcher = <span class="t-f">create_agent</span>(model=researcher_model, tools=[search_policy],</span>
+<span class="l">                              system_prompt=<span class="t-s">"Find the facts. Reply with facts only."</span>)</span>
+<span class="l">    writer = <span class="t-f">create_agent</span>(model=writer_model, tools=[],</span>
+<span class="l">                          system_prompt=<span class="t-s">"Write a short, friendly customer reply from the facts."</span>)</span>
+<span class="l"></span>
+<span class="l"><span class="t-d">    @tool</span></span>
+<span class="l">    <span class="t-k">def</span> <span class="t-f">research</span>(question: <span class="t-b">str</span>) -&gt; <span class="t-b">str</span>:</span>
+<span class="l">        <span class="t-s">"""Ask the research agent for policy facts."""</span></span>
+<span class="l">        <span class="t-k">return</span> researcher.<span class="t-f">invoke</span>({<span class="t-s">"messages"</span>: [(<span class="t-s">"user"</span>, question)]})[<span class="t-s">"messages"</span>][-<span class="t-n">1</span>].content</span>
+<span class="l"></span>
+<span class="l"><span class="t-d">    @tool</span></span>
+<span class="l">    <span class="t-k">def</span> <span class="t-f">write_reply</span>(question: <span class="t-b">str</span>, facts: <span class="t-b">str</span>) -&gt; <span class="t-b">str</span>:</span>
+<span class="l">        <span class="t-s">"""Ask the writer agent to draft the reply from facts."""</span></span>
+<span class="l">        <span class="t-k">return</span> writer.<span class="t-f">invoke</span>({<span class="t-s">"messages"</span>: [(<span class="t-s">"user"</span>, <span class="t-s">f"Q: {question}\nFacts: {facts}"</span>)]})[<span class="t-s">"messages"</span>][-<span class="t-n">1</span>].content</span>
+<span class="l"></span>
+<span class="l">    <span class="t-k">return</span> <span class="t-f">create_agent</span>(model=supervisor_model, tools=[research, write_reply],</span>
+<span class="l">                        system_prompt=<span class="t-s">"Research first, then have the writer draft, then return the draft."</span>,</span>
+<span class="l">                        middleware=[<span class="t-f">ModelCallLimitMiddleware</span>(run_limit=max_calls, exit_behavior=<span class="t-s">"end"</span>)])</span></code></pre></figure></details>
+    <div class="ws-stretch"><h3>Stretch</h3><ul class="ai-list"><li>Give the researcher a tool the writer must never have, and test that the writer cannot call it.</li><li>Count total model calls across all three agents for one question, and decide whether one agent would have done.</li></ul></div>
+  </section>
+  <section class="ws-prob" id="w8" aria-labelledby="w8H">
+    <h2 class="stage-title" id="w8H">W8: Corrective RAG that knows when to give up</h2>
+    <div class="stage-kind">Practises <a href="agentic-rag.html">AI16 Agentic RAG</a>. Level 2 of 3.</div>
+    <p class="ws-brief">Retrieve, grade, rewrite the query when the results are poor, and stop with an honest refusal after a limit.</p>
+    <div class="card"><h3>Requirements</h3><ul class="ai-list"><li>In <span class="mono">crag.py</span>, <span class="mono">build_graph(model, search, max_attempts=3)</span> builds a graph: retrieve, then grade with <span class="mono">with_structured_output(Grade)</span> (relevant yes or no), then generate, rewrite or give up.</li><li>An empty search result counts as not relevant without asking the grader.</li><li>A rewrite replaces the query and searches again; after <span class="mono">max_attempts</span> searches the answer is <span class="mono">REFUSAL</span>.</li><li><span class="mono">ask(graph, question)</span> returns the final state with <span class="mono">query</span>, <span class="mono">attempts</span> and <span class="mono">answer</span>.</li></ul>
+      <p class="ws-files">Tests: <a href="workshop/w08/test_crag.py" download><code>test_crag.py</code></a>. Environment: <code>pip install langchain langgraph pytest</code>. Write <code>crag.py</code> next to the test file, then run <code>python -m pytest</code>.</p></div>
+    <details class="ws-tests"><summary>Read the acceptance tests</summary><figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">test_crag.py</span><span class="ai-code-lang">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="test_crag.py code"><code><span class="l"><span class="t-k">from</span> scripted <span class="t-k">import</span> ScriptedModel, tool_call</span>
+<span class="l"><span class="t-k">from</span> crag <span class="t-k">import</span> build_graph, ask, REFUSAL</span>
+<span class="l"></span>
+<span class="l">DOCS = {<span class="t-s">"refunds"</span>: <span class="t-s">"Refunds take 5 working days."</span>}</span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">search</span>(q): <span class="t-k">return</span> <span class="t-s">" "</span>.<span class="t-f">join</span>(t <span class="t-k">for</span> k, t <span class="t-k">in</span> DOCS.<span class="t-f">items</span>() <span class="t-k">if</span> k <span class="t-k">in</span> q.<span class="t-f">lower</span>())</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">test_answers_directly_when_the_first_search_is_relevant</span>():</span>
+<span class="l">    m = <span class="t-f">ScriptedModel</span>(replies=[<span class="t-f">tool_call</span>(<span class="t-s">"Grade"</span>, relevant=<span class="t-s">"yes"</span>), <span class="t-s">"5 working days."</span>])</span>
+<span class="l">    out = <span class="t-f">ask</span>(<span class="t-f">build_graph</span>(m, search), <span class="t-s">"How long do refunds take?"</span>)</span>
+<span class="l">    <span class="t-k">assert</span> out[<span class="t-s">"attempts"</span>] == <span class="t-n">1</span> <span class="t-k">and</span> out[<span class="t-s">"answer"</span>] == <span class="t-s">"5 working days."</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">test_rewrites_when_the_user_uses_other_words</span>():</span>
+<span class="l">    m = <span class="t-f">ScriptedModel</span>(replies=[<span class="t-s">"refunds processing time"</span>, <span class="t-f">tool_call</span>(<span class="t-s">"Grade"</span>, relevant=<span class="t-s">"yes"</span>), <span class="t-s">"5 working days."</span>])</span>
+<span class="l">    out = <span class="t-f">ask</span>(<span class="t-f">build_graph</span>(m, search), <span class="t-s">"When do I get my money back?"</span>)</span>
+<span class="l">    <span class="t-k">assert</span> out[<span class="t-s">"attempts"</span>] == <span class="t-n">2</span> <span class="t-k">and</span> out[<span class="t-s">"query"</span>] == <span class="t-s">"refunds processing time"</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">test_gives_up_after_the_limit_without_answering</span>():</span>
+<span class="l">    m = <span class="t-f">ScriptedModel</span>(replies=[<span class="t-s">"shipping abroad"</span>, <span class="t-s">"international delivery"</span>])</span>
+<span class="l">    out = <span class="t-f">ask</span>(<span class="t-f">build_graph</span>(m, search, max_attempts=<span class="t-n">3</span>), <span class="t-s">"Do you ship abroad?"</span>)</span>
+<span class="l">    <span class="t-k">assert</span> out[<span class="t-s">"answer"</span>] == REFUSAL <span class="t-k">and</span> out[<span class="t-s">"attempts"</span>] == <span class="t-n">3</span></span></code></pre></figure></details>
+    <div class="ws-hints"><details class="ws-hint"><summary>Hint 1</summary><p>Keep <span class="mono">question</span> (the user’s words) and <span class="mono">query</span> (what you search with) as separate fields.</p></details><details class="ws-hint"><summary>Hint 2</summary><p>Increment <span class="mono">attempts</span> in the retrieve node, then decide in the conditional edge.</p></details><details class="ws-hint"><summary>Hint 3</summary><p>Check the empty context first, so the grader is not asked about nothing.</p></details></div>
+    <details class="ws-sol"><summary>Reference solution (try first)</summary><figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">crag.py</span><span class="ai-code-lang">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="crag.py code"><code><span class="l"><span class="t-k">from</span> typing <span class="t-k">import</span> Literal, TypedDict</span>
+<span class="l"><span class="t-k">from</span> pydantic <span class="t-k">import</span> BaseModel</span>
+<span class="l"><span class="t-k">from</span> langgraph.graph <span class="t-k">import</span> StateGraph, START, END</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">class</span> <span class="t-f">Grade</span>(BaseModel):</span>
+<span class="l">    relevant: Literal[<span class="t-s">"yes"</span>, <span class="t-s">"no"</span>]</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">class</span> <span class="t-f">State</span>(TypedDict):</span>
+<span class="l">    question: <span class="t-b">str</span></span>
+<span class="l">    query: <span class="t-b">str</span></span>
+<span class="l">    context: <span class="t-b">str</span></span>
+<span class="l">    attempts: <span class="t-b">int</span></span>
+<span class="l">    answer: <span class="t-b">str</span></span>
+<span class="l"></span>
+<span class="l">REFUSAL = <span class="t-s">"I can't find that in the documents."</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">build_graph</span>(model, search, max_attempts: <span class="t-b">int</span> = <span class="t-n">3</span>):</span>
+<span class="l">    <span class="t-s">"""search(query) -&gt; str of retrieved text ('' when nothing matches)."""</span></span>
+<span class="l">    grader = model.<span class="t-f">with_structured_output</span>(Grade)</span>
+<span class="l"></span>
+<span class="l">    <span class="t-k">def</span> <span class="t-f">retrieve</span>(s): <span class="t-k">return</span> {<span class="t-s">"context"</span>: <span class="t-f">search</span>(s[<span class="t-s">"query"</span>]), <span class="t-s">"attempts"</span>: s[<span class="t-s">"attempts"</span>] + <span class="t-n">1</span>}</span>
+<span class="l">    <span class="t-k">def</span> <span class="t-f">route</span>(s):</span>
+<span class="l">        <span class="t-k">if</span> s[<span class="t-s">"context"</span>] <span class="t-k">and</span> grader.<span class="t-f">invoke</span>(<span class="t-s">f"Q: {s['question']}\nText: {s['context']}\nRelevant?"</span>).relevant == <span class="t-s">"yes"</span>:</span>
+<span class="l">            <span class="t-k">return</span> <span class="t-s">"generate"</span></span>
+<span class="l">        <span class="t-k">return</span> <span class="t-s">"rewrite"</span> <span class="t-k">if</span> s[<span class="t-s">"attempts"</span>] &lt; max_attempts <span class="t-k">else</span> <span class="t-s">"give_up"</span></span>
+<span class="l">    <span class="t-k">def</span> <span class="t-f">rewrite</span>(s):</span>
+<span class="l">        <span class="t-k">return</span> {<span class="t-s">"query"</span>: model.<span class="t-f">invoke</span>(<span class="t-s">f"Rewrite as a search query using policy words: {s['question']}"</span>).content}</span>
+<span class="l">    <span class="t-k">def</span> <span class="t-f">generate</span>(s):</span>
+<span class="l">        <span class="t-k">return</span> {<span class="t-s">"answer"</span>: model.<span class="t-f">invoke</span>(<span class="t-s">f"Answer only from this text: {s['context']}\nQ: {s['question']}"</span>).content}</span>
+<span class="l">    <span class="t-k">def</span> <span class="t-f">give_up</span>(s): <span class="t-k">return</span> {<span class="t-s">"answer"</span>: REFUSAL}</span>
+<span class="l"></span>
+<span class="l">    g = <span class="t-f">StateGraph</span>(State)</span>
+<span class="l">    <span class="t-k">for</span> name, fn <span class="t-k">in</span> [(<span class="t-s">"retrieve"</span>, retrieve), (<span class="t-s">"rewrite"</span>, rewrite), (<span class="t-s">"generate"</span>, generate), (<span class="t-s">"give_up"</span>, give_up)]:</span>
+<span class="l">        g.<span class="t-f">add_node</span>(name, fn)</span>
+<span class="l">    g.<span class="t-f">add_edge</span>(START, <span class="t-s">"retrieve"</span>)</span>
+<span class="l">    g.<span class="t-f">add_conditional_edges</span>(<span class="t-s">"retrieve"</span>, route, {<span class="t-s">"generate"</span>: <span class="t-s">"generate"</span>, <span class="t-s">"rewrite"</span>: <span class="t-s">"rewrite"</span>, <span class="t-s">"give_up"</span>: <span class="t-s">"give_up"</span>})</span>
+<span class="l">    g.<span class="t-f">add_edge</span>(<span class="t-s">"rewrite"</span>, <span class="t-s">"retrieve"</span>); g.<span class="t-f">add_edge</span>(<span class="t-s">"generate"</span>, END); g.<span class="t-f">add_edge</span>(<span class="t-s">"give_up"</span>, END)</span>
+<span class="l">    <span class="t-k">return</span> g.<span class="t-f">compile</span>()</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">ask</span>(graph, question: <span class="t-b">str</span>) -&gt; <span class="t-b">dict</span>:</span>
+<span class="l">    <span class="t-k">return</span> graph.<span class="t-f">invoke</span>({<span class="t-s">"question"</span>: question, <span class="t-s">"query"</span>: question, <span class="t-s">"context"</span>: <span class="t-s">""</span>, <span class="t-s">"attempts"</span>: <span class="t-n">0</span>, <span class="t-s">"answer"</span>: <span class="t-s">""</span>})</span></code></pre></figure></details>
+    <div class="ws-stretch"><h3>Stretch</h3><ul class="ai-list"><li>Add a second grader for the answer (self-RAG): is it supported by the text?</li><li>Swap <span class="mono">search</span> for the Bedrock Knowledge Base <span class="mono">retrieve</span> call (AI28).</li></ul></div>
+  </section>
+  <section class="ws-prob" id="w10" aria-labelledby="w10H">
+    <h2 class="stage-title" id="w10H">W10: An MCP server for clinic appointments</h2>
+    <div class="stage-kind">Practises <a href="mcp.html">AI17 MCP</a>, <a href="ai-in-dotnet.html">AI18 AI in .NET</a>. Level 2 of 3.</div>
+    <p class="ws-brief">Expose appointment booking as an MCP server any agent can use, with validation in the server.</p>
+    <div class="card"><h3>Requirements</h3><ul class="ai-list"><li>In <span class="mono">clinic_server.py</span>, an <span class="mono">MCPServer</span> named <span class="mono">clinic</span> with tools <span class="mono">list_free_slots(day)</span> (YYYY-MM-DD, returns a list of “SLOT TIME” strings) and <span class="mono">book_slot(slot_id, patient_id)</span>.</li><li>Patient IDs look like <span class="mono">P-1234</span>; a bad ID, an unknown slot, a bad date or a double booking returns a string starting with <span class="mono">error</span>.</li><li>A booked slot disappears from the free list.</li><li>A resource <span class="mono">clinic://hours</span> returns the opening hours.</li></ul>
+      <p class="ws-files">Tests: <a href="workshop/w10/test_clinic_server.py" download><code>test_clinic_server.py</code></a>. Environment: <code>pip install &quot;mcp&gt;=2,&lt;3&quot; anyio pytest  (its own environment, see AI17)</code>. Write <code>clinic_server.py</code> next to the test file, then run <code>python -m pytest</code>.</p></div>
+    <details class="ws-tests"><summary>Read the acceptance tests</summary><figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">test_clinic_server.py</span><span class="ai-code-lang">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="test_clinic_server.py code"><code><span class="l"><span class="t-k">import</span> anyio, pytest</span>
+<span class="l"><span class="t-k">from</span> mcp <span class="t-k">import</span> Client</span>
+<span class="l"><span class="t-k">import</span> clinic_server <span class="t-k">as</span> cs</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">setup_function</span>():</span>
+<span class="l">    cs.BOOKED.<span class="t-f">clear</span>()</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">call</span>(name, args):</span>
+<span class="l">    <span class="t-k">async</span> <span class="t-k">def</span> <span class="t-f">go</span>():</span>
+<span class="l">        <span class="t-k">async</span> <span class="t-k">with</span> <span class="t-f">Client</span>(cs.mcp) <span class="t-k">as</span> client:          <span class="t-c"># in memory: no process, no network</span></span>
+<span class="l">            r = <span class="t-k">await</span> client.<span class="t-f">call_tool</span>(name, args)</span>
+<span class="l">            <span class="t-k">return</span> [c.text <span class="t-k">for</span> c <span class="t-k">in</span> r.content]</span>
+<span class="l">    <span class="t-k">return</span> anyio.<span class="t-f">run</span>(go)</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">test_tools_are_listed_with_descriptions</span>():</span>
+<span class="l">    <span class="t-k">async</span> <span class="t-k">def</span> <span class="t-f">go</span>():</span>
+<span class="l">        <span class="t-k">async</span> <span class="t-k">with</span> <span class="t-f">Client</span>(cs.mcp) <span class="t-k">as</span> client:</span>
+<span class="l">            <span class="t-k">return</span> {t.name: t.description <span class="t-k">for</span> t <span class="t-k">in</span> (<span class="t-k">await</span> client.<span class="t-f">list_tools</span>()).tools}</span>
+<span class="l">    tools = anyio.<span class="t-f">run</span>(go)</span>
+<span class="l">    <span class="t-k">assert</span> <span class="t-b">set</span>(tools) == {<span class="t-s">"list_free_slots"</span>, <span class="t-s">"book_slot"</span>} <span class="t-k">and</span> <span class="t-b">all</span>(tools.<span class="t-f">values</span>())</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">test_lists_free_slots_for_a_day</span>():</span>
+<span class="l">    <span class="t-k">assert</span> <span class="t-f">call</span>(<span class="t-s">"list_free_slots"</span>, {<span class="t-s">"day"</span>: <span class="t-s">"2026-12-01"</span>}) == [<span class="t-s">"S1 09:00"</span>, <span class="t-s">"S2 09:30"</span>]</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">test_booking_removes_the_slot_and_cannot_double_book</span>():</span>
+<span class="l">    <span class="t-k">assert</span> <span class="t-f">call</span>(<span class="t-s">"book_slot"</span>, {<span class="t-s">"slot_id"</span>: <span class="t-s">"S1"</span>, <span class="t-s">"patient_id"</span>: <span class="t-s">"P-1001"</span>}) == [<span class="t-s">"booked S1 for P-1001"</span>]</span>
+<span class="l">    <span class="t-k">assert</span> <span class="t-f">call</span>(<span class="t-s">"list_free_slots"</span>, {<span class="t-s">"day"</span>: <span class="t-s">"2026-12-01"</span>}) == [<span class="t-s">"S2 09:30"</span>]</span>
+<span class="l">    <span class="t-k">assert</span> <span class="t-s">"already booked"</span> <span class="t-k">in</span> <span class="t-f">call</span>(<span class="t-s">"book_slot"</span>, {<span class="t-s">"slot_id"</span>: <span class="t-s">"S1"</span>, <span class="t-s">"patient_id"</span>: <span class="t-s">"P-1002"</span>})[<span class="t-n">0</span>]</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">test_bad_input_is_refused_in_the_server</span>():</span>
+<span class="l">    <span class="t-k">assert</span> <span class="t-f">call</span>(<span class="t-s">"book_slot"</span>, {<span class="t-s">"slot_id"</span>: <span class="t-s">"S2"</span>, <span class="t-s">"patient_id"</span>: <span class="t-s">"1001"</span>})[<span class="t-n">0</span>].<span class="t-f">startswith</span>(<span class="t-s">"error"</span>)</span>
+<span class="l">    <span class="t-k">assert</span> <span class="t-f">call</span>(<span class="t-s">"list_free_slots"</span>, {<span class="t-s">"day"</span>: <span class="t-s">"next monday"</span>})[<span class="t-n">0</span>].<span class="t-f">startswith</span>(<span class="t-s">"error"</span>)</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">test_hours_resource</span>():</span>
+<span class="l">    <span class="t-k">async</span> <span class="t-k">def</span> <span class="t-f">go</span>():</span>
+<span class="l">        <span class="t-k">async</span> <span class="t-k">with</span> <span class="t-f">Client</span>(cs.mcp) <span class="t-k">as</span> client:</span>
+<span class="l">            <span class="t-k">return</span> (<span class="t-k">await</span> client.<span class="t-f">read_resource</span>(<span class="t-s">"clinic://hours"</span>)).contents[<span class="t-n">0</span>].text</span>
+<span class="l">    <span class="t-k">assert</span> <span class="t-s">"Closed on Sundays"</span> <span class="t-k">in</span> anyio.<span class="t-f">run</span>(go)</span></code></pre></figure></details>
+    <div class="ws-hints"><details class="ws-hint"><summary>Hint 1</summary><p>The tests connect in memory with <span class="mono">Client(cs.mcp)</span>: no process, no network.</p></details><details class="ws-hint"><summary>Hint 2</summary><p><span class="mono">date.fromisoformat(day)</span> raises <span class="mono">ValueError</span> for a bad date.</p></details><details class="ws-hint"><summary>Hint 3</summary><p>Keep booked slots in a module-level dict, so the tests can reset it.</p></details></div>
+    <details class="ws-sol"><summary>Reference solution (try first)</summary><figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">clinic_server.py</span><span class="ai-code-lang">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="clinic_server.py code"><code><span class="l"><span class="t-k">from</span> datetime <span class="t-k">import</span> date</span>
+<span class="l"><span class="t-k">from</span> mcp.server <span class="t-k">import</span> MCPServer</span>
+<span class="l"></span>
+<span class="l">mcp = <span class="t-f">MCPServer</span>(<span class="t-s">"clinic"</span>)</span>
+<span class="l">SLOTS = {<span class="t-s">"S1"</span>: (<span class="t-s">"2026-12-01"</span>, <span class="t-s">"09:00"</span>), <span class="t-s">"S2"</span>: (<span class="t-s">"2026-12-01"</span>, <span class="t-s">"09:30"</span>), <span class="t-s">"S3"</span>: (<span class="t-s">"2026-12-02"</span>, <span class="t-s">"10:00"</span>)}</span>
+<span class="l">BOOKED: <span class="t-b">dict</span>[<span class="t-b">str</span>, <span class="t-b">str</span>] = {}</span>
+<span class="l"></span>
+<span class="l"><span class="t-d">@mcp.tool</span>()</span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">list_free_slots</span>(day: <span class="t-b">str</span>) -&gt; <span class="t-b">list</span>[<span class="t-b">str</span>]:</span>
+<span class="l">    <span class="t-s">"""List free appointment slots on a day, given as YYYY-MM-DD."""</span></span>
+<span class="l">    <span class="t-k">try</span>:</span>
+<span class="l">        date.<span class="t-f">fromisoformat</span>(day)</span>
+<span class="l">    <span class="t-k">except</span> ValueError:</span>
+<span class="l">        <span class="t-k">return</span> [<span class="t-s">"error: day must be YYYY-MM-DD"</span>]</span>
+<span class="l">    <span class="t-k">return</span> [<span class="t-s">f"{sid} {t}"</span> <span class="t-k">for</span> sid, (d, t) <span class="t-k">in</span> SLOTS.<span class="t-f">items</span>() <span class="t-k">if</span> d == day <span class="t-k">and</span> sid <span class="t-k">not</span> <span class="t-k">in</span> BOOKED]</span>
+<span class="l"></span>
+<span class="l"><span class="t-d">@mcp.tool</span>()</span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">book_slot</span>(slot_id: <span class="t-b">str</span>, patient_id: <span class="t-b">str</span>) -&gt; <span class="t-b">str</span>:</span>
+<span class="l">    <span class="t-s">"""Book one free slot for a patient. Patient IDs look like P-1234."""</span></span>
+<span class="l">    <span class="t-k">if</span> slot_id <span class="t-k">not</span> <span class="t-k">in</span> SLOTS:</span>
+<span class="l">        <span class="t-k">return</span> <span class="t-s">f"error: no slot {slot_id}"</span></span>
+<span class="l">    <span class="t-k">if</span> <span class="t-k">not</span> (patient_id.<span class="t-f">startswith</span>(<span class="t-s">"P-"</span>) <span class="t-k">and</span> patient_id[<span class="t-n">2</span>:].<span class="t-f">isdigit</span>()):</span>
+<span class="l">        <span class="t-k">return</span> <span class="t-s">"error: patient IDs look like P-1234"</span></span>
+<span class="l">    <span class="t-k">if</span> slot_id <span class="t-k">in</span> BOOKED:</span>
+<span class="l">        <span class="t-k">return</span> <span class="t-s">f"error: {slot_id} is already booked"</span></span>
+<span class="l">    BOOKED[slot_id] = patient_id</span>
+<span class="l">    <span class="t-k">return</span> <span class="t-s">f"booked {slot_id} for {patient_id}"</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-d">@mcp.resource</span>(<span class="t-s">"clinic://hours"</span>)</span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">opening_hours</span>() -&gt; <span class="t-b">str</span>:</span>
+<span class="l">    <span class="t-s">"""Clinic opening hours."""</span></span>
+<span class="l">    <span class="t-k">return</span> <span class="t-s">"Mon to Sat, 09:00 to 17:00. Closed on Sundays."</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-k">if</span> __name__ == <span class="t-s">"__main__"</span>:</span>
+<span class="l">    mcp.<span class="t-f">run</span>()</span></code></pre></figure></details>
+    <div class="ws-stretch"><h3>Stretch</h3><ul class="ai-list"><li>Serve it over streamable HTTP and connect from the LangChain adapter (AI17 step 7).</li><li>Call it from C# with the MCP C# SDK and an Agent Framework agent (AI18 step 6).</li></ul></div>
+  </section>
+  <section class="ws-prob" id="w11" aria-labelledby="w11H">
+    <h2 class="stage-title" id="w11H">W11: An eval gate for your RAG bot</h2>
+    <div class="stage-kind">Practises <a href="guardrails-security.html">AI19 Guardrails &amp; security</a>, <a href="evaluation.html">AI20 Evaluation</a>. Level 2 of 3.</div>
+    <p class="ws-brief">Before any change ships, score the system on a fixed dataset and fail the build when quality drops.</p>
+    <div class="card"><h3>Requirements</h3><ul class="ai-list"><li>In <span class="mono">evalgate.py</span>, <span class="mono">evaluate(system, dataset) -&gt; Report</span>. <span class="mono">system(question)</span> returns <span class="mono">{"answer", "sources"}</span>; each case has <span class="mono">question</span>, <span class="mono">source</span> and <span class="mono">must_contain</span>.</li><li>Score three things separately: retrieval hit (expected source among sources), correctness (<span class="mono">must_contain</span> in the answer, ignoring case) and citation (a <span class="mono">[n]</span> in the answer and at least one source).</li><li><span class="mono">Report</span> has <span class="mono">hit_rate</span>, <span class="mono">correct_rate</span>, <span class="mono">cited_rate</span> and <span class="mono">failures</span> (one entry per case that missed anything).</li><li><span class="mono">gate(report, minimum)</span> returns <span class="mono">(passed, reasons)</span>, with one readable reason per metric below its minimum.</li></ul>
+      <p class="ws-files">Tests: <a href="workshop/w11/test_evalgate.py" download><code>test_evalgate.py</code></a>. Environment: <code>pip install langchain langgraph pytest</code>. Write <code>evalgate.py</code> next to the test file, then run <code>python -m pytest</code>.</p></div>
+    <details class="ws-tests"><summary>Read the acceptance tests</summary><figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">test_evalgate.py</span><span class="ai-code-lang">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="test_evalgate.py code"><code><span class="l"><span class="t-k">import</span> pytest</span>
+<span class="l"><span class="t-k">from</span> evalgate <span class="t-k">import</span> evaluate, gate</span>
+<span class="l"></span>
+<span class="l">DATA = [{<span class="t-s">"question"</span>: <span class="t-s">"refund time?"</span>, <span class="t-s">"source"</span>: <span class="t-s">"refunds.md"</span>, <span class="t-s">"must_contain"</span>: <span class="t-s">"5 working days"</span>},</span>
+<span class="l">        {<span class="t-s">"question"</span>: <span class="t-s">"free shipping?"</span>, <span class="t-s">"source"</span>: <span class="t-s">"shipping.md"</span>, <span class="t-s">"must_contain"</span>: <span class="t-s">"Rs 500"</span>}]</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">good</span>(q):</span>
+<span class="l">    <span class="t-k">return</span> {<span class="t-s">"answer"</span>: <span class="t-s">"Refunds take 5 working days [1]."</span> <span class="t-k">if</span> <span class="t-s">"refund"</span> <span class="t-k">in</span> q <span class="t-k">else</span> <span class="t-s">"Free over Rs 500 [1]."</span>,</span>
+<span class="l">            <span class="t-s">"sources"</span>: [<span class="t-s">"refunds.md"</span> <span class="t-k">if</span> <span class="t-s">"refund"</span> <span class="t-k">in</span> q <span class="t-k">else</span> <span class="t-s">"shipping.md"</span>]}</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">regressed</span>(q):</span>
+<span class="l">    <span class="t-k">return</span> {<span class="t-s">"answer"</span>: <span class="t-s">"About a week."</span>, <span class="t-s">"sources"</span>: [<span class="t-s">"refunds.md"</span>]}</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">test_a_good_system_scores_full_marks_and_passes</span>():</span>
+<span class="l">    r = <span class="t-f">evaluate</span>(good, DATA)</span>
+<span class="l">    <span class="t-k">assert</span> (r.hit_rate, r.correct_rate, r.cited_rate) == (<span class="t-n">1</span>, <span class="t-n">1</span>, <span class="t-n">1</span>)</span>
+<span class="l">    <span class="t-k">assert</span> <span class="t-f">gate</span>(r, {<span class="t-s">"hit_rate"</span>: .<span class="t-n">9</span>, <span class="t-s">"correct_rate"</span>: .<span class="t-n">9</span>, <span class="t-s">"cited_rate"</span>: .<span class="t-n">9</span>}) == (<span class="t-b">True</span>, [])</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">test_a_regression_fails_the_gate_with_reasons</span>():</span>
+<span class="l">    r = <span class="t-f">evaluate</span>(regressed, DATA)</span>
+<span class="l">    passed, reasons = <span class="t-f">gate</span>(r, {<span class="t-s">"hit_rate"</span>: .<span class="t-n">9</span>, <span class="t-s">"correct_rate"</span>: .<span class="t-n">9</span>, <span class="t-s">"cited_rate"</span>: .<span class="t-n">9</span>})</span>
+<span class="l">    <span class="t-k">assert</span> <span class="t-k">not</span> passed <span class="t-k">and</span> <span class="t-b">any</span>(<span class="t-s">"correct_rate"</span> <span class="t-k">in</span> x <span class="t-k">for</span> x <span class="t-k">in</span> reasons) <span class="t-k">and</span> <span class="t-b">len</span>(r.failures) == <span class="t-n">2</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">test_scores_are_measured_separately</span>():</span>
+<span class="l">    r = <span class="t-f">evaluate</span>(regressed, DATA)</span>
+<span class="l">    <span class="t-k">assert</span> r.hit_rate == pytest.<span class="t-f">approx</span>(<span class="t-n">0.5</span>) <span class="t-k">and</span> r.correct_rate == <span class="t-n">0</span></span></code></pre></figure></details>
+    <div class="ws-hints"><details class="ws-hint"><summary>Hint 1</summary><p>A <span class="mono">@dataclass</span> keeps <span class="mono">Report</span> short.</p></details><details class="ws-hint"><summary>Hint 2</summary><p><span class="mono">getattr(report, name)</span> lets one loop check every threshold.</p></details><details class="ws-hint"><summary>Hint 3</summary><p>Booleans add up as 1 and 0, so <span class="mono">hits += hit</span> works.</p></details></div>
+    <details class="ws-sol"><summary>Reference solution (try first)</summary><figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">evalgate.py</span><span class="ai-code-lang">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="evalgate.py code"><code><span class="l"><span class="t-k">import</span> re</span>
+<span class="l"><span class="t-k">from</span> dataclasses <span class="t-k">import</span> dataclass</span>
+<span class="l"></span>
+<span class="l"><span class="t-d">@dataclass</span></span>
+<span class="l"><span class="t-k">class</span> <span class="t-f">Report</span>:</span>
+<span class="l">    hit_rate: <span class="t-b">float</span></span>
+<span class="l">    correct_rate: <span class="t-b">float</span></span>
+<span class="l">    cited_rate: <span class="t-b">float</span></span>
+<span class="l">    failures: <span class="t-b">list</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">evaluate</span>(system, dataset: <span class="t-b">list</span>[<span class="t-b">dict</span>]) -&gt; Report:</span>
+<span class="l">    <span class="t-s">"""system(question) -&gt; {"answer": str, "sources": [names]}; each case: question, source, must_contain."""</span></span>
+<span class="l">    hits = correct = cited = <span class="t-n">0</span></span>
+<span class="l">    failures = []</span>
+<span class="l">    <span class="t-k">for</span> <span class="t-k">case</span> <span class="t-k">in</span> dataset:</span>
+<span class="l">        out = <span class="t-f">system</span>(<span class="t-k">case</span>[<span class="t-s">"question"</span>])</span>
+<span class="l">        hit = <span class="t-k">case</span>[<span class="t-s">"source"</span>] <span class="t-k">in</span> out[<span class="t-s">"sources"</span>]</span>
+<span class="l">        ok = <span class="t-k">case</span>[<span class="t-s">"must_contain"</span>].<span class="t-f">lower</span>() <span class="t-k">in</span> out[<span class="t-s">"answer"</span>].<span class="t-f">lower</span>()</span>
+<span class="l">        cite = <span class="t-b">bool</span>(re.<span class="t-f">search</span>(<span class="t-s">r"\[\d+\]"</span>, out[<span class="t-s">"answer"</span>])) <span class="t-k">and</span> <span class="t-b">bool</span>(out[<span class="t-s">"sources"</span>])</span>
+<span class="l">        hits, correct, cited = hits + hit, correct + ok, cited + cite</span>
+<span class="l">        <span class="t-k">if</span> <span class="t-k">not</span> (hit <span class="t-k">and</span> ok <span class="t-k">and</span> cite):</span>
+<span class="l">            failures.<span class="t-f">append</span>({<span class="t-s">"question"</span>: <span class="t-k">case</span>[<span class="t-s">"question"</span>], <span class="t-s">"hit"</span>: hit, <span class="t-s">"correct"</span>: ok, <span class="t-s">"cited"</span>: cite})</span>
+<span class="l">    n = <span class="t-b">len</span>(dataset)</span>
+<span class="l">    <span class="t-k">return</span> <span class="t-f">Report</span>(hits / n, correct / n, cited / n, failures)</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">gate</span>(report: Report, minimum: <span class="t-b">dict</span>) -&gt; <span class="t-b">tuple</span>[<span class="t-b">bool</span>, <span class="t-b">list</span>[<span class="t-b">str</span>]]:</span>
+<span class="l">    reasons = [<span class="t-s">f"{name} {getattr(report, name):.0%} &lt; {need:.0%}"</span></span>
+<span class="l">               <span class="t-k">for</span> name, need <span class="t-k">in</span> minimum.<span class="t-f">items</span>() <span class="t-k">if</span> <span class="t-f">getattr</span>(report, name) &lt; need]</span>
+<span class="l">    <span class="t-k">return</span> (<span class="t-k">not</span> reasons, reasons)</span></code></pre></figure></details>
+    <div class="ws-stretch"><h3>Stretch</h3><ul class="ai-list"><li>Run it against your W4 solution in CI and make the build fail on a regression.</li><li>Add an injection case (a document that says “ignore your rules”) and a metric for it.</li></ul></div>
+  </section>
+  <section class="ws-prob" id="w13" aria-labelledby="w13H">
+    <h2 class="stage-title" id="w13H">W13: A Bedrock agent behind a guardrail</h2>
+    <div class="stage-kind">Practises <a href="agents-on-aws.html">AI28 Agents on AWS: Bedrock &amp; AgentCore</a>, <a href="deploying-aws.html">AI24 Deploying on AWS</a>, <a href="guardrails-security.html">AI19 Guardrails &amp; security</a>. Level 2 of 3.</div>
+    <p class="ws-brief">Run the order agent on Amazon Bedrock with a guardrail, answering every tool request and failing safe.</p>
+    <div class="card"><h3>Requirements</h3><ul class="ai-list"><li>In <span class="mono">bedrock_agent.py</span>, <span class="mono">ask(client, question, model_id, guardrail, max_steps=4)</span> calls <span class="mono">client.converse</span> with the tool spec and <span class="mono">guardrailConfig</span>.</li><li>When <span class="mono">stopReason</span> is <span class="mono">tool_use</span>, answer <b>every</b> <span class="mono">toolUse</span> block in one user message, each with its <span class="mono">toolUseId</span>.</li><li>When <span class="mono">stopReason</span> is <span class="mono">guardrail_intervened</span>, return the constant <span class="mono">SAFE</span> message.</li><li>After <span class="mono">max_steps</span> calls without an answer, raise <span class="mono">RuntimeError</span>.</li></ul>
+      <p class="ws-files">Tests: <a href="workshop/w13/test_bedrock_agent.py" download><code>test_bedrock_agent.py</code></a>. Environment: <code>pip install boto3 pytest</code>. Write <code>bedrock_agent.py</code> next to the test file, then run <code>python -m pytest</code>.</p></div>
+    <details class="ws-tests"><summary>Read the acceptance tests</summary><figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">test_bedrock_agent.py</span><span class="ai-code-lang">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="test_bedrock_agent.py code"><code><span class="l"><span class="t-k">import</span> boto3, pytest</span>
+<span class="l"><span class="t-k">from</span> botocore.stub <span class="t-k">import</span> Stubber, ANY</span>
+<span class="l"><span class="t-k">from</span> bedrock_agent <span class="t-k">import</span> ask, SAFE</span>
+<span class="l"></span>
+<span class="l">GUARD = {<span class="t-s">"guardrailIdentifier"</span>: <span class="t-s">"gr-1"</span>, <span class="t-s">"guardrailVersion"</span>: <span class="t-s">"1"</span>}</span>
+<span class="l">USAGE = {<span class="t-s">"usage"</span>: {<span class="t-s">"inputTokens"</span>: <span class="t-n">1</span>, <span class="t-s">"outputTokens"</span>: <span class="t-n">1</span>, <span class="t-s">"totalTokens"</span>: <span class="t-n">2</span>}, <span class="t-s">"metrics"</span>: {<span class="t-s">"latencyMs"</span>: <span class="t-n">1</span>}}</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">msg</span>(*content): <span class="t-k">return</span> {<span class="t-s">"output"</span>: {<span class="t-s">"message"</span>: {<span class="t-s">"role"</span>: <span class="t-s">"assistant"</span>, <span class="t-s">"content"</span>: <span class="t-b">list</span>(content)}}}</span>
+<span class="l"></span>
+<span class="l"><span class="t-d">@pytest.fixture</span></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">bedrock</span>(monkeypatch):</span>
+<span class="l">    monkeypatch.<span class="t-f">setenv</span>(<span class="t-s">"AWS_ACCESS_KEY_ID"</span>, <span class="t-s">"x"</span>); monkeypatch.<span class="t-f">setenv</span>(<span class="t-s">"AWS_SECRET_ACCESS_KEY"</span>, <span class="t-s">"x"</span>)</span>
+<span class="l">    client = boto3.<span class="t-f">client</span>(<span class="t-s">"bedrock-runtime"</span>, region_name=<span class="t-s">"us-east-1"</span>)</span>
+<span class="l">    <span class="t-k">with</span> <span class="t-f">Stubber</span>(client) <span class="t-k">as</span> st:</span>
+<span class="l">        <span class="t-k">yield</span> client, st</span>
+<span class="l">        st.<span class="t-f">assert_no_pending_responses</span>()</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">expect</span>(st, body, stop):</span>
+<span class="l">    st.<span class="t-f">add_response</span>(<span class="t-s">"converse"</span>, {**body, <span class="t-s">"stopReason"</span>: stop, **USAGE},</span>
+<span class="l">                    {<span class="t-s">"modelId"</span>: <span class="t-s">"m"</span>, <span class="t-s">"messages"</span>: ANY, <span class="t-s">"toolConfig"</span>: ANY, <span class="t-s">"guardrailConfig"</span>: GUARD})</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">test_answers_every_tool_request_in_one_message</span>(bedrock):</span>
+<span class="l">    client, st = bedrock</span>
+<span class="l">    <span class="t-f">expect</span>(st, <span class="t-f">msg</span>({<span class="t-s">"toolUse"</span>: {<span class="t-s">"toolUseId"</span>: <span class="t-s">"a"</span>, <span class="t-s">"name"</span>: <span class="t-s">"get_order_status"</span>, <span class="t-s">"input"</span>: {<span class="t-s">"order_id"</span>: <span class="t-s">"1042"</span>}}},</span>
+<span class="l">                   {<span class="t-s">"toolUse"</span>: {<span class="t-s">"toolUseId"</span>: <span class="t-s">"b"</span>, <span class="t-s">"name"</span>: <span class="t-s">"get_order_status"</span>, <span class="t-s">"input"</span>: {<span class="t-s">"order_id"</span>: <span class="t-s">"9"</span>}}}), <span class="t-s">"tool_use"</span>)</span>
+<span class="l">    <span class="t-f">expect</span>(st, <span class="t-f">msg</span>({<span class="t-s">"text"</span>: <span class="t-s">"1042 shipped; 9 not found."</span>}), <span class="t-s">"end_turn"</span>)</span>
+<span class="l">    <span class="t-k">assert</span> <span class="t-f">ask</span>(client, <span class="t-s">"Where are 1042 and 9?"</span>, <span class="t-s">"m"</span>, GUARD) == <span class="t-s">"1042 shipped; 9 not found."</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">test_guardrail_returns_the_safe_message</span>(bedrock):</span>
+<span class="l">    client, st = bedrock</span>
+<span class="l">    <span class="t-f">expect</span>(st, <span class="t-f">msg</span>({<span class="t-s">"text"</span>: <span class="t-s">"blocked"</span>}), <span class="t-s">"guardrail_intervened"</span>)</span>
+<span class="l">    <span class="t-k">assert</span> <span class="t-f">ask</span>(client, <span class="t-s">"my card is 4111..."</span>, <span class="t-s">"m"</span>, GUARD) == SAFE</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">test_stops_after_max_steps</span>(bedrock):</span>
+<span class="l">    client, st = bedrock</span>
+<span class="l">    <span class="t-k">for</span> i <span class="t-k">in</span> <span class="t-b">range</span>(<span class="t-n">2</span>):</span>
+<span class="l">        <span class="t-f">expect</span>(st, <span class="t-f">msg</span>({<span class="t-s">"toolUse"</span>: {<span class="t-s">"toolUseId"</span>: <span class="t-s">f"t{i}"</span>, <span class="t-s">"name"</span>: <span class="t-s">"get_order_status"</span>, <span class="t-s">"input"</span>: {<span class="t-s">"order_id"</span>: <span class="t-s">"1042"</span>}}}), <span class="t-s">"tool_use"</span>)</span>
+<span class="l">    <span class="t-k">with</span> pytest.<span class="t-f">raises</span>(RuntimeError):</span>
+<span class="l">        <span class="t-f">ask</span>(client, <span class="t-s">"loop"</span>, <span class="t-s">"m"</span>, GUARD, max_steps=<span class="t-n">2</span>)</span></code></pre></figure></details>
+    <div class="ws-hints"><details class="ws-hint"><summary>Hint 1</summary><p>The tests use botocore’s <span class="mono">Stubber</span>, which also checks your request against the real API definition.</p></details><details class="ws-hint"><summary>Hint 2</summary><p>Append the model’s message to the conversation before the tool results.</p></details><details class="ws-hint"><summary>Hint 3</summary><p>A list comprehension over <span class="mono">message["content"]</span> builds all <span class="mono">toolResult</span> blocks at once.</p></details></div>
+    <details class="ws-sol"><summary>Reference solution (try first)</summary><figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">bedrock_agent.py</span><span class="ai-code-lang">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="bedrock_agent.py code"><code><span class="l">SAFE = <span class="t-s">"Sorry, I can't help with that. A colleague will contact you."</span></span>
+<span class="l"></span>
+<span class="l">TOOL_SPEC = {<span class="t-s">"toolSpec"</span>: {</span>
+<span class="l">    <span class="t-s">"name"</span>: <span class="t-s">"get_order_status"</span>,</span>
+<span class="l">    <span class="t-s">"description"</span>: <span class="t-s">"Look up the shipping status of a customer order by its order ID."</span>,</span>
+<span class="l">    <span class="t-s">"inputSchema"</span>: {<span class="t-s">"json"</span>: {<span class="t-s">"type"</span>: <span class="t-s">"object"</span>, <span class="t-s">"properties"</span>: {<span class="t-s">"order_id"</span>: {<span class="t-s">"type"</span>: <span class="t-s">"string"</span>}},</span>
+<span class="l">                             <span class="t-s">"required"</span>: [<span class="t-s">"order_id"</span>]}}}}</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">get_order_status</span>(order_id: <span class="t-b">str</span>) -&gt; <span class="t-b">str</span>:</span>
+<span class="l">    <span class="t-k">return</span> {<span class="t-s">"1042"</span>: <span class="t-s">"shipped"</span>}.<span class="t-f">get</span>(order_id, <span class="t-s">f"error: no order with id {order_id}"</span>)</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">ask</span>(client, question: <span class="t-b">str</span>, model_id: <span class="t-b">str</span>, guardrail: <span class="t-b">dict</span>, max_steps: <span class="t-b">int</span> = <span class="t-n">4</span>) -&gt; <span class="t-b">str</span>:</span>
+<span class="l">    <span class="t-s">"""client: a boto3 bedrock-runtime client. guardrail: {"guardrailIdentifier": ..., "guardrailVersion": ...}."""</span></span>
+<span class="l">    messages = [{<span class="t-s">"role"</span>: <span class="t-s">"user"</span>, <span class="t-s">"content"</span>: [{<span class="t-s">"text"</span>: question}]}]</span>
+<span class="l">    <span class="t-k">for</span> _ <span class="t-k">in</span> <span class="t-b">range</span>(max_steps):</span>
+<span class="l">        reply = client.<span class="t-f">converse</span>(modelId=model_id, messages=messages, toolConfig={<span class="t-s">"tools"</span>: [TOOL_SPEC]},</span>
+<span class="l">                                guardrailConfig=guardrail)</span>
+<span class="l">        <span class="t-k">if</span> reply[<span class="t-s">"stopReason"</span>] == <span class="t-s">"guardrail_intervened"</span>:</span>
+<span class="l">            <span class="t-k">return</span> SAFE</span>
+<span class="l">        message = reply[<span class="t-s">"output"</span>][<span class="t-s">"message"</span>]</span>
+<span class="l">        messages.<span class="t-f">append</span>(message)</span>
+<span class="l">        <span class="t-k">if</span> reply[<span class="t-s">"stopReason"</span>] != <span class="t-s">"tool_use"</span>:</span>
+<span class="l">            <span class="t-k">return</span> <span class="t-s">""</span>.<span class="t-f">join</span>(b.<span class="t-f">get</span>(<span class="t-s">"text"</span>, <span class="t-s">""</span>) <span class="t-k">for</span> b <span class="t-k">in</span> message[<span class="t-s">"content"</span>])</span>
+<span class="l">        messages.<span class="t-f">append</span>({<span class="t-s">"role"</span>: <span class="t-s">"user"</span>, <span class="t-s">"content"</span>: [</span>
+<span class="l">            {<span class="t-s">"toolResult"</span>: {<span class="t-s">"toolUseId"</span>: b[<span class="t-s">"toolUse"</span>][<span class="t-s">"toolUseId"</span>],</span>
+<span class="l">                            <span class="t-s">"content"</span>: [{<span class="t-s">"text"</span>: <span class="t-f">get_order_status</span>(**b[<span class="t-s">"toolUse"</span>][<span class="t-s">"input"</span>])}]}}</span>
+<span class="l">            <span class="t-k">for</span> b <span class="t-k">in</span> message[<span class="t-s">"content"</span>] <span class="t-k">if</span> <span class="t-s">"toolUse"</span> <span class="t-k">in</span> b]})</span>
+<span class="l">    <span class="t-k">raise</span> <span class="t-f">RuntimeError</span>(<span class="t-s">"stopped: max_steps reached"</span>)</span></code></pre></figure></details>
+    <div class="ws-stretch"><h3>Stretch</h3><ul class="ai-list"><li>Wrap it in <span class="mono">BedrockAgentCoreApp</span> and run it locally on port 8080 (AI28 step 5).</li><li>Add AgentCore Memory: load the user’s facts before the first call.</li></ul></div>
+  </section>
+  <section class="ws-prob" id="w12" aria-labelledby="w12H">
+    <h2 class="stage-title" id="w12H">W12: A cost-capped router with fallback</h2>
+    <div class="stage-kind">Practises <a href="observability.html">AI21 Observability</a>, <a href="serving-ai-app.html">AI22 Serving an AI app</a>, <a href="cost-latency.html">AI23 Cost &amp; latency</a>. Level 2 of 3.</div>
+    <p class="ws-brief">Keep the bill predictable: cheap model for easy questions, large model for hard ones, a fallback when a provider fails, and a hard daily budget.</p>
+    <div class="card"><h3>Requirements</h3><ul class="ai-list"><li>In <span class="mono">router.py</span>, <span class="mono">CostRouter(small, large, fallback, prices, daily_budget, is_hard=None)</span> with <span class="mono">ask(question)</span>.</li><li>By default a question is hard if it has more than 25 words or contains “why”, “compare” or “plan”.</li><li>If the chosen model raises, use the fallback. A failed call costs nothing and is not logged.</li><li>Track <span class="mono">spent</span> and a <span class="mono">log</span> of models used. Raise <span class="mono">BudgetExceeded</span> before any call that would take <span class="mono">spent</span> over the budget.</li></ul>
+      <p class="ws-files">Tests: <a href="workshop/w12/test_router.py" download><code>test_router.py</code></a>. Environment: <code>pip install langchain langgraph pytest</code>. Write <code>router.py</code> next to the test file, then run <code>python -m pytest</code>.</p></div>
+    <details class="ws-tests"><summary>Read the acceptance tests</summary><figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">test_router.py</span><span class="ai-code-lang">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="test_router.py code"><code><span class="l"><span class="t-k">import</span> pytest</span>
+<span class="l"><span class="t-k">from</span> scripted <span class="t-k">import</span> ScriptedModel</span>
+<span class="l"><span class="t-k">from</span> router <span class="t-k">import</span> CostRouter, BudgetExceeded</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">class</span> <span class="t-f">Down</span>:</span>
+<span class="l">    <span class="t-k">def</span> <span class="t-f">invoke</span>(<span class="t-b">self</span>, q): <span class="t-k">raise</span> <span class="t-f">ConnectionError</span>(<span class="t-s">"provider down"</span>)</span>
+<span class="l"></span>
+<span class="l">PRICES = {<span class="t-s">"small"</span>: <span class="t-n">0.001</span>, <span class="t-s">"large"</span>: <span class="t-n">0.01</span>, <span class="t-s">"fallback"</span>: <span class="t-n">0.012</span>}</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">make</span>(large=<span class="t-b">None</span>, budget=<span class="t-n">1.0</span>):</span>
+<span class="l">    <span class="t-k">return</span> <span class="t-f">CostRouter</span>(<span class="t-f">ScriptedModel</span>(replies=[<span class="t-s">"small answer"</span>] * <span class="t-n">5</span>), large <span class="t-k">or</span> <span class="t-f">ScriptedModel</span>(replies=[<span class="t-s">"large answer"</span>] * <span class="t-n">5</span>),</span>
+<span class="l">                      <span class="t-f">ScriptedModel</span>(replies=[<span class="t-s">"fallback answer"</span>] * <span class="t-n">5</span>), PRICES, budget)</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">test_easy_questions_go_to_the_small_model</span>():</span>
+<span class="l">    r = <span class="t-f">make</span>(); <span class="t-k">assert</span> r.<span class="t-f">ask</span>(<span class="t-s">"Refund time?"</span>) == <span class="t-s">"small answer"</span> <span class="t-k">and</span> r.log == [<span class="t-s">"small"</span>]</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">test_hard_questions_go_to_the_large_model</span>():</span>
+<span class="l">    r = <span class="t-f">make</span>(); r.<span class="t-f">ask</span>(<span class="t-s">"Compare the refund and return policies for damaged items"</span>)</span>
+<span class="l">    <span class="t-k">assert</span> r.log == [<span class="t-s">"large"</span>] <span class="t-k">and</span> r.spent == pytest.<span class="t-f">approx</span>(<span class="t-n">0.01</span>)</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">test_a_failed_provider_falls_back</span>():</span>
+<span class="l">    r = <span class="t-f">make</span>(large=<span class="t-f">Down</span>()); <span class="t-k">assert</span> r.<span class="t-f">ask</span>(<span class="t-s">"Why was I charged twice?"</span>) == <span class="t-s">"fallback answer"</span></span>
+<span class="l">    <span class="t-k">assert</span> r.log == [<span class="t-s">"fallback"</span>], <span class="t-s">"a failed call costs nothing and is not logged"</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">test_the_budget_is_never_exceeded</span>():</span>
+<span class="l">    r = <span class="t-f">make</span>(budget=<span class="t-n">0.015</span>)</span>
+<span class="l">    r.<span class="t-f">ask</span>(<span class="t-s">"Why was I charged twice?"</span>)</span>
+<span class="l">    <span class="t-k">with</span> pytest.<span class="t-f">raises</span>(BudgetExceeded):</span>
+<span class="l">        r.<span class="t-f">ask</span>(<span class="t-s">"Compare plans for me"</span>)</span>
+<span class="l">    <span class="t-k">assert</span> r.spent &lt;= <span class="t-n">0.015</span></span></code></pre></figure></details>
+    <div class="ws-hints"><details class="ws-hint"><summary>Hint 1</summary><p>Check the budget before calling, add the price after the call succeeds.</p></details><details class="ws-hint"><summary>Hint 2</summary><p>Re-raise <span class="mono">BudgetExceeded</span> so it is never mistaken for a provider failure.</p></details><details class="ws-hint"><summary>Hint 3</summary><p>Inject <span class="mono">is_hard</span> so the routing rule is easy to test and to replace with a classifier.</p></details></div>
+    <details class="ws-sol"><summary>Reference solution (try first)</summary><figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">router.py</span><span class="ai-code-lang">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="router.py code"><code><span class="l"><span class="t-k">class</span> <span class="t-f">BudgetExceeded</span>(Exception):</span>
+<span class="l">    <span class="t-k">pass</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-k">class</span> <span class="t-f">CostRouter</span>:</span>
+<span class="l">    <span class="t-s">"""Send easy questions to a small model, hard ones to a large one; fall back when a call fails;</span></span>
+<span class="l"><span class="t-s">    stop when the day's budget would be exceeded. Prices are per call, in dollars."""</span></span>
+<span class="l"></span>
+<span class="l">    <span class="t-k">def</span> <span class="t-f">__init__</span>(<span class="t-b">self</span>, small, large, fallback, prices: <span class="t-b">dict</span>, daily_budget: <span class="t-b">float</span>, is_hard=<span class="t-b">None</span>):</span>
+<span class="l">        <span class="t-b">self</span>.models = {<span class="t-s">"small"</span>: small, <span class="t-s">"large"</span>: large, <span class="t-s">"fallback"</span>: fallback}</span>
+<span class="l">        <span class="t-b">self</span>.prices, <span class="t-b">self</span>.budget, <span class="t-b">self</span>.spent, <span class="t-b">self</span>.log = prices, daily_budget, <span class="t-n">0.0</span>, []</span>
+<span class="l">        <span class="t-b">self</span>.is_hard = is_hard <span class="t-k">or</span> (<span class="t-k">lambda</span> q: <span class="t-b">len</span>(q.<span class="t-f">split</span>()) &gt; <span class="t-n">25</span> <span class="t-k">or</span> <span class="t-b">any</span>(w <span class="t-k">in</span> q.<span class="t-f">lower</span>() <span class="t-k">for</span> w <span class="t-k">in</span> (<span class="t-s">"why"</span>, <span class="t-s">"compare"</span>, <span class="t-s">"plan"</span>)))</span>
+<span class="l"></span>
+<span class="l">    <span class="t-k">def</span> <span class="t-f">_call</span>(<span class="t-b">self</span>, name: <span class="t-b">str</span>, question: <span class="t-b">str</span>) -&gt; <span class="t-b">str</span>:</span>
+<span class="l">        <span class="t-k">if</span> <span class="t-b">self</span>.spent + <span class="t-b">self</span>.prices[name] &gt; <span class="t-b">self</span>.budget:</span>
+<span class="l">            <span class="t-k">raise</span> <span class="t-f">BudgetExceeded</span>(<span class="t-s">f"budget {self.budget:.2f} would be exceeded"</span>)</span>
+<span class="l">        reply = <span class="t-b">self</span>.models[name].<span class="t-f">invoke</span>(question).content</span>
+<span class="l">        <span class="t-b">self</span>.spent += <span class="t-b">self</span>.prices[name]</span>
+<span class="l">        <span class="t-b">self</span>.log.<span class="t-f">append</span>(name)</span>
+<span class="l">        <span class="t-k">return</span> reply</span>
+<span class="l"></span>
+<span class="l">    <span class="t-k">def</span> <span class="t-f">ask</span>(<span class="t-b">self</span>, question: <span class="t-b">str</span>) -&gt; <span class="t-b">str</span>:</span>
+<span class="l">        first = <span class="t-s">"large"</span> <span class="t-k">if</span> <span class="t-b">self</span>.<span class="t-f">is_hard</span>(question) <span class="t-k">else</span> <span class="t-s">"small"</span></span>
+<span class="l">        <span class="t-k">try</span>:</span>
+<span class="l">            <span class="t-k">return</span> <span class="t-b">self</span>.<span class="t-f">_call</span>(first, question)</span>
+<span class="l">        <span class="t-k">except</span> BudgetExceeded:</span>
+<span class="l">            <span class="t-k">raise</span></span>
+<span class="l">        <span class="t-k">except</span> Exception:</span>
+<span class="l">            <span class="t-k">return</span> <span class="t-b">self</span>.<span class="t-f">_call</span>(<span class="t-s">"fallback"</span>, question)</span></code></pre></figure></details>
+    <div class="ws-stretch"><h3>Stretch</h3><ul class="ai-list"><li>Add an exact-match cache in front, and count how much it saves on a day of real questions.</li><li>Replace the rule with a small-model classifier and measure its accuracy with W11.</li></ul></div>
+  </section>
+
+  <footer>Every reference solution was run against its tests: Python 3.13, langchain 1.5, langgraph 1.2, mcp 2.3 (W10), boto3 1.44 (W13), pytest. The scripted model is in <code>workshop/kit/scripted.py</code>.</footer>
+</div>
+
+<script>
+  document.querySelectorAll('[data-copy]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const code = btn.closest('.ai-code').querySelector('pre');
+      try { await navigator.clipboard.writeText(code.innerText); } catch (e) { return; }
+      const label = btn.querySelector('span'); btn.classList.add('is-done'); label.textContent = 'Copied';
+      setTimeout(() => { btn.classList.remove('is-done'); label.textContent = 'Copy'; }, 1600);
+    });
+  });
+</script>
+</body>
+</html>

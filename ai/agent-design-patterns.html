@@ -32,8 +32,8 @@
     font: 400 13.5px/1.7 var(--mono); white-space: pre; tab-size: 4; font-variant-ligatures: none; color: var(--code-ink); background: transparent; }
   .ai-pre:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
   /* Walkthrough diagram: full width on desktop; on phones it keeps a readable size and scrolls sideways. */
-  .ai-story-svg { display: block; width: 100%; height: auto; }
-  @media (max-width: 560px) { .ai-story-scroll { overflow-x: auto; } .ai-story-svg { min-width: 620px; } }
+  .ai-story-svg.diagram { display: block; width: 100%; height: auto; min-width: 0; }
+  @media (max-width: 560px) { .ai-story-scroll { overflow-x: auto; } .ai-story-svg.diagram { min-width: 620px; } }
   /* Try-it labs (tools/ai_lessons/labs.py): controls on the left, the live result on the right. */
   .lab-grid { display: grid; gap: var(--space-md); margin-top: var(--space-md); min-width: 0; }
   @media (min-width: 900px) { .lab-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
@@ -79,6 +79,7 @@
   .ai-step { display: grid; gap: var(--space-sm); min-width: 0; }
   .ai-step h3, .ai-step .do { margin: 0; }
   .ai-list { margin: 0; padding-left: var(--space-md); display: grid; gap: var(--space-3xs); }
+  .ai-list .mono, .ai-step .do .mono, .note .mono { overflow-wrap: anywhere; }
   .ai-guide { display: grid; gap: var(--space-md); min-width: 0; }
   .ai-refs { display: grid; gap: var(--space-sm); min-width: 0; }
   .ai-cols { display: grid; gap: var(--space-sm); min-width: 0; grid-template-columns: minmax(0, 1fr); }
@@ -96,6 +97,7 @@
 <summary>AI pages</summary>
 <nav aria-label="AI pages">
 <a class="wb-road" href="index.html">AI roadmap</a>
+<a class="wb-road" href="workshop.html">Agent workshop</a>
 <details class="wb-g"><summary>Phase 1: LLM foundations</summary><ul>
 <li><a href="llm-fundamentals.html"><span class="t">How LLMs work</span><span class="n">AI1</span></a></li>
 <li><a href="prompting-structured-output.html"><span class="t">Prompting &amp; structured output</span><span class="n">AI2</span></a></li>
@@ -133,6 +135,7 @@
 <li><a href="serving-ai-app.html"><span class="t">Serving an AI app</span><span class="n">AI22</span></a></li>
 <li><a href="cost-latency.html"><span class="t">Cost &amp; latency</span><span class="n">AI23</span></a></li>
 <li><a href="deploying-aws.html"><span class="t">Deploying on AWS</span><span class="n">AI24</span></a></li>
+<li><a href="agents-on-aws.html"><span class="t">Agents on AWS: Bedrock &amp; AgentCore</span><span class="n">AI28</span></a></li>
 <li><a href="ai-system-design-interview.html"><span class="t">AI system design interview</span><span class="n">AI25</span></a></li>
 </ul></details>
 <details class="wb-g"><summary>Phase 8: Build</summary><ul>
@@ -145,7 +148,7 @@
 <li><a href="../aws-cloud-practitioner/index.html">AWS<span class="n">100</span></a></li>
 <li><a href="../python-fundamentals/index.html">Python<span class="n">20</span></a></li>
 <li><a href="index.html">Angular<span class="n">15</span></a></li>
-<li><a href="index.html" aria-current="true">AI<span class="n">27</span></a></li></ul></nav>
+<li><a href="index.html" aria-current="true">AI<span class="n">28</span></a></li></ul></nav>
 </aside>
 <!-- shell:end -->
 
@@ -159,7 +162,7 @@
   <header>
     <p class="crumbs">AI13, Phase 4: Orchestration with LangGraph, a code guide</p>
     <h1>Agent design patterns</h1>
-    <ul class="lede"><li>Most useful agents are one of a few shapes. Learn the shapes, and you can design new agents from parts you already understand.</li><li>Each pattern is a graph from AI12 with one job: route the request, improve an answer, or carry out a plan.</li><li>You will build all three. The model calls are stand-ins, so the control flow runs offline and you can test it.</li></ul>
+    <ul class="lede"><li>Most useful agents are one of a few shapes. Learn the shapes, and you can design new agents from parts you already understand.</li><li>Each pattern is a graph from AI12 with one job: route the request, improve an answer, or carry out a plan.</li><li>You will build all three with stand-in functions, so the control flow runs offline and you can test it, then let a real model route and critique.</li></ul>
   </header>
 
   <section aria-labelledby="storyH">
@@ -184,7 +187,7 @@
 
   <section aria-labelledby="buildH">
     <h2 class="stage-title" id="buildH">Build it</h2>
-    <div class="stage-kind">Install the package first: <span class="mono">pip install langgraph</span>. Build <span class="mono">patterns.py</span> in one file, one step at a time. The “model” in each step is a plain Python function, so the control flow runs offline. Swap in the SDK call from AI3 when you want real answers.</div>
+    <div class="stage-kind">Install the package first: <span class="mono">pip install langgraph</span>. Build <span class="mono">patterns.py</span> in one file, one step at a time. Steps 1 to 4 run offline, with plain functions standing in for the model; step 5 uses a real model.</div>
     <div class="ai-guide">
       <article class="card ai-step">
         <h3>Step 1: Router with a fallback</h3>
@@ -345,12 +348,76 @@
         <p class="note"><b>You should see.</b> The billing answer, now produced by the reflection loop. The router and the loop are separate graphs, so each can be tested alone.</p>
         <ul class="ai-list"><li>Explain why the router and the reflection loop should be tested separately, before they are combined.</li></ul>
       </article>
+      <article class="card ai-step">
+        <h3>Step 5: A model as the router and the critic</h3>
+        <p class="do">Replace the keyword classifier and the rule-based critic with model calls. <span class="mono">with_structured_output</span> forces the model to answer in your Pydantic shape, so the graph can branch on a field instead of parsing text. Install <span class="mono">langchain</span> and a provider package (for example <span class="mono">langchain-anthropic</span>), set your key, and put a model name from your provider’s list in place of <span class="mono">your-model-name</span>. No key yet? Swap in the workshop’s <span class="mono">ScriptedModel</span>.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-k">from</span> typing <span class="t-k">import</span> Literal, TypedDict</span>
+<span class="l"><span class="t-k">from</span> pydantic <span class="t-k">import</span> BaseModel, Field</span>
+<span class="l"><span class="t-k">from</span> langchain.chat_models <span class="t-k">import</span> init_chat_model</span>
+<span class="l"><span class="t-k">from</span> langgraph.graph <span class="t-k">import</span> StateGraph, START, END</span>
+<span class="l"></span>
+<span class="l">model = <span class="t-f">init_chat_model</span>(<span class="t-s">"anthropic:your-model-name"</span>, temperature=<span class="t-n">0</span>)</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">class</span> <span class="t-f">Route</span>(BaseModel):</span>
+<span class="l">    <span class="t-s">"""Which team should handle the request."""</span></span>
+<span class="l">    kind: Literal[<span class="t-s">"billing"</span>, <span class="t-s">"shipping"</span>, <span class="t-s">"unknown"</span>] = <span class="t-f">Field</span>(description=<span class="t-s">"unknown if neither team fits"</span>)</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">class</span> <span class="t-f">Critique</span>(BaseModel):</span>
+<span class="l">    <span class="t-s">"""A reviewer's verdict on a draft reply."""</span></span>
+<span class="l">    approved: <span class="t-b">bool</span></span>
+<span class="l">    feedback: <span class="t-b">str</span> = <span class="t-f">Field</span>(description=<span class="t-s">"what to fix; empty if approved"</span>)</span>
+<span class="l"></span>
+<span class="l">router_llm = model.<span class="t-f">with_structured_output</span>(Route)       <span class="t-c"># the model must answer in this shape</span></span>
+<span class="l">critic_llm = model.<span class="t-f">with_structured_output</span>(Critique)</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">class</span> <span class="t-f">State</span>(TypedDict):</span>
+<span class="l">    request: <span class="t-b">str</span></span>
+<span class="l">    kind: <span class="t-b">str</span></span>
+<span class="l">    draft: <span class="t-b">str</span></span>
+<span class="l">    feedback: <span class="t-b">str</span></span>
+<span class="l">    rounds: <span class="t-b">int</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">classify</span>(state: State) -&gt; <span class="t-b">dict</span>:</span>
+<span class="l">    <span class="t-k">return</span> {<span class="t-s">"kind"</span>: router_llm.<span class="t-f">invoke</span>(<span class="t-s">f"Classify this support request: {state['request']}"</span>).kind}</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">write</span>(state: State) -&gt; <span class="t-b">dict</span>:</span>
+<span class="l">    prompt = <span class="t-s">f"Reply to: {state['request']}\nFix this: {state['feedback']}"</span> <span class="t-k">if</span> state[<span class="t-s">"feedback"</span>] <span class="t-k">else</span> <span class="t-s">f"Reply to: {state['request']}"</span></span>
+<span class="l">    <span class="t-k">return</span> {<span class="t-s">"draft"</span>: model.<span class="t-f">invoke</span>(prompt).content, <span class="t-s">"rounds"</span>: state[<span class="t-s">"rounds"</span>] + <span class="t-n">1</span>}</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">review</span>(state: State) -&gt; <span class="t-b">dict</span>:</span>
+<span class="l">    c = critic_llm.<span class="t-f">invoke</span>(<span class="t-s">f"Review this reply to '{state['request']}':\n{state['draft']}"</span>)</span>
+<span class="l">    <span class="t-k">return</span> {<span class="t-s">"feedback"</span>: <span class="t-s">""</span> <span class="t-k">if</span> c.approved <span class="t-k">else</span> c.feedback}</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">after_review</span>(state: State) -&gt; <span class="t-b">str</span>:</span>
+<span class="l">    <span class="t-k">return</span> <span class="t-s">"done"</span> <span class="t-k">if</span> <span class="t-k">not</span> state[<span class="t-s">"feedback"</span>] <span class="t-k">or</span> state[<span class="t-s">"rounds"</span>] &gt;= <span class="t-n">2</span> <span class="t-k">else</span> <span class="t-s">"rewrite"</span>   <span class="t-c"># round limit</span></span>
+<span class="l"></span>
+<span class="l">g = <span class="t-f">StateGraph</span>(State)</span>
+<span class="l">g.<span class="t-f">add_node</span>(<span class="t-s">"classify"</span>, classify)</span>
+<span class="l">g.<span class="t-f">add_node</span>(<span class="t-s">"write"</span>, write)</span>
+<span class="l">g.<span class="t-f">add_node</span>(<span class="t-s">"review"</span>, review)</span>
+<span class="l">g.<span class="t-f">add_edge</span>(START, <span class="t-s">"classify"</span>)</span>
+<span class="l">g.<span class="t-f">add_conditional_edges</span>(<span class="t-s">"classify"</span>, <span class="t-k">lambda</span> s: <span class="t-s">"write"</span> <span class="t-k">if</span> s[<span class="t-s">"kind"</span>] != <span class="t-s">"unknown"</span> <span class="t-k">else</span> <span class="t-s">"end"</span>,</span>
+<span class="l">                        {<span class="t-s">"write"</span>: <span class="t-s">"write"</span>, <span class="t-s">"end"</span>: END})</span>
+<span class="l">g.<span class="t-f">add_edge</span>(<span class="t-s">"write"</span>, <span class="t-s">"review"</span>)</span>
+<span class="l">g.<span class="t-f">add_conditional_edges</span>(<span class="t-s">"review"</span>, after_review, {<span class="t-s">"rewrite"</span>: <span class="t-s">"write"</span>, <span class="t-s">"done"</span>: END})</span>
+<span class="l">app = g.<span class="t-f">compile</span>()</span>
+<span class="l"></span>
+<span class="l">out = app.<span class="t-f">invoke</span>({<span class="t-s">"request"</span>: <span class="t-s">"I was charged twice for order 1042"</span>, <span class="t-s">"kind"</span>: <span class="t-s">""</span>, <span class="t-s">"draft"</span>: <span class="t-s">""</span>, <span class="t-s">"feedback"</span>: <span class="t-s">""</span>, <span class="t-s">"rounds"</span>: <span class="t-n">0</span>})</span>
+<span class="l"><span class="t-b">print</span>(out[<span class="t-s">"kind"</span>], <span class="t-s">"| rounds:"</span>, out[<span class="t-s">"rounds"</span>], <span class="t-s">"|"</span>, out[<span class="t-s">"draft"</span>])</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> <span class="mono">billing | rounds: 2 | ...</span>: the router picked billing, the first draft was sent back with feedback, the rewrite was approved. A request about a lost cat stops at the router with kind <span class="mono">unknown</span>.</p>
+        <ul class="ai-list"><li>Set the round limit to 1 and confirm a rejected draft still ends the run.</li><li>Print the <span class="mono">Route</span> and <span class="mono">Critique</span> objects. Explain why a typed object is safer to branch on than free text.</li></ul>
+      </article>
     </div>
   </section>
 
   <section aria-labelledby="doneH">
     <h2 id="doneH">Done when</h2>
     <div class="card"><ul class="ai-list"><li>You can name the three patterns, and the situation each one fits.</li><li>Each loop has a limit: a round count or a replan count.</li><li>Your router sends every request somewhere, including the unknown ones.</li><li>You can explain why patterns combine well when each one handles one concern.</li></ul></div>
+  </section>
+
+  <section aria-labelledby="practiseH">
+    <h2 id="practiseH">Practise without help</h2>
+    <div class="card ws-pointer"><p>Solve it on your own: a brief, acceptance tests that run offline, hints you open one at a time, and a reference solution.</p><ul class="ai-list"><li><a href="workshop.html#w6"><b>W6</b> A ticket router that reviews its own reply</a></li></ul></div>
   </section>
 
   <section aria-labelledby="cheatH">

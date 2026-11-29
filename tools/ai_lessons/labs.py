@@ -520,6 +520,48 @@ return { head: n(peak, 1) + ' requests a second at peak',
          ['Tokens a day', n(day * (v.tin + v.tout))], ['Tokens a minute at peak', n(tpm)]],
   checks: [['info', 'Compare tokens a minute with your provider’s rate limit. Input dominates here, so retrieval size drives cost.']] };''',
         hint='Say the assumptions first, then the numbers. The interviewer cares more about the reasoning than the exact figure.'),
+
+    'AI28': dict(
+        title='Pick the AWS pieces',
+        intro='Describe the agent you are building. The lab lists the AWS pieces that fit, why, and what stays your job.',
+        controls=[
+            dict(id='logic', type='seg', label='Who writes the agent logic?', value='own',
+                 options=[('own', 'My code (LangGraph, Strands …)'), ('managed', 'Configure it in the console')]),
+            dict(id='docs', type='check', label='Answers questions from documents in S3', value=True),
+            dict(id='custom', type='check', label='Needs custom chunking or re-ranking', value=False),
+            dict(id='pii', type='check', label='Must block PII or certain topics', value=True),
+            dict(id='mem', type='check', label='Remembers users across sessions', value=True),
+            dict(id='apis', type='check', label='Calls our internal APIs as tools', value=False),
+            dict(id='oauth', type='check', label='Acts for the user in other apps (OAuth)', value=False),
+            dict(id='mins', type='range', label='Longest session, minutes', min=1, max=600, step=1, value=30),
+        ],
+        js=r"""
+const p = [], mine = [], managed = v.logic === 'managed';
+p.push(['ok', 'Bedrock model via Converse: one API for every model, tools included']);
+if (managed) {
+  p.push(['ok', 'Bedrock Agents: a configured agent, no hosting to manage']);
+  p.push(['info', 'Trade-off: less control over the loop, no custom graph, and fewer ways to test it']);
+} else if (v.mins > 480) {
+  p.push(['bad', 'Over 8 hours: longer than an AgentCore microVM session. Use AgentCore Runtime Instances (up to 14 days) or ECS, and checkpoint the state']);
+} else {
+  p.push(['ok', 'AgentCore Runtime: hosts your agent, one isolated session per user, up to 8 hours' + (v.mins > 15 ? ' (Lambda would stop at 15 minutes)' : '')]);
+}
+if (v.docs) p.push(v.custom ? ['info', 'Your own RAG pipeline (AI8 to AI11), or Knowledge Base retrieve plus your own re-ranking'] : ['ok', 'Knowledge Base: managed ingestion, retrieval and citations over S3']);
+if (v.pii) p.push(['ok', 'Guardrail on every Converse call, plus ApplyGuardrail on tool results']);
+if (managed) {
+  if (v.apis) p.push(['ok', 'Action groups: your APIs, described by an OpenAPI schema or a Lambda function']);
+  if (v.mem || v.oauth) p.push(['info', 'Bedrock Agents can keep session summaries; for your own long-term facts and per-user OAuth, AgentCore Memory and Identity give more control']);
+} else {
+  if (v.mem) p.push(['ok', 'AgentCore Memory: events per session, long-term facts per user']);
+  if (v.apis) p.push(['ok', 'AgentCore Gateway: your APIs and Lambda functions as MCP tools']);
+  if (v.oauth) p.push(['ok', 'AgentCore Identity: OAuth tokens per user, kept out of your code']);
+}
+p.push(['ok', 'Observability: traces and token use in CloudWatch']);
+mine.push('Business rules in your tools (who may refund what)', 'Evals and the release gate (AI20)', 'Prompts, and deciding what goes into the context (AI7)');
+if (v.mem) mine.push('Choosing memory namespaces so one user never sees another’s facts');
+return { head: p.filter(x => x[0] === 'ok').length + ' AWS pieces fit this agent', tone: p.some(x => x[0] === 'bad') ? 'bad' : 'ok',
+  checks: p.concat(mine.map(t => ['info', 'Still yours: ' + t])) };""",
+        hint='Managed pieces remove infrastructure, not judgement: tool permissions, evals and context design stay in your code whichever services you pick.'),
 }
 
 # The capstones get a checklist built from their own done-when list (see build_ai.py), remembered in this browser.

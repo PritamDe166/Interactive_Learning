@@ -1,3 +1,5 @@
+from ai_lessons._snip import snip
+
 LESSON = {
     'crumb': 'AI20, Phase 6: Safety, evals & observability, a code guide',
     'summary': 'Measure an AI system with a fixed set of questions and known answers. Score retrieval and answers separately, set a pass threshold, and fail the build when quality drops.',
@@ -37,6 +39,7 @@ LESSON = {
             ]),
             ('p', 'Some answers cannot be checked by a substring: a summary, a tone, a refusal. A model can judge them (LLM-as-judge), but the judge is itself a system you must test against human labels.'),
         ]),
+    ('RAG metrics and agent trajectories', [('ul', ['**Faithfulness**: is every claim in the answer supported by the retrieved context?', '**Context precision**: are the retrieved chunks relevant, with the relevant ones ranked first? **Context recall**: did retrieval find everything the reference answer needs?', 'Libraries such as RAGAS compute these with a judge model. Check the scores against a sample of human labels before you trust them.', 'For agents, also score the **trajectory**: the right tools, with the right arguments, in a sensible order (step 7).'])]),
     ],
     'build_intro': 'Build `evals.py` in one file, one step at a time. The system under test is a small keyword RAG chain, copied into the file, so the harness has something real to measure. Everything runs offline.',
     'steps': [
@@ -180,6 +183,7 @@ HUMAN_LABELS = {"refund-time": 1, "unanswerable": 1}
                 'Write three human labels for cases you already have. Decide the agreement level you need before you trust the judge, and write it down.',
             ],
         },
+    {'title': 'Step 7: Score the agent’s path, not only its answer', 'do': 'An agent can reach the right answer the wrong way, for example cancelling an order without checking it first. Record the tool calls from each run and compare them with the expected path: an exact **trajectory match**, and **tool accuracy** (calls with the right tool and arguments). Install your provider package, set its key, and replace `your-model-name`; with no key, swap in the workshop’s `ScriptedModel`.', 'code': snip('ai20/trajectory.py'), 'expect': 'With a model that skips the status check, the second case prints `DIFFERENT` and the summary reads `trajectory match 1/2, tool accuracy 2/3`. The answer text alone would not have shown it.', 'checks': ['Add a case where the order must not be cancelled (it has shipped) and expect only the status call.', 'Allow either order for independent calls by comparing sorted lists. When is order part of correctness?']},
     ],
     'done': [
         'You measure retrieval, answers and citations separately, on a fixed dataset.',

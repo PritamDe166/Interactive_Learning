@@ -31,6 +31,7 @@ LESSON = {
                 'Standard names help. OpenTelemetry defines GenAI attributes for model calls, so one tool can read another’s traces.',
             ]),
         ]),
+    ('Standard names and tracing platforms', [('ul', ['OpenTelemetry’s GenAI conventions name the attributes so any backend can read them, for example `gen_ai.operation.name`, `gen_ai.request.model`, `gen_ai.provider.name`, `gen_ai.usage.input_tokens` and `gen_ai.usage.output_tokens`. Use these names on your own spans.', '**LangSmith**: set `LANGSMITH_TRACING=true` and `LANGSMITH_API_KEY`, and LangChain and LangGraph runs are traced with no code changes.', '**Langfuse** is an open-source alternative you can host yourself; it plugs into LangChain through a callback handler, or reads OpenTelemetry. Pick one platform and use it everywhere.'])]),
     ],
     'build_intro': 'Build `tracing.py` in one file, one step at a time. The model call is a fake that reports token counts, so every step runs offline. Swap in your SDK call from AI3 when you have a key.',
     'steps': [

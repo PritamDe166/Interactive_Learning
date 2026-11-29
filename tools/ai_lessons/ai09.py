@@ -1,3 +1,5 @@
+from ai_lessons._snip import snip
+
 LESSON = {
     'crumb': 'AI9, Phase 3: RAG, a code guide',
     'summary': 'Load documents, split them into chunks that keep their meaning, attach metadata, and measure what a bad split does to a fact.',
@@ -200,6 +202,7 @@ print(pages[0].page_content[:200])''',
                 'Name the metadata you would keep from a Notion page or a web page, and why.',
             ],
         },
+    {'title': 'Step 7: Split where the meaning changes', 'do': '**Semantic chunking** cuts where adjacent sentences stop being similar, instead of at a fixed size. The stand-in embedding here counts words so it runs offline; with the embedding model from AI8 the same code catches paraphrases. Heading-based splitting (step 3) plus parent retrieval (AI11) is the **hierarchical** approach.', 'code': snip('ai09/semantic_chunks.py'), 'expect': 'Three chunks: refunds, shipping, and passwords, each kept whole although the sentences have different lengths.', 'checks': ['Raise the threshold to 0.3 and watch the refund sentences split apart. What does the threshold trade off?', 'Swap `embed` for a real embedding model and compare the cuts on one of your own documents.']},
     ],
     'done': [
         'You can explain the trade-off between chunk size and precision, and between overlap and duplication.',

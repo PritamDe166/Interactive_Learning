@@ -99,8 +99,8 @@ def rel(target, page):
 
 
 def ai_lessons_ready():
-    """Lessons the AI roadmap marks Ready: the same figure the home page shows."""
-    return len(re.findall(r'class="st">Ready<', read('ai/index.html')))
+    """Lessons built on the AI roadmap (cards with class "day-card live"): the same figure the home page shows."""
+    return len(re.findall(r'class="day-card live"', read('ai/index.html')))
 
 
 def sidebar(page, subject, tracks, counts):

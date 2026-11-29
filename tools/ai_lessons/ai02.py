@@ -1,3 +1,5 @@
+from ai_lessons._snip import snip
+
 """Generated from the hand-built page; edit here, then run tools/build_ai.py."""
 LESSON = {'crumb': 'AI2, Phase 1: LLM foundations',
  'summary': 'Write prompts a model follows: system and user messages, few-shot examples, and JSON output '
@@ -25,7 +27,8 @@ LESSON = {'crumb': 'AI2, Phase 1: LLM foundations',
                   'often describes poorly.',
                   'A free-text reply can be fenced or padded. A schema makes the shape a contract.',
                   'A schema checks shape and allowed values. It does not check whether the answer is '
-                  'true.'])])],
+                  'true.'])]),
+ ('The other sampling knob: top-p', [('ul', ['**Temperature** reshapes the probabilities: low for repeatable answers, higher for variety.', '**top-p** (nucleus sampling) keeps only the smallest set of likely tokens whose probabilities add up to p, for example 0.9, and samples from those.', 'Adjust one of the two, not both. For structured output and agents, keep temperature low and leave top-p at its default.'])])],
  'build_intro': 'Build `triage.py` one step at a time. Steps 1, 2 and 4 run offline with Pydantic. Step 3 '
                 'calls a model and needs an API key.',
  'steps': [{'title': 'Step 1: Define the shape',
@@ -88,7 +91,8 @@ LESSON = {'crumb': 'AI2, Phase 1: LLM foundations',
                     'print("accepted, but wrong:", wrong.category)',
             'expect': 'The object is accepted. The shape is valid, the label is not.',
             'checks': ['Write one test that would catch this: a ticket with a known category, and the '
-                       'expected answer.']}],
+                       'expected answer.']},
+ {'title': 'Step 5: Prompt templates and few-shot examples', 'do': 'Hard-coded strings get messy once a prompt has a system message, examples and a variable. A `ChatPromptTemplate` keeps them in one place, and `FewShotChatMessagePromptTemplate` turns a list of examples into human and AI turns. Pipe the template into a model to make a chain.', 'code': snip('ai02/templates.py'), 'expect': 'Six messages: the system rule, two example pairs (human then ai), and your ticket last. The examples teach the format better than another sentence of instructions.', 'checks': ['Add an example for “account” and check that it appears in the right place.', 'Uncomment the two chain lines with your model and classify five tickets.']}],
  'cheat': [['The model ignores a rule in the system message',
             'Move the rule to the top, make it specific, and show one example of it'],
            ['The output has a code fence or a sentence before the JSON',
@@ -115,6 +119,6 @@ LESSON = {'crumb': 'AI2, Phase 1: LLM foundations',
  'done': ['Your schema rejects a reply with an invented category or an urgency of 9.',
           'You can explain why a valid shape does not prove a correct answer.',
           'You know which step needs a key and which runs offline.'],
- 'sources': 'Built from the AI tracker, Phase 1 “Prompting and structured output” (Notion). The Python uses '
+ 'sources': 'The Python uses '
             'LangChain’s `init_chat_model` and `with_structured_output` with Pydantic models; check the '
             'current LangChain docs for the exact provider string before you run it.'}

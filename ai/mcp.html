@@ -32,8 +32,8 @@
     font: 400 13.5px/1.7 var(--mono); white-space: pre; tab-size: 4; font-variant-ligatures: none; color: var(--code-ink); background: transparent; }
   .ai-pre:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
   /* Walkthrough diagram: full width on desktop; on phones it keeps a readable size and scrolls sideways. */
-  .ai-story-svg { display: block; width: 100%; height: auto; }
-  @media (max-width: 560px) { .ai-story-scroll { overflow-x: auto; } .ai-story-svg { min-width: 620px; } }
+  .ai-story-svg.diagram { display: block; width: 100%; height: auto; min-width: 0; }
+  @media (max-width: 560px) { .ai-story-scroll { overflow-x: auto; } .ai-story-svg.diagram { min-width: 620px; } }
   /* Try-it labs (tools/ai_lessons/labs.py): controls on the left, the live result on the right. */
   .lab-grid { display: grid; gap: var(--space-md); margin-top: var(--space-md); min-width: 0; }
   @media (min-width: 900px) { .lab-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
@@ -79,6 +79,7 @@
   .ai-step { display: grid; gap: var(--space-sm); min-width: 0; }
   .ai-step h3, .ai-step .do { margin: 0; }
   .ai-list { margin: 0; padding-left: var(--space-md); display: grid; gap: var(--space-3xs); }
+  .ai-list .mono, .ai-step .do .mono, .note .mono { overflow-wrap: anywhere; }
   .ai-guide { display: grid; gap: var(--space-md); min-width: 0; }
   .ai-refs { display: grid; gap: var(--space-sm); min-width: 0; }
   .ai-cols { display: grid; gap: var(--space-sm); min-width: 0; grid-template-columns: minmax(0, 1fr); }
@@ -96,6 +97,7 @@
 <summary>AI pages</summary>
 <nav aria-label="AI pages">
 <a class="wb-road" href="index.html">AI roadmap</a>
+<a class="wb-road" href="workshop.html">Agent workshop</a>
 <details class="wb-g"><summary>Phase 1: LLM foundations</summary><ul>
 <li><a href="llm-fundamentals.html"><span class="t">How LLMs work</span><span class="n">AI1</span></a></li>
 <li><a href="prompting-structured-output.html"><span class="t">Prompting &amp; structured output</span><span class="n">AI2</span></a></li>
@@ -133,6 +135,7 @@
 <li><a href="serving-ai-app.html"><span class="t">Serving an AI app</span><span class="n">AI22</span></a></li>
 <li><a href="cost-latency.html"><span class="t">Cost &amp; latency</span><span class="n">AI23</span></a></li>
 <li><a href="deploying-aws.html"><span class="t">Deploying on AWS</span><span class="n">AI24</span></a></li>
+<li><a href="agents-on-aws.html"><span class="t">Agents on AWS: Bedrock &amp; AgentCore</span><span class="n">AI28</span></a></li>
 <li><a href="ai-system-design-interview.html"><span class="t">AI system design interview</span><span class="n">AI25</span></a></li>
 </ul></details>
 <details class="wb-g"><summary>Phase 8: Build</summary><ul>
@@ -145,7 +148,7 @@
 <li><a href="../aws-cloud-practitioner/index.html">AWS<span class="n">100</span></a></li>
 <li><a href="../python-fundamentals/index.html">Python<span class="n">20</span></a></li>
 <li><a href="index.html">Angular<span class="n">15</span></a></li>
-<li><a href="index.html" aria-current="true">AI<span class="n">27</span></a></li></ul></nav>
+<li><a href="index.html" aria-current="true">AI<span class="n">28</span></a></li></ul></nav>
 </aside>
 <!-- shell:end -->
 
@@ -184,14 +187,14 @@
 
   <section aria-labelledby="buildH">
     <h2 class="stage-title" id="buildH">Build it</h2>
-    <div class="stage-kind">Install the packages first: <span class="mono">pip install "mcp" langchain-mcp-adapters</span>. Create one folder with <span class="mono">orders_server.py</span> and <span class="mono">client_check.py</span>. Steps 1 to 4 need no API key; step 5 uses a model.</div>
+    <div class="stage-kind">Make two folders, each with its own virtual environment. <span class="mono">orders-server/</span>: <span class="mono">python -m venv .venv</span>, then <span class="mono">.venv/bin/pip install "mcp&gt;=2,&lt;3"</span> (on Windows <span class="mono">.venv\Scripts\pip</span>). <span class="mono">agent/</span>: <span class="mono">python -m venv .venv</span>, then <span class="mono">.venv/bin/pip install langchain langchain-mcp-adapters</span> (this pulls in MCP SDK v1, which the adapter needs). Steps 1 to 5 and 7 to 8 need no API key; step 6 uses a model.</div>
     <div class="ai-guide">
       <article class="card ai-step">
         <h3>Step 1: A server with one tool</h3>
-        <p class="do">Create <span class="mono">orders_server.py</span>. The decorator turns a function into an MCP tool. Its docstring becomes the description the client sees, and its type hints become the input schema.</p>
-        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">orders_server.py</span><span class="ai-code-lang">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="orders_server.py code"><code><span class="l"><span class="t-k">from</span> mcp.server.fastmcp <span class="t-k">import</span> FastMCP</span>
+        <p class="do">In <span class="mono">orders-server/</span>, create <span class="mono">orders_server.py</span>. The decorator turns a function into an MCP tool. Its docstring becomes the description clients see, and its type hints become the input schema.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">orders_server.py</span><span class="ai-code-lang">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="orders_server.py code"><code><span class="l"><span class="t-k">from</span> mcp.server <span class="t-k">import</span> MCPServer</span>
 <span class="l"></span>
-<span class="l">mcp = <span class="t-f">FastMCP</span>(<span class="t-s">"orders"</span>)</span>
+<span class="l">mcp = <span class="t-f">MCPServer</span>(<span class="t-s">"orders"</span>)</span>
 <span class="l">ORDERS = {<span class="t-s">"1042"</span>: <span class="t-s">"shipped, arriving Thursday"</span>, <span class="t-s">"1043"</span>: <span class="t-s">"processing, ships in 2 days"</span>}</span>
 <span class="l"></span>
 <span class="l"><span class="t-d">@mcp.tool</span>()</span>
@@ -200,48 +203,49 @@
 <span class="l">    <span class="t-k">return</span> ORDERS.<span class="t-f">get</span>(order_id, <span class="t-s">f"error: no order with id {order_id}"</span>)</span>
 <span class="l"></span>
 <span class="l"><span class="t-k">if</span> __name__ == <span class="t-s">"__main__"</span>:</span>
-<span class="l">    mcp.<span class="t-f">run</span>()  <span class="t-c"># stdio transport by default</span></span></code></pre></figure>
+<span class="l">    mcp.<span class="t-f">run</span>()  <span class="t-c"># stdio by default</span></span></code></pre></figure>
         <p class="note"><b>You should see.</b> Nothing is printed. The server is waiting for a client on its standard input. Stop it with Ctrl+C.</p>
-        <ul class="ai-list"><li>Run <span class="mono">python orders_server.py</span>, see that it waits, then stop it.</li></ul>
+        <ul class="ai-list"><li>Run <span class="mono">.venv/bin/python orders_server.py</span>, see that it waits, then stop it.</li><li>If you see <span class="mono">No module named 'mcp.server.fastmcp'</span> in older examples, that is the v1 import. v2 uses <span class="mono">from mcp.server import MCPServer</span>.</li></ul>
       </article>
       <article class="card ai-step">
         <h3>Step 2: Call the server with the official client</h3>
-        <p class="do">Create <span class="mono">client_check.py</span>. It starts the server as a child process, lists its tools, and calls one. This is the protocol with no framework on top.</p>
-        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">client_check.py</span><span class="ai-code-lang">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="client_check.py code"><code><span class="l"><span class="t-k">import</span> asyncio, sys</span>
-<span class="l"><span class="t-k">from</span> mcp <span class="t-k">import</span> ClientSession, StdioServerParameters</span>
-<span class="l"><span class="t-k">from</span> mcp.client.stdio <span class="t-k">import</span> stdio_client</span>
+        <p class="do">Still in <span class="mono">orders-server/</span>, create <span class="mono">client_check.py</span>. The v2 <span class="mono">Client</span> starts the server as a child process, lists its tools and calls one. This is the protocol with no framework on top.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">client_check.py</span><span class="ai-code-lang">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="client_check.py code"><code><span class="l"><span class="t-k">import</span> sys, anyio</span>
+<span class="l"><span class="t-k">from</span> mcp <span class="t-k">import</span> Client, StdioServerParameters</span>
 <span class="l"></span>
 <span class="l"><span class="t-k">async</span> <span class="t-k">def</span> <span class="t-f">main</span>():</span>
-<span class="l">    params = <span class="t-f">StdioServerParameters</span>(command=sys.executable, args=[<span class="t-s">"orders_server.py"</span>])</span>
-<span class="l">    <span class="t-k">async</span> <span class="t-k">with</span> <span class="t-f">stdio_client</span>(params) <span class="t-k">as</span> (read, write):</span>
-<span class="l">        <span class="t-k">async</span> <span class="t-k">with</span> <span class="t-f">ClientSession</span>(read, write) <span class="t-k">as</span> session:</span>
-<span class="l">            <span class="t-k">await</span> session.<span class="t-f">initialize</span>()</span>
-<span class="l">            tools = <span class="t-k">await</span> session.<span class="t-f">list_tools</span>()</span>
-<span class="l">            <span class="t-b">print</span>(<span class="t-s">"tools:"</span>, [t.name <span class="t-k">for</span> t <span class="t-k">in</span> tools.tools])</span>
-<span class="l">            result = <span class="t-k">await</span> session.<span class="t-f">call_tool</span>(<span class="t-s">"get_order_status"</span>, {<span class="t-s">"order_id"</span>: <span class="t-s">"1042"</span>})</span>
-<span class="l">            <span class="t-b">print</span>(<span class="t-s">"result:"</span>, result.content[<span class="t-n">0</span>].text)</span>
+<span class="l">    server = <span class="t-f">StdioServerParameters</span>(command=sys.executable, args=[<span class="t-s">"orders_server.py"</span>])</span>
+<span class="l">    <span class="t-k">async</span> <span class="t-k">with</span> <span class="t-f">Client</span>(server) <span class="t-k">as</span> client:</span>
+<span class="l">        tools = <span class="t-k">await</span> client.<span class="t-f">list_tools</span>()</span>
+<span class="l">        <span class="t-b">print</span>(<span class="t-s">"tools:"</span>, [t.name <span class="t-k">for</span> t <span class="t-k">in</span> tools.tools])</span>
+<span class="l">        result = <span class="t-k">await</span> client.<span class="t-f">call_tool</span>(<span class="t-s">"get_order_status"</span>, {<span class="t-s">"order_id"</span>: <span class="t-s">"1042"</span>})</span>
+<span class="l">        <span class="t-b">print</span>(<span class="t-s">"result:"</span>, result.content[<span class="t-n">0</span>].text)</span>
 <span class="l"></span>
-<span class="l">asyncio.<span class="t-f">run</span>(<span class="t-f">main</span>())</span></code></pre></figure>
+<span class="l">anyio.<span class="t-f">run</span>(main)</span></code></pre></figure>
         <p class="note"><b>You should see.</b> <span class="mono">tools: ['get_order_status']</span> and <span class="mono">result: shipped, arriving Thursday</span>.</p>
         <ul class="ai-list"><li>Call the tool with <span class="mono">"9999"</span>. Confirm the error text comes back as a normal result, not as an exception.</li><li>Print <span class="mono">tools.tools[0].inputSchema</span>. Find the <span class="mono">order_id</span> field and check that its type comes from your type hint.</li></ul>
       </article>
       <article class="card ai-step">
-        <h3>Step 3: Use the same server from LangChain</h3>
-        <p class="do">Use <span class="mono">langchain-mcp-adapters</span> to turn the server’s tools into LangChain tools. An agent can then bind them to a model like any other tool (AI4).</p>
-        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-k">import</span> asyncio, sys</span>
-<span class="l"><span class="t-k">from</span> langchain_mcp_adapters.client <span class="t-k">import</span> MultiServerMCPClient</span>
+        <h3>Step 3: Add a resource and a prompt</h3>
+        <p class="do">Tools are actions. A <b>resource</b> is read-only data a client can load into context by URI; a <b>prompt</b> is a template the server offers. Add both to <span class="mono">orders_server.py</span>, above the <span class="mono">if __name__</span> line, then read them from the client.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">orders_server.py</span><span class="ai-code-lang">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="orders_server.py code"><code><span class="l"><span class="t-c"># orders_server.py</span></span>
+<span class="l"><span class="t-d">@mcp.resource</span>(<span class="t-s">"orders://policy/refunds"</span>)</span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">refund_policy</span>() -&gt; <span class="t-b">str</span>:</span>
+<span class="l">    <span class="t-s">"""The refund policy, as plain text."""</span></span>
+<span class="l">    <span class="t-k">return</span> <span class="t-s">"Refunds are paid within 5 working days of the return arriving."</span></span>
 <span class="l"></span>
-<span class="l"><span class="t-k">async</span> <span class="t-k">def</span> <span class="t-f">main</span>():</span>
-<span class="l">    client = <span class="t-f">MultiServerMCPClient</span>({</span>
-<span class="l">        <span class="t-s">"orders"</span>: {<span class="t-s">"command"</span>: sys.executable, <span class="t-s">"args"</span>: [<span class="t-s">"orders_server.py"</span>], <span class="t-s">"transport"</span>: <span class="t-s">"stdio"</span>},</span>
-<span class="l">    })</span>
-<span class="l">    tools = <span class="t-k">await</span> client.<span class="t-f">get_tools</span>()</span>
-<span class="l">    <span class="t-b">print</span>(<span class="t-s">"tools:"</span>, [t.name <span class="t-k">for</span> t <span class="t-k">in</span> tools])</span>
-<span class="l">    <span class="t-b">print</span>(<span class="t-s">"call:"</span>, <span class="t-k">await</span> tools[<span class="t-n">0</span>].<span class="t-f">ainvoke</span>({<span class="t-s">"order_id"</span>: <span class="t-s">"1042"</span>}))</span>
+<span class="l"><span class="t-d">@mcp.prompt</span>()</span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">order_help</span>(order_id: <span class="t-b">str</span>) -&gt; <span class="t-b">str</span>:</span>
+<span class="l">    <span class="t-s">"""A ready-made prompt for asking about one order."""</span></span>
+<span class="l">    <span class="t-k">return</span> <span class="t-s">f"Check the status of order {order_id} with get_order_status and answer in one sentence."</span></span>
 <span class="l"></span>
-<span class="l">asyncio.<span class="t-f">run</span>(<span class="t-f">main</span>())</span></code></pre></figure>
-        <p class="note"><b>You should see.</b> The tool name, then the call result. The adapter returns the content as a list of blocks, so the text sits inside the first block.</p>
-        <ul class="ai-list"><li>Print the <span class="mono">description</span> of the tool, and confirm it matches the docstring in step 1.</li><li>Explain what the adapter does that the raw client in step 2 did not: it converts the tools into the form a LangChain agent expects.</li></ul>
+<span class="l"><span class="t-c"># client_check.py, inside the async with block</span></span>
+<span class="l">res = <span class="t-k">await</span> client.<span class="t-f">read_resource</span>(<span class="t-s">"orders://policy/refunds"</span>)</span>
+<span class="l"><span class="t-b">print</span>(<span class="t-s">"resource:"</span>, res.contents[<span class="t-n">0</span>].text)</span>
+<span class="l">p = <span class="t-k">await</span> client.<span class="t-f">get_prompt</span>(<span class="t-s">"order_help"</span>, {<span class="t-s">"order_id"</span>: <span class="t-s">"1042"</span>})</span>
+<span class="l"><span class="t-b">print</span>(<span class="t-s">"prompt:"</span>, p.messages[<span class="t-n">0</span>].content.text)</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> The policy text and the filled-in prompt. The client did not run any of your code to get them; it asked the server.</p>
+        <ul class="ai-list"><li>Decide which fits each case: the current price list (resource), “cancel order 1043” (tool), a standard “summarise this ticket” instruction (prompt).</li></ul>
       </article>
       <article class="card ai-step">
         <h3>Step 4: Add a second tool that validates input</h3>
@@ -257,39 +261,75 @@
 <span class="l">    <span class="t-k">if</span> status.<span class="t-f">startswith</span>(<span class="t-s">"shipped"</span>):</span>
 <span class="l">        <span class="t-k">return</span> <span class="t-s">"error: this order has already shipped and cannot be cancelled"</span></span>
 <span class="l">    <span class="t-k">return</span> <span class="t-s">f"order {order_id} cancelled"</span></span></code></pre></figure>
-        <p class="note"><b>You should see.</b> After adding this to <span class="mono">orders_server.py</span>, <span class="mono">tools</span> lists two names. Calling <span class="mono">cancel_order</span> with <span class="mono">1043</span> cancels it; with <span class="mono">1042</span> it refuses, because it shipped.</p>
+        <p class="note"><b>You should see.</b> <span class="mono">list_tools</span> now shows two names. Calling <span class="mono">cancel_order</span> with <span class="mono">1043</span> cancels it; with <span class="mono">1042</span> it refuses, because it shipped.</p>
         <ul class="ai-list"><li>Call <span class="mono">cancel_order</span> with <span class="mono">"abc"</span>. Confirm the server refuses it before any lookup.</li><li>Write the description so a model would use this tool only when the user really wants a cancellation. Explain why the description is part of the safety.</li></ul>
       </article>
       <article class="card ai-step">
-        <h3>Step 5: Let a model choose the tools</h3>
-        <p class="do">Bind the adapter’s tools to a model and ask a question that needs one. This needs an API key and a model name from your provider’s list. Install the provider package, such as <span class="mono">langchain-anthropic</span>, and set the key.</p>
-        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-k">import</span> asyncio, sys</span>
-<span class="l"><span class="t-k">from</span> langchain.chat_models <span class="t-k">import</span> init_chat_model</span>
+        <h3>Step 5: Use the same server from LangChain</h3>
+        <p class="do">In <span class="mono">agent/</span>, create <span class="mono">mcp_tools.py</span>. The adapter starts the server with the <b>server’s own</b> Python, so each side keeps its own SDK version, then turns the MCP tools into LangChain tools.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">mcp_tools.py</span><span class="ai-code-lang">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="mcp_tools.py code"><code><span class="l"><span class="t-k">import</span> asyncio</span>
 <span class="l"><span class="t-k">from</span> langchain_mcp_adapters.client <span class="t-k">import</span> MultiServerMCPClient</span>
 <span class="l"></span>
+<span class="l">SERVER = {<span class="t-s">"command"</span>: <span class="t-s">"../orders-server/.venv/bin/python"</span>,   <span class="t-c"># the server's environment</span></span>
+<span class="l">          <span class="t-s">"args"</span>: [<span class="t-s">"../orders-server/orders_server.py"</span>], <span class="t-s">"transport"</span>: <span class="t-s">"stdio"</span>}</span>
+<span class="l"></span>
 <span class="l"><span class="t-k">async</span> <span class="t-k">def</span> <span class="t-f">main</span>():</span>
-<span class="l">    client = <span class="t-f">MultiServerMCPClient</span>({</span>
-<span class="l">        <span class="t-s">"orders"</span>: {<span class="t-s">"command"</span>: sys.executable, <span class="t-s">"args"</span>: [<span class="t-s">"orders_server.py"</span>], <span class="t-s">"transport"</span>: <span class="t-s">"stdio"</span>},</span>
-<span class="l">    })</span>
+<span class="l">    client = <span class="t-f">MultiServerMCPClient</span>({<span class="t-s">"orders"</span>: SERVER})</span>
 <span class="l">    tools = <span class="t-k">await</span> client.<span class="t-f">get_tools</span>()</span>
-<span class="l">    model = <span class="t-f">init_chat_model</span>(<span class="t-s">"anthropic:your-model-name"</span>, temperature=<span class="t-n">0</span>).<span class="t-f">bind_tools</span>(tools)</span>
-<span class="l">    reply = <span class="t-k">await</span> model.<span class="t-f">ainvoke</span>(<span class="t-s">"Where is order 1042?"</span>)</span>
-<span class="l">    <span class="t-b">print</span>(reply.tool_calls)</span>
+<span class="l">    <span class="t-b">print</span>(<span class="t-s">"tools:"</span>, [t.name <span class="t-k">for</span> t <span class="t-k">in</span> tools])</span>
+<span class="l">    <span class="t-b">print</span>(<span class="t-s">"call:"</span>, <span class="t-k">await</span> tools[<span class="t-n">0</span>].<span class="t-f">ainvoke</span>({<span class="t-s">"order_id"</span>: <span class="t-s">"1042"</span>}))</span>
 <span class="l"></span>
 <span class="l">asyncio.<span class="t-f">run</span>(<span class="t-f">main</span>())</span></code></pre></figure>
-        <p class="note"><b>You should see.</b> A tool call naming <span class="mono">get_order_status</span> with <span class="mono">order_id</span> set to 1042. The model asked; the server ran the tool.</p>
-        <ul class="ai-list"><li>Ask a question no tool can answer. Confirm the model answers in text, with no tool call.</li></ul>
+        <p class="note"><b>You should see.</b> The two tool names, then a list with one text block: <span class="mono">shipped, arriving Thursday</span>. The adapter keeps MCP’s content blocks, so the text sits inside the first block.</p>
+        <ul class="ai-list"><li>Print <span class="mono">tools[0].description</span> and confirm it matches the docstring in step 1.</li><li>Explain what the adapter adds over the raw client: it converts MCP tools into the form a LangChain agent can bind.</li></ul>
       </article>
       <article class="card ai-step">
-        <h3>Step 6: Break it: print to standard output</h3>
-        <p class="do">Add a debugging print inside a tool, and run the client again. Read the result, then decide where logs should go.</p>
-        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-d">@mcp.tool</span>()</span>
+        <h3>Step 6: An agent that uses the MCP tools</h3>
+        <p class="do">Hand the tools to <span class="mono">create_agent</span> (AI5). The model chooses; the server runs. Install your provider package (for example <span class="mono">langchain-anthropic</span>), set its key, and put a model name from your provider’s list in place of <span class="mono">your-model-name</span>.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-k">import</span> asyncio</span>
+<span class="l"><span class="t-k">from</span> langchain.agents <span class="t-k">import</span> create_agent</span>
+<span class="l"><span class="t-k">from</span> langchain_mcp_adapters.client <span class="t-k">import</span> MultiServerMCPClient</span>
+<span class="l"><span class="t-k">from</span> mcp_tools <span class="t-k">import</span> SERVER</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">async</span> <span class="t-k">def</span> <span class="t-f">main</span>():</span>
+<span class="l">    tools = <span class="t-k">await</span> <span class="t-f">MultiServerMCPClient</span>({<span class="t-s">"orders"</span>: SERVER}).<span class="t-f">get_tools</span>()</span>
+<span class="l">    agent = <span class="t-f">create_agent</span>(</span>
+<span class="l">        model=<span class="t-s">"anthropic:your-model-name"</span>,</span>
+<span class="l">        tools=tools,</span>
+<span class="l">        system_prompt=<span class="t-s">"You answer order questions. Use the tools; never guess a status."</span>,</span>
+<span class="l">    )</span>
+<span class="l">    result = <span class="t-k">await</span> agent.<span class="t-f">ainvoke</span>({<span class="t-s">"messages"</span>: [{<span class="t-s">"role"</span>: <span class="t-s">"user"</span>, <span class="t-s">"content"</span>: <span class="t-s">"Where is order 1042?"</span>}]})</span>
+<span class="l">    <span class="t-k">for</span> m <span class="t-k">in</span> result[<span class="t-s">"messages"</span>]:</span>
+<span class="l">        <span class="t-b">print</span>(<span class="t-b">type</span>(m).__name__, <span class="t-s">"|"</span>, m.content)</span>
+<span class="l"></span>
+<span class="l">asyncio.<span class="t-f">run</span>(<span class="t-f">main</span>())</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> Four messages: your question, the model’s tool call, the tool result from the server, and the final answer that uses it.</p>
+        <ul class="ai-list"><li>Ask “Cancel order 1042.” Confirm the model calls <span class="mono">cancel_order</span> and passes the server’s refusal on to you.</li><li>No key yet? Replace the model with the scripted model from the workshop (<span class="mono">ScriptedModel</span>) and script the two replies.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 7: Serve it over streamable HTTP</h3>
+        <p class="do">Run the same server as a web service, then point the adapter at its URL. This is how a shared tool server runs for a team.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-c"># orders-server/http_server.py</span></span>
+<span class="l"><span class="t-k">from</span> orders_server <span class="t-k">import</span> mcp</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">if</span> __name__ == <span class="t-s">"__main__"</span>:</span>
+<span class="l">    mcp.<span class="t-f">run</span>(<span class="t-s">"streamable-http"</span>)      <span class="t-c"># serves http://localhost:8000/mcp</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-c"># agent/: replace SERVER with</span></span>
+<span class="l">SERVER = {<span class="t-s">"url"</span>: <span class="t-s">"http://localhost:8000/mcp"</span>, <span class="t-s">"transport"</span>: <span class="t-s">"streamable_http"</span>}</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> Start <span class="mono">http_server.py</span> in one terminal. Run step 5 again in another: the same tools, now over HTTP. The server log shows a <span class="mono">POST /mcp</span> for each request.</p>
+        <ul class="ai-list"><li>Stop the server and run the client. Read the connection error, so you recognise it later.</li><li>List what an HTTP server needs that a stdio one did not: authentication, TLS, rate limits.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 8: Break it: print to standard output</h3>
+        <p class="do">Back on stdio, add a debugging print inside a tool, and run <span class="mono">client_check.py</span> again. Read the error, then decide where logs should go.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">client_check.py</span><span class="ai-code-lang">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="client_check.py code"><code><span class="l"><span class="t-d">@mcp.tool</span>()</span>
 <span class="l"><span class="t-k">def</span> <span class="t-f">get_order_status</span>(order_id: <span class="t-b">str</span>) -&gt; <span class="t-b">str</span>:</span>
 <span class="l">    <span class="t-s">"""Look up the shipping status of a customer order by its order ID."""</span></span>
 <span class="l">    <span class="t-b">print</span>(<span class="t-s">"debug: looking up"</span>, order_id)     <span class="t-c"># on stdio, this goes into the protocol stream</span></span>
 <span class="l">    <span class="t-k">return</span> ORDERS.<span class="t-f">get</span>(order_id, <span class="t-s">f"error: no order with id {order_id}"</span>)</span></code></pre></figure>
-        <p class="note"><b>You should see.</b> In the version tested for this lesson, the client still got the right result, which hides the problem. The print shares the stream the protocol uses, so it can corrupt messages in other clients or versions.</p>
-        <ul class="ai-list"><li>Change the print to <span class="mono">print(..., file=sys.stderr)</span> (import <span class="mono">sys</span>), and confirm the logs still appear without touching the protocol stream.</li><li>Explain why a silent problem is worse than a crash in a protocol like this.</li></ul>
+        <p class="note"><b>You should see.</b> The client fails with a validation error: <span class="mono">Invalid JSON ... input_value='debug: looking up 1042'</span>. The print landed in the stream that carries protocol messages.</p>
+        <ul class="ai-list"><li>Change the print to <span class="mono">print(..., file=sys.stderr)</span> (import <span class="mono">sys</span>), and confirm the client works again while the log still appears.</li></ul>
       </article>
     </div>
   </section>
@@ -297,6 +337,11 @@
   <section aria-labelledby="doneH">
     <h2 id="doneH">Done when</h2>
     <div class="card"><ul class="ai-list"><li>Your server lists its tools and runs them, and the official client calls them.</li><li>Your LangChain agent gets the same tools through the adapter.</li><li>Input checks live in the server, so every client gets them.</li><li>You know to write logs to stderr on a stdio server.</li></ul></div>
+  </section>
+
+  <section aria-labelledby="practiseH">
+    <h2 id="practiseH">Practise without help</h2>
+    <div class="card ws-pointer"><p>Solve it on your own: a brief, acceptance tests that run offline, hints you open one at a time, and a reference solution.</p><ul class="ai-list"><li><a href="workshop.html#w10"><b>W10</b> An MCP server for clinic appointments</a></li></ul></div>
   </section>
 
   <section aria-labelledby="cheatH">
@@ -313,7 +358,8 @@
   <section aria-labelledby="refH">
     <h2 id="refH">Reference</h2>
     <div class="ai-refs">
-      <div class="card ai-ref"><h3>What MCP standardises</h3><div class="ai-cols"><div class="ai-col"><h4>Server</h4><ul><li>Declares each tool with a name, a description and an input schema</li><li>Runs the tool and returns text or structured results</li></ul></div><div class="ai-col"><h4>Client</h4><ul><li>Lists the server’s tools, then calls them by name</li><li>Does not need to know what the tool does inside</li></ul></div></div><ul><li><b>stdio</b> runs the server as a local process, and talks over its standard input and output. Simple, and only for local use.</li><li><b>Streamable HTTP</b> runs the server as a web service, for remote or shared tools. Check the current docs for setup.</li><li>Standard input and output belong to the protocol on stdio. Write logs to stderr, not stdout.</li></ul></div>
+      <div class="card ai-ref"><h3>What MCP standardises</h3><div class="ai-cols"><div class="ai-col"><h4>Server</h4><ul><li>Declares <b>tools</b> (actions), <b>resources</b> (read-only data, by URI) and <b>prompts</b> (ready-made templates)</li><li>Runs the tool and returns text or structured results</li></ul></div><div class="ai-col"><h4>Client</h4><ul><li>Lists the server’s tools, resources and prompts, then uses them by name</li><li>Does not need to know what the tool does inside</li></ul></div></div><ul><li><b>stdio</b> runs the server as a local process and talks over its standard input and output. Simple, and only for local use.</li><li><b>Streamable HTTP</b> runs the server as a web service at a URL such as <span class="mono">/mcp</span>, for remote or shared tools. Put authentication in front of it.</li><li>Standard input and output belong to the protocol on stdio. Write logs to stderr, never stdout.</li></ul></div>
+      <div class="card ai-ref"><h3>Servers you can plug in today</h3><ul><li>Ready-made servers exist for <b>GitHub</b> (issues, pull requests), <b>Slack</b> (read and post messages), browsers (<b>Playwright</b>: open pages, click, read), file systems and databases. Add one to the client config the same way as your own.</li><li>Treat a third-party server like any dependency: it runs with your credentials, and its tool descriptions go straight into your model’s context. Install only servers you trust, pin their versions, and give them the least access that works.</li><li>Two SDK lines exist. The <b>MCP Python SDK v2</b> (July 2026) renamed <span class="mono">FastMCP</span> to <span class="mono">MCPServer</span> and replaced the client with one <span class="mono">Client</span> object. The LangChain adapter still needs v1, so in this lesson the server and the agent live in separate environments, as separate programs usually do.</li></ul></div>
     </div>
   </section>
 
@@ -332,7 +378,7 @@
     </div>
   </section>
 
-  <footer>Sources: the Model Context Protocol specification and the official Python SDK (FastMCP, stdio client); the langchain-mcp-adapters package. Versions tested: mcp 1.30 and langchain-mcp-adapters 0.3. Check current package versions before you install. Community guides warn that the MCP Python SDK v2 may change the import path for FastMCP, so confirm the version you install matches the import.</footer>
+  <footer>Sources: the Model Context Protocol specification; the official MCP Python SDK v2 documentation and migration guide (MCPServer, Client); the langchain-mcp-adapters package. Versions tested: server mcp 2.3.0; agent langchain 1.5, langchain-mcp-adapters 0.3.2 with mcp 1.30 (the adapter requires mcp below 2). Every step was run, with a scripted model in place of the real one in step 6.</footer>
 </div>
 
 <script>

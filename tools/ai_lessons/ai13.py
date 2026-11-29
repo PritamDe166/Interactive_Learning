@@ -1,10 +1,12 @@
+from ai_lessons._snip import snip
+
 LESSON = {
     'crumb': 'AI13, Phase 4: Orchestration with LangGraph, a code guide',
     'summary': 'Build three agent patterns as graphs: a router that delegates, a reflection loop that critiques and revises, and plan-and-execute that recovers from a failed step.',
     'lede': [
         'Most useful agents are one of a few shapes. Learn the shapes, and you can design new agents from parts you already understand.',
         'Each pattern is a graph from AI12 with one job: route the request, improve an answer, or carry out a plan.',
-        'You will build all three. The model calls are stand-ins, so the control flow runs offline and you can test it.',
+        'You will build all three with stand-in functions, so the control flow runs offline and you can test it, then let a real model route and critique.',
     ],
     'flow_title': 'Three shapes, one graph each',
     'flow': [
@@ -34,7 +36,7 @@ LESSON = {
             ('p', 'Every loop needs a limit. A reflection loop can keep finding faults. A plan can replan forever. Put a counter in the state, as in AI12.'),
         ]),
     ],
-    'build_intro': 'Install the package first: `pip install langgraph`. Build `patterns.py` in one file, one step at a time. The "model" in each step is a plain Python function, so the control flow runs offline. Swap in the SDK call from AI3 when you want real answers.',
+    'build_intro': 'Install the package first: `pip install langgraph`. Build `patterns.py` in one file, one step at a time. Steps 1 to 4 run offline, with plain functions standing in for the model; step 5 uses a real model.',
     'steps': [
         {
             'title': 'Step 1: Router with a fallback',
@@ -203,6 +205,16 @@ print(combined_app.invoke({"request": "I need a refund"})["answer"])''',
             'expect': 'The billing answer, now produced by the reflection loop. The router and the loop are separate graphs, so each can be tested alone.',
             'checks': [
                 'Explain why the router and the reflection loop should be tested separately, before they are combined.',
+            ],
+        },
+        {
+            'title': 'Step 5: A model as the router and the critic',
+            'do': 'Replace the keyword classifier and the rule-based critic with model calls. `with_structured_output` forces the model to answer in your Pydantic shape, so the graph can branch on a field instead of parsing text. Install `langchain` and a provider package (for example `langchain-anthropic`), set your key, and put a model name from your provider’s list in place of `your-model-name`. No key yet? Swap in the workshop’s `ScriptedModel`.',
+            'code': snip('ai13/model_patterns.py'),
+            'expect': '`billing | rounds: 2 | ...`: the router picked billing, the first draft was sent back with feedback, the rewrite was approved. A request about a lost cat stops at the router with kind `unknown`.',
+            'checks': [
+                'Set the round limit to 1 and confirm a rejected draft still ends the run.',
+                'Print the `Route` and `Critique` objects. Explain why a typed object is safer to branch on than free text.',
             ],
         },
     ],

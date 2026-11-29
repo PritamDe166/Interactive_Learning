@@ -32,8 +32,8 @@
     font: 400 13.5px/1.7 var(--mono); white-space: pre; tab-size: 4; font-variant-ligatures: none; color: var(--code-ink); background: transparent; }
   .ai-pre:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
   /* Walkthrough diagram: full width on desktop; on phones it keeps a readable size and scrolls sideways. */
-  .ai-story-svg { display: block; width: 100%; height: auto; }
-  @media (max-width: 560px) { .ai-story-scroll { overflow-x: auto; } .ai-story-svg { min-width: 620px; } }
+  .ai-story-svg.diagram { display: block; width: 100%; height: auto; min-width: 0; }
+  @media (max-width: 560px) { .ai-story-scroll { overflow-x: auto; } .ai-story-svg.diagram { min-width: 620px; } }
   /* Try-it labs (tools/ai_lessons/labs.py): controls on the left, the live result on the right. */
   .lab-grid { display: grid; gap: var(--space-md); margin-top: var(--space-md); min-width: 0; }
   @media (min-width: 900px) { .lab-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
@@ -79,6 +79,7 @@
   .ai-step { display: grid; gap: var(--space-sm); min-width: 0; }
   .ai-step h3, .ai-step .do { margin: 0; }
   .ai-list { margin: 0; padding-left: var(--space-md); display: grid; gap: var(--space-3xs); }
+  .ai-list .mono, .ai-step .do .mono, .note .mono { overflow-wrap: anywhere; }
   .ai-guide { display: grid; gap: var(--space-md); min-width: 0; }
   .ai-refs { display: grid; gap: var(--space-sm); min-width: 0; }
   .ai-cols { display: grid; gap: var(--space-sm); min-width: 0; grid-template-columns: minmax(0, 1fr); }
@@ -96,6 +97,7 @@
 <summary>AI pages</summary>
 <nav aria-label="AI pages">
 <a class="wb-road" href="index.html">AI roadmap</a>
+<a class="wb-road" href="workshop.html">Agent workshop</a>
 <details class="wb-g"><summary>Phase 1: LLM foundations</summary><ul>
 <li><a href="llm-fundamentals.html"><span class="t">How LLMs work</span><span class="n">AI1</span></a></li>
 <li><a href="prompting-structured-output.html"><span class="t">Prompting &amp; structured output</span><span class="n">AI2</span></a></li>
@@ -133,6 +135,7 @@
 <li><a href="serving-ai-app.html"><span class="t">Serving an AI app</span><span class="n">AI22</span></a></li>
 <li><a href="cost-latency.html"><span class="t">Cost &amp; latency</span><span class="n">AI23</span></a></li>
 <li><a href="deploying-aws.html"><span class="t">Deploying on AWS</span><span class="n">AI24</span></a></li>
+<li><a href="agents-on-aws.html"><span class="t">Agents on AWS: Bedrock &amp; AgentCore</span><span class="n">AI28</span></a></li>
 <li><a href="ai-system-design-interview.html"><span class="t">AI system design interview</span><span class="n">AI25</span></a></li>
 </ul></details>
 <details class="wb-g"><summary>Phase 8: Build</summary><ul>
@@ -145,7 +148,7 @@
 <li><a href="../aws-cloud-practitioner/index.html">AWS<span class="n">100</span></a></li>
 <li><a href="../python-fundamentals/index.html">Python<span class="n">20</span></a></li>
 <li><a href="index.html">Angular<span class="n">15</span></a></li>
-<li><a href="index.html" aria-current="true">AI<span class="n">27</span></a></li></ul></nav>
+<li><a href="index.html" aria-current="true">AI<span class="n">28</span></a></li></ul></nav>
 </aside>
 <!-- shell:end -->
 
@@ -248,10 +251,12 @@
       </article>
       <article class="card ai-step">
         <h3>Step 3: The same loop with a real model</h3>
-        <p class="do">Create <span class="mono">real_loop.py</span>. Replace the fake model with the provider SDK and the tool list from AI4. The real API wants tool results inside a user message as <span class="mono">tool_result</span> blocks, so the append is different. Replace the append line in <span class="mono">run_agent</span> with this block when you use the real model.</p>
+        <p class="do">Create <span class="mono">real_loop.py</span>. The shape is the same as step 1, with two rules the API enforces: keep the model’s turn exactly as it came back, and answer <b>every</b> tool call it made. A reply can ask for several tools at once, so loop over all <span class="mono">tool_use</span> blocks and send every result back in one message, each with its own id.</p>
         <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">real_loop.py</span><span class="ai-code-lang">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="real_loop.py code"><code><span class="l"><span class="t-k">from</span> anthropic <span class="t-k">import</span> Anthropic</span>
+<span class="l"><span class="t-k">from</span> orders <span class="t-k">import</span> get_order_status</span>
 <span class="l"></span>
 <span class="l">client = <span class="t-f">Anthropic</span>()  <span class="t-c"># reads ANTHROPIC_API_KEY from the environment</span></span>
+<span class="l">TOOLS = {<span class="t-s">"get_order_status"</span>: get_order_status}</span>
 <span class="l">TOOLS_SPEC = [{</span>
 <span class="l">    <span class="t-s">"name"</span>: <span class="t-s">"get_order_status"</span>,</span>
 <span class="l">    <span class="t-s">"description"</span>: <span class="t-s">"Look up the shipping status of a customer order by its order ID."</span>,</span>
@@ -262,26 +267,29 @@
 <span class="l">    },</span>
 <span class="l">}]</span>
 <span class="l"></span>
-<span class="l"><span class="t-k">def</span> <span class="t-f">real_model</span>(messages):</span>
-<span class="l">    reply = client.messages.<span class="t-f">create</span>(</span>
-<span class="l">        model=<span class="t-s">"your-model-name"</span>, max_tokens=<span class="t-n">500</span>, tools=TOOLS_SPEC, messages=messages,</span>
-<span class="l">    )</span>
-<span class="l">    <span class="t-k">if</span> reply.stop_reason == <span class="t-s">"tool_use"</span>:</span>
-<span class="l">        block = <span class="t-b">next</span>(b <span class="t-k">for</span> b <span class="t-k">in</span> reply.content <span class="t-k">if</span> b.<span class="t-b">type</span> == <span class="t-s">"tool_use"</span>)</span>
-<span class="l">        <span class="t-k">return</span> {<span class="t-s">"tool"</span>: block.name, <span class="t-s">"args"</span>: block.input, <span class="t-s">"id"</span>: block.id, <span class="t-s">"raw"</span>: reply.content}</span>
-<span class="l">    <span class="t-k">return</span> {<span class="t-s">"text"</span>: <span class="t-s">""</span>.<span class="t-f">join</span>(b.text <span class="t-k">for</span> b <span class="t-k">in</span> reply.content <span class="t-k">if</span> b.<span class="t-b">type</span> == <span class="t-s">"text"</span>)}</span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">run_agent_real</span>(question, max_steps=<span class="t-n">5</span>):</span>
+<span class="l">    messages = [{<span class="t-s">"role"</span>: <span class="t-s">"user"</span>, <span class="t-s">"content"</span>: question}]</span>
+<span class="l">    <span class="t-k">for</span> step <span class="t-k">in</span> <span class="t-b">range</span>(<span class="t-n">1</span>, max_steps + <span class="t-n">1</span>):</span>
+<span class="l">        reply = client.messages.<span class="t-f">create</span>(</span>
+<span class="l">            model=<span class="t-s">"your-model-name"</span>, max_tokens=<span class="t-n">500</span>, tools=TOOLS_SPEC, messages=messages,</span>
+<span class="l">        )</span>
+<span class="l">        messages.<span class="t-f">append</span>({<span class="t-s">"role"</span>: <span class="t-s">"assistant"</span>, <span class="t-s">"content"</span>: reply.content})   <span class="t-c"># keep the model's turn as-is</span></span>
+<span class="l">        <span class="t-k">if</span> reply.stop_reason != <span class="t-s">"tool_use"</span>:</span>
+<span class="l">            <span class="t-k">return</span> <span class="t-s">""</span>.<span class="t-f">join</span>(b.text <span class="t-k">for</span> b <span class="t-k">in</span> reply.content <span class="t-k">if</span> b.<span class="t-b">type</span> == <span class="t-s">"text"</span>)</span>
+<span class="l">        results = []</span>
+<span class="l">        <span class="t-k">for</span> block <span class="t-k">in</span> reply.content:            <span class="t-c"># a reply can ask for several tools at once</span></span>
+<span class="l">            <span class="t-k">if</span> block.<span class="t-b">type</span> == <span class="t-s">"tool_use"</span>:</span>
+<span class="l">                output = TOOLS[block.name](**block.input)</span>
+<span class="l">                <span class="t-b">print</span>(<span class="t-s">f"step {step}: {block.name}({block.input}) -&gt; {output}"</span>)</span>
+<span class="l">                results.<span class="t-f">append</span>({<span class="t-s">"type"</span>: <span class="t-s">"tool_result"</span>, <span class="t-s">"tool_use_id"</span>: block.id, <span class="t-s">"content"</span>: output})</span>
+<span class="l">        messages.<span class="t-f">append</span>({<span class="t-s">"role"</span>: <span class="t-s">"user"</span>, <span class="t-s">"content"</span>: results})               <span class="t-c"># every result, in one message</span></span>
+<span class="l">    <span class="t-k">raise</span> <span class="t-f">RuntimeError</span>(<span class="t-s">"stopped: max_steps reached"</span>)</span>
 <span class="l"></span>
-<span class="l"><span class="t-c"># inside run_agent, replace the append line with:</span></span>
-<span class="l"><span class="t-c">#   if "id" in decision:</span></span>
-<span class="l"><span class="t-c">#       messages.append({"role": "assistant", "content": decision["raw"]})</span></span>
-<span class="l"><span class="t-c">#       messages.append({"role": "user", "content": [</span></span>
-<span class="l"><span class="t-c">#           {"type": "tool_result", "tool_use_id": decision["id"], "content": result}]})</span></span>
-<span class="l"><span class="t-c">#   else:</span></span>
-<span class="l"><span class="t-c">#       messages.append({"role": "tool", "content": result})</span></span>
-<span class="l"></span>
-<span class="l"><span class="t-b">print</span>(<span class="t-f">run_agent</span>(<span class="t-s">"Where is order 1042?"</span>, model=real_model))</span></code></pre></figure>
-        <p class="note"><b>You should see.</b> The same shape as step 1: one tool step, then a final answer that uses the status from <span class="mono">orders.py</span>.</p>
-        <ul class="ai-list"><li>Ask about an unknown order, such as 9999. The loop should still finish with a sentence to the user.</li><li>Inside <span class="mono">run_agent</span>, print <span class="mono">len(messages)</span> just before the final answer is returned. It should be 1 + 2 per tool step.</li></ul>
+<span class="l"><span class="t-k">if</span> __name__ == <span class="t-s">"__main__"</span>:</span>
+<span class="l">    <span class="t-b">print</span>(<span class="t-f">run_agent_real</span>(<span class="t-s">"Where are orders 1042 and 1043?"</span>))</span>
+<span class="l"></span></code></pre></figure>
+        <p class="note"><b>You should see.</b> Usually one line per order (the model often asks for both in the same turn), then one sentence about both orders. Two model calls in total.</p>
+        <ul class="ai-list"><li>Print <span class="mono">len(messages)</span> before returning. Count: question, the model’s turn, the results, the final answer.</li><li>Remove the <span class="mono">for</span> loop and handle only the first <span class="mono">tool_use</span> block. Ask about two orders and read the error the API returns about a missing <span class="mono">tool_result</span>.</li></ul>
       </article>
       <article class="card ai-step">
         <h3>Step 4: The same agent with create_agent</h3>
@@ -309,12 +317,35 @@
         <p class="note"><b>You should see.</b> The final answer, with the status from the tool. <span class="mono">recursion_limit</span> is LangGraph’s cap on graph steps, the same kind of safety net as <span class="mono">max_steps</span>. Each model call and each tool run is a graph step, so 10 allows only a few tool rounds.</p>
         <ul class="ai-list"><li>Print every message type: <span class="mono">for m in result["messages"]: print(type(m).__name__, str(m.content)[:60])</span>. You can point to the tool call and the tool result.</li><li>Set <span class="mono">recursion_limit</span> to 2 and ask a question that needs a tool. Read the error: it is a GraphRecursionError raised at your <span class="mono">agent.invoke</span> line. Note which config key it names.</li></ul>
       </article>
+      <article class="card ai-step">
+        <h3>Step 5: Limits as middleware</h3>
+        <p class="do">In LangChain 1.x, limits, retries, summaries and approvals plug into <span class="mono">create_agent</span> as <b>middleware</b>: hooks that run around each model and tool call. Add two limits to the agent from step 4, so a stuck model cannot run up a bill.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-k">from</span> langchain.agents <span class="t-k">import</span> create_agent</span>
+<span class="l"><span class="t-k">from</span> langchain.agents.middleware <span class="t-k">import</span> ModelCallLimitMiddleware, ToolCallLimitMiddleware</span>
+<span class="l"></span>
+<span class="l">agent = <span class="t-f">create_agent</span>(</span>
+<span class="l">    model=<span class="t-s">"anthropic:your-model-name"</span>,</span>
+<span class="l">    tools=[get_order_status],</span>
+<span class="l">    system_prompt=<span class="t-s">"You answer order questions. Use the tool. Never guess a status."</span>,</span>
+<span class="l">    middleware=[</span>
+<span class="l">        <span class="t-f">ModelCallLimitMiddleware</span>(run_limit=<span class="t-n">4</span>, exit_behavior=<span class="t-s">"end"</span>),   <span class="t-c"># at most 4 model calls per question</span></span>
+<span class="l">        <span class="t-f">ToolCallLimitMiddleware</span>(tool_name=<span class="t-s">"get_order_status"</span>, run_limit=<span class="t-n">3</span>),</span>
+<span class="l">    ],</span>
+<span class="l">)</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> Normal questions behave exactly as in step 4. With a model that keeps calling the tool, the fourth tool call gets the message <span class="mono">Tool call limit exceeded</span>, and the run ends with <span class="mono">Model call limits exceeded: run limit (4/4)</span> instead of looping.</p>
+        <ul class="ai-list"><li>Compare with step 2: which of your hand-written guards does each middleware replace?</li><li>Look up <span class="mono">ToolRetryMiddleware</span> and <span class="mono">ModelFallbackMiddleware</span> in the LangChain docs. Decide which failure each one handles.</li></ul>
+      </article>
     </div>
   </section>
 
   <section aria-labelledby="doneH">
     <h2 id="doneH">Done when</h2>
-    <div class="card"><ul class="ai-list"><li>Your guarded loop (step 2) stops on a final answer, a step limit, and a repeated call.</li><li>You can name the four ways a loop ends, and which one you would log in production.</li><li>You ran <span class="mono">create_agent</span> and printed its messages, so you can see the same loop inside it.</li><li>You can explain why the message list grows every turn, and what that means for AI7.</li></ul></div>
+    <div class="card"><ul class="ai-list"><li>Your guarded loop (step 2) stops on a final answer, a step limit, and a repeated call.</li><li>You can name the four ways a loop ends, and which one you would log in production.</li><li>You ran <span class="mono">create_agent</span> and printed its messages, so you can see the same loop inside it.</li><li>Your real-model loop answers every tool call in a reply, and your agent has call limits as middleware.</li><li>You can explain why the message list grows every turn, and what that means for AI7.</li></ul></div>
+  </section>
+
+  <section aria-labelledby="practiseH">
+    <h2 id="practiseH">Practise without help</h2>
+    <div class="card ws-pointer"><p>Solve it on your own: a brief, acceptance tests that run offline, hints you open one at a time, and a reference solution.</p><ul class="ai-list"><li><a href="workshop.html#w2"><b>W2</b> An order agent from scratch</a></li></ul></div>
   </section>
 
   <section aria-labelledby="cheatH">
@@ -335,6 +366,7 @@
       <div class="card ai-ref"><h3>Four ways a loop ends</h3><ul><li><b>Final answer</b>: the model replied with text and asked for no tool.</li><li><b>Step limit</b>: you stop after N turns, no matter what. This is the safety net.</li><li><b>Repeated call</b>: the same tool with the same arguments again and again. The model is stuck.</li><li><b>Budget or timeout</b>: you stop when tokens, money or time run out.</li></ul></div>
       <div class="card ai-ref"><h3>Where agents go wrong</h3><ul><li>The loop never stops, because nothing counts the steps.</li><li>A tool error is raised as an exception, so the model never sees it and repeats the same call.</li><li>The message list grows every turn until it no longer fits the context window (AI7 is about this).</li></ul></div>
       <div class="card ai-ref"><h3>Hand-rolled or create_agent</h3><div class="ai-cols"><div class="ai-col"><h4>Hand-rolled loop</h4><ul><li>You see every message, every decision and every stop check</li><li>The right choice for learning, debugging and small tools</li><li>You maintain the loop yourself</li></ul></div><div class="ai-col"><h4>create_agent</h4><ul><li>The same loop, written and tested for you</li><li>You still choose the tools, the model and the system prompt</li><li>Harder to see inside: print the messages to understand a run</li></ul></div></div></div>
+      <div class="card ai-ref"><h3>ReAct, and the agent lifecycle</h3><ul><li>The loop in this lesson is called <b>ReAct</b> (reason, then act): the model reasons, calls a tool, reads the result (the observation), and repeats until it can answer.</li><li>Around the loop sits the lifecycle: load instructions, tools and memory; optionally plan; run the loop; save state; stop on an answer, a limit or a request for a person; then log and evaluate the run (AI20, AI21).</li></ul></div>
     </div>
   </section>
 
@@ -353,7 +385,7 @@
     </div>
   </section>
 
-  <footer>Built for the Notion AI tracker, AI5 “The agent loop”. Loop structure follows the tool-calling pattern in provider docs and LangChain’s create_agent (version 1). Check the current parameter names, especially recursion_limit, in the LangChain and LangGraph docs before you run the steps.</footer>
+  <footer>Sources: Anthropic tool-use documentation; LangChain create_agent and middleware documentation (version 1). Loop structure follows the tool-calling pattern in provider docs and LangChain’s create_agent (version 1). Versions tested: langchain 1.5, langgraph 1.2, anthropic 2.14, with a scripted model and a stubbed client in place of real calls.</footer>
 </div>
 
 <script>

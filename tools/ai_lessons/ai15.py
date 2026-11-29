@@ -1,3 +1,5 @@
+from ai_lessons._snip import snip
+
 LESSON = {
     'crumb': 'AI15, Phase 4: Orchestration with LangGraph, a code guide',
     'summary': 'Split work across agents with a supervisor that hands tasks to workers, using explicit handoffs and a turn limit. Then compare it with one agent, because most tasks do not need several.',
@@ -40,7 +42,7 @@ LESSON = {
             ]),
         ]),
     ],
-    'build_intro': 'Install the package first: `pip install langgraph`. Build `team.py` in one file, one step at a time. The workers are plain functions, so every step runs offline. Replace them with model-backed agents once the control flow is right.',
+    'build_intro': 'Install the package first: `pip install langgraph`. Build `team.py` in one file, one step at a time. Steps 1 to 4 run offline with plain functions as workers; step 5 makes them real agents.',
     'steps': [
         {
             'title': 'Step 1: A supervisor that routes to workers',
@@ -156,6 +158,17 @@ assert single_agent("How long do refunds take?") == result["answer"]''',
             'checks': [
                 'Write one sentence that names a task where the multi-agent version would be the better choice.',
                 'Count the handoffs in step 2. Each one is a place a bug can hide.',
+            ],
+        },
+        {
+            'title': 'Step 5: Workers as real agents',
+            'do': 'Make each worker a full agent with its own tools and instructions, then give them to a supervisor agent **as tools**. The supervisor decides who works next by calling them; a call limit stands in for the turn limit from step 3. Install `langchain` and a provider package (for example `langchain-anthropic`), set your key, and put a model name from your provider’s list in place of `your-model-name`. No key yet? Swap in the workshop’s `ScriptedModel`.',
+            'code': snip('ai15/agents_as_tools.py'),
+            'expect': 'The supervisor calls `research`, which runs the research agent and its `search_policy` tool, then calls `write_reply`, then returns the writer’s reply about 5 working days.',
+            'checks': [
+                'Print the supervisor’s messages and find the two tool calls. Each one hides a whole agent run.',
+                'Give the researcher a tool the writer must never have (for example `issue_refund`). Explain why separate agents make that easy.',
+                'Step 4 asked when one agent is enough. Answer it again now that you have seen the cost: count the model calls in one question.',
             ],
         },
     ],

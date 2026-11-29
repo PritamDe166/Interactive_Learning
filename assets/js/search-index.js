@@ -45,7 +45,7 @@ window.SEARCH_INDEX = [
 "s": "System Design",
 "k": "HLD",
 "h": "system-design/hld/cache-write-strategies.html",
-"d": "H17: write-through, write-behind, write-around and invalidate-on-write, animated, plus a race replayer that shows why you delete the cache key instead of overwriting it, with a summary of invalidation across servers and services.",
+"d": "H17: write-through, write-behind, write-around and invalidate-on-write, animated, plus a race replayer that shows why you delete the cache key instead of overwriting it.",
 "w": "Once data is cached there are two copies ; every write must decide how the cache copy gets fixed. Write-through : update cache and DB together before telling the client the write succeeded (acknowledging). Data stays fresh, but writes are slower. Write-behind : confirm the write once it is in the cache, and copy (flush) it to the DB later. Fast, but data can be lost. Write-around : write only to the DB; the cache fills on the next read. With cache-aside, delete the key when you write. If you ove"
 },
 {
@@ -1526,7 +1526,7 @@ window.SEARCH_INDEX = [
 "k": "",
 "h": "ai/advanced-retrieval.html",
 "d": "Improve retrieval: combine keyword and vector search with reciprocal rank fusion, rewrite queries, and return the parent section when a small chunk matches.",
-"w": "Vector search finds meaning but can miss exact words, such as a product code. Keyword search finds exact words but misses paraphrases. Hybrid search runs both and merges the two rankings. Many production RAG systems use it. You will build the merge, test it on a case where one method alone fails, and add query rewriting and parent retrieval. Walkthrough: Hybrid retrieval, step by step Step 1: Keyword ranking Step 2: Vector ranking Step 3: Fuse the two rankings Step 4: Rewrite the query Step 5: P"
+"w": "Vector search finds meaning but can miss exact words, such as a product code. Keyword search finds exact words but misses paraphrases. Hybrid search runs both and merges the two rankings. Many production RAG systems use it. You will build the merge, test it on a case where one method alone fails, and add query rewriting and parent retrieval. Walkthrough: Hybrid retrieval, step by step . Fuse two rankings Step 1: Keyword ranking Step 2: Vector ranking Step 3: Fuse the two rankings Step 4: Rewrite"
 },
 {
 "t": "Agent design patterns",
@@ -1534,7 +1534,7 @@ window.SEARCH_INDEX = [
 "k": "",
 "h": "ai/agent-design-patterns.html",
 "d": "Build three agent patterns as graphs: a router that delegates, a reflection loop that critiques and revises, and plan-and-execute that recovers from a failed step.",
-"w": "Most useful agents are one of a few shapes. Learn the shapes, and you can design new agents from parts you already understand. Each pattern is a graph from AI12 with one job: route the request, improve an answer, or carry out a plan. You will build all three. The model calls are stand-ins, so the control flow runs offline and you can test it. Walkthrough: Three shapes, one graph each Step 1: Router with a fallback Step 2: Reflection with a round limit Step 3: Plan and execute, with recovery Step"
+"w": "Most useful agents are one of a few shapes. Learn the shapes, and you can design new agents from parts you already understand. Each pattern is a graph from AI12 with one job: route the request, improve an answer, or carry out a plan. You will build all three with stand-in functions, so the control flow runs offline and you can test it, then let a real model route and critique. Walkthrough: Three shapes, one graph each . Reflection: how many rounds? Step 1: Router with a fallback Step 2: Reflecti"
 },
 {
 "t": "The agent loop",
@@ -1542,7 +1542,7 @@ window.SEARCH_INDEX = [
 "k": "",
 "h": "ai/agent-loop.html",
 "d": "Build the agent loop by hand: ask the model, run any tool it requests, feed the result back, and stop on a clear condition. Then use LangChain’s create_agent for the same loop.",
-"w": "An agent is a loop: ask the model, run the tool it asks for, add the result to the conversation, and ask again. The loop must know when to stop. A missing stop condition is one of the most common agent bugs, and it can cost money. You will write the loop once with a fake model (offline), then with a real one, then with create_agent . Walkthrough: The loop, one turn at a time Step 1: The loop with a fake model Step 2: Break it: a model that never stops Step 3: The same loop with a real model Step"
+"w": "An agent is a loop: ask the model, run the tool it asks for, add the result to the conversation, and ask again. The loop must know when to stop. A missing stop condition is one of the most common agent bugs, and it can cost money. You will write the loop once with a fake model (offline), then with a real one, then with create_agent . Walkthrough: The loop, one turn at a time . Run the loop Step 1: The loop with a fake model Step 2: Break it: a model that never stops Step 3: The same loop with a "
 },
 {
 "t": "Agentic RAG",
@@ -1550,15 +1550,23 @@ window.SEARCH_INDEX = [
 "k": "",
 "h": "ai/agentic-rag.html",
 "d": "Make retrieval an agent loop: retrieve, grade the results, rewrite the query when they are poor, and retry within a limit. Answer only from documents that passed the grade.",
-"w": "Basic RAG retrieves once and hopes. Agentic RAG checks what came back and tries again when it is not good enough. The loop has three decisions: is the context relevant, should the query change, and have we tried enough times. You will build the loop as a LangGraph graph, with a grader and a rewriter. Both are rules here, so every step runs offline. Walkthrough: The corrective RAG loop Step 1: Retrieve, grade, and answer Step 2: Rewrite and retry Step 3: Give up after the limit Step 4: Break it: "
+"w": "Basic RAG retrieves once and hopes. Agentic RAG checks what came back and tries again when it is not good enough. The loop has three decisions: is the context relevant, should the query change, and have we tried enough times. You will build the loop as a LangGraph graph with a rule-based grader and rewriter, then offer retrieval to a model as a tool and let a model grade the results. Walkthrough: The corrective RAG loop . Retrieve, grade, retry Step 1: Retrieve, grade, and answer Step 2: Rewrite"
+},
+{
+"t": "Agents on AWS: Bedrock & AgentCore",
+"s": "AI",
+"k": "",
+"h": "ai/agents-on-aws.html",
+"d": "Build and run agents on AWS: call Bedrock models with tools, add managed RAG with Knowledge Bases and safety checks with Guardrails, then host your own LangGraph agent on Bedrock AgentCore with its memory, gateway, identity and observability services.",
+"w": "Amazon Bedrock serves models from several providers behind one API, Converse , with tool use built in. Knowledge Bases run the RAG pipeline for you (ingest, embed, store, retrieve, cite); Guardrails check input and output against your rules. Bedrock AgentCore hosts the agent you wrote, in any framework: one isolated session per user, plus managed memory, a gateway that turns APIs into MCP tools, identity and tracing. Everything here was checked against the AWS SDKs offline. Running it for real n"
 },
 {
 "t": "AI in .NET",
 "s": "AI",
 "k": "",
 "h": "ai/ai-in-dotnet.html",
-"d": "Build a .NET chat backend with Microsoft.Extensions.AI: one IChatClient interface, streamed to the browser as server-sent events, and ready to swap in a real provider.",
-"w": "Microsoft.Extensions.AI gives .NET one interface, IChatClient, for any model provider. Your code depends on the interface, not the vendor. Streaming matters for chat: the first words should reach the user before the whole answer exists. You will build a fake chat client, stream it, serve it from ASP.NET Core as server-sent events, and check it with curl. The steps need only the .NET SDK. Walkthrough: From model to browser Step 1: A fake client behind the interface Step 2: Serve the stream as ser"
+"d": "Build agents in .NET: one IChatClient interface for any provider, tools with automatic function calling, an agent with Microsoft Agent Framework, tools from any MCP server, and a reply streamed to the browser as server-sent events.",
+"w": "Microsoft.Extensions.AI gives .NET one interface, IChatClient , for any model provider, plus middleware such as automatic tool calling. Microsoft Agent Framework (1.0, April 2026) builds agents on top of it: instructions, tools and sessions. It replaces Semantic Kernel and AutoGen. The MCP C# SDK lets the same agent use tools from any MCP server, including the Python one from AI17. Steps 1 to 3 run offline with a fake client; steps 4 to 6 use a free local model through Ollama. Walkthrough: From "
 },
 {
 "t": "AI system design interview",
@@ -1566,7 +1574,7 @@ window.SEARCH_INDEX = [
 "k": "",
 "h": "ai/ai-system-design-interview.html",
 "d": "Answer an AI system design question in order: requirements, data, retrieval, evaluation, guardrails, cost, and the trade-offs you chose. Practise with a timer, a rubric and a capacity estimate.",
-"w": "AI design questions are judged on structure. A strong answer names the requirement first, then the parts, then how you would know it works. The model is one box in the design. Most of the real decisions are data, retrieval, evaluation, guardrails and cost. You will practise one question, “design a RAG support bot”, in order, with a capacity estimate you can check with code. Walkthrough: The order of a strong answer Step 1: Requirements, in numbers Step 2: Estimate the daily load and cost Step 3:"
+"w": "AI design questions are judged on structure. A strong answer names the requirement first, then the parts, then how you would know it works. The model is one box in the design. Most of the real decisions are data, retrieval, evaluation, guardrails and cost. You will practise one question, “design a RAG support bot”, in order, with a capacity estimate you can check with code. Walkthrough: The order of a strong answer . Estimate the load Step 1: Requirements, in numbers Step 2: Estimate the daily l"
 },
 {
 "t": "Basic RAG chain",
@@ -1574,7 +1582,7 @@ window.SEARCH_INDEX = [
 "k": "",
 "h": "ai/basic-rag-chain.html",
 "d": "Build the basic RAG chain: retrieve the relevant chunks, build a prompt that forces citations, call the model, and check the citations it returns.",
-"w": "RAG has three core steps, in order: find the relevant text, put it in the prompt with clear rules, and let the model answer from it. The model is only as good as what you retrieved. A prompt that says “answer from the sources” does not make the sources right. You will build the chain offline first, with a simple retriever, then swap in the model and embeddings from AI3 and AI8. Walkthrough: The basic RAG chain Step 1: A retriever that finds the right chunk Step 2: A prompt that forces citations "
+"w": "RAG has three core steps, in order: find the relevant text, put it in the prompt with clear rules, and let the model answer from it. The model is only as good as what you retrieved. A prompt that says “answer from the sources” does not make the sources right. You will build the chain offline first, with a simple retriever, then swap in the model and embeddings from AI3 and AI8. Walkthrough: The basic RAG chain . Ground the answer Step 1: A retriever that finds the right chunk Step 2: A prompt th"
 },
 {
 "t": "Calling models in code",
@@ -1582,7 +1590,7 @@ window.SEARCH_INDEX = [
 "k": "",
 "h": "ai/calling-models-in-code.html",
 "d": "A step-by-step guide to calling an LLM from Python: a provider SDK, the same call through LangChain, streaming, token counts and cost, retries for rate limits, and keeping your API key safe.",
-"w": "Every agent starts with one call: send messages, get text back, know what it cost. This guide builds that call step by step. You will call a model two ways: the provider SDK , and LangChain , which gives one interface across providers. Then add streaming, token counts, cost, retries for rate limits, and a key kept out of your code. Walkthrough: From key to a counted answer Step 1: Get a key and keep it out of your code Step 2: Set up the project Step 3: Your first call with the provider SDK Step"
+"w": "Every agent starts with one call: send messages, get text back, know what it cost. This guide builds that call step by step. You will call a model two ways: the provider SDK , and LangChain , which gives one interface across providers. Then add streaming, token counts, cost, retries for rate limits, and a key kept out of your code. Walkthrough: From key to a counted answer . Price one call Step 1: Get a key and keep it out of your code Step 2: Set up the project Step 3: Your first call with the "
 },
 {
 "t": "Capstone 2 (portfolio)",
@@ -1590,7 +1598,7 @@ window.SEARCH_INDEX = [
 "k": "",
 "h": "ai/capstone-portfolio.html",
 "d": "Build a portfolio assistant in .NET: an ASP.NET Core API that streams a model answer over an IChatClient, one MCP tool, an Angular chat screen, and deployment to AWS. Each milestone has a check you can run.",
-"w": "The second capstone shows the same skills in the stack many teams use: .NET on the server, Angular in the browser, AWS to run it. You will build it in four milestones. The first is tested in this roadmap (AI18). The others name what to verify, because they depend on your accounts and tools. Each milestone ends with a check. Do not move on until it passes. Walkthrough: The portfolio assistant, in four milestones M1: Stream from ASP.NET Core M2: One MCP tool M3: Angular chat screen M4: Deploy to A"
+"w": "The second capstone shows the same skills in the stack many teams use: .NET on the server, Angular in the browser, AWS to run it. You will build it in four milestones. The first is tested in this roadmap (AI18). The others name what to verify, because they depend on your accounts and tools. Each milestone ends with a check. Do not move on until it passes. Walkthrough: The portfolio assistant, in four milestones . Milestone check M1: Stream from ASP.NET Core M2: One MCP tool M3: Angular chat scre"
 },
 {
 "t": "Capstone 1 (Python)",
@@ -1598,7 +1606,7 @@ window.SEARCH_INDEX = [
 "k": "",
 "h": "ai/capstone-python.html",
 "d": "Build an agentic RAG assistant over your own notes, in Python, with a LangGraph agent, a vector store, a Streamlit interface, evals and tracing. Each milestone uses one earlier lesson, and each has a check you can run.",
-"w": "A capstone proves the parts work together. It is the first place where a retrieval bug, a missing guardrail and a slow call all show up at once. You will build it in six milestones. Each one ends with a check you run, not a feeling that it works. The skeleton below compiles and runs with no key. The milestones add the model, the store and the interface one at a time. Walkthrough: The capstone, in six milestones M1: Skeleton and ingestion M2: Retrieval M3: The answer graph M4: Guardrails M5: Eval"
+"w": "A capstone proves the parts work together. It is the first place where a retrieval bug, a missing guardrail and a slow call all show up at once. You will build it in six milestones. Each one ends with a check you run, not a feeling that it works. The skeleton below compiles and runs with no key. The milestones add the model, the store and the interface one at a time. Walkthrough: The capstone, in six milestones . Milestone check M1: Skeleton and ingestion M2: Retrieval M3: The answer graph M4: G"
 },
 {
 "t": "Context engineering",
@@ -1606,7 +1614,7 @@ window.SEARCH_INDEX = [
 "k": "",
 "h": "ai/context-engineering.html",
 "d": "Decide what goes into the context window, in what order, within a token budget. Build a context builder that prioritises sections, prunes old tool output, and reports what it dropped.",
-"w": "The context window is the only thing the model sees. Engineering it means deciding, every turn, what earns a place in it. The usual failures are not bad prompts. They are a tool dump that buries the instructions, or a history that pushes out the facts. You will build a small context builder that works offline, then use it inside an agent turn. Walkthrough: What goes into one turn Step 1: A builder that respects priorities Step 2: Prune old tool output Step 3: Share the budget across sections Ste"
+"w": "The context window is the only thing the model sees. Engineering it means deciding, every turn, what earns a place in it. The usual failures are not bad prompts. They are a tool dump that buries the instructions, or a history that pushes out the facts. You will build a small context builder that works offline, then use it inside an agent turn. Walkthrough: What goes into one turn . Build the context for one call Step 1: A builder that respects priorities Step 2: Prune old tool output Step 3: Sha"
 },
 {
 "t": "Cost & latency",
@@ -1614,7 +1622,7 @@ window.SEARCH_INDEX = [
 "k": "",
 "h": "ai/cost-latency.html",
 "d": "Cut cost and latency without cutting quality: route easy requests to a smaller model, cache repeated answers, fall back when a provider fails, and batch work that does not need an immediate reply.",
-"w": "Most requests do not need the largest model. Sending everything to it is the most common reason an AI bill grows faster than usage. Four levers do most of the work: routing, caching, fallback and batching. Each one trades a little complexity for money or speed. You will build each lever around fake providers, so you can measure the effect without spending anything. Walkthrough: One request through the four levers Step 1: Fake providers with prices and delays Step 2: Route easy requests to the sm"
+"w": "Most requests do not need the largest model. Sending everything to it is the most common reason an AI bill grows faster than usage. Four levers do most of the work: routing, caching, fallback and batching. Each one trades a little complexity for money or speed. You will build each lever around fake providers, so you can measure the effect without spending anything. Walkthrough: One request through the four levers . Cut the daily bill Step 1: Fake providers with prices and delays Step 2: Route ea"
 },
 {
 "t": "Deploying on AWS",
@@ -1630,7 +1638,7 @@ window.SEARCH_INDEX = [
 "k": "",
 "h": "ai/embeddings-vector-stores.html",
 "d": "Turn text into vectors, measure how close two texts are, search a small collection, then store and filter the same data in a vector database.",
-"w": "An embedding turns a piece of text into a list of numbers. Texts with similar meaning get numbers that point in similar directions. Search becomes arithmetic: embed the question, find the stored vectors closest to it, return those texts. You will do the arithmetic by hand first, offline, then move to a vector store that handles storage and filters. Walkthrough: Search by meaning, in four steps Step 1: Cosine similarity by hand Step 2: Search a small collection Step 3: The same search in Chroma S"
+"w": "An embedding turns a piece of text into a list of numbers. Texts with similar meaning get numbers that point in similar directions. Search becomes arithmetic: embed the question, find the stored vectors closest to it, return those texts. You will do the arithmetic by hand first, offline, then move to a vector store that handles storage and filters. Walkthrough: Search by meaning, in four steps . Search by meaning Step 1: Cosine similarity by hand Step 2: Search a small collection Step 3: The sam"
 },
 {
 "t": "Evaluation",
@@ -1638,7 +1646,7 @@ window.SEARCH_INDEX = [
 "k": "",
 "h": "ai/evaluation.html",
 "d": "Measure an AI system with a fixed set of questions and known answers. Score retrieval and answers separately, set a pass threshold, and fail the build when quality drops.",
-"w": "A demo that looks right is not a test. Without measurements you cannot tell whether a change made the system better or worse. An eval is a dataset of questions with expected results, a scorer for each result, and a threshold that decides pass or fail. You will build a small harness around a RAG system, break the system on purpose, and watch the gate fail. Everything runs offline. Walkthrough: The eval loop Step 1: A system to measure Step 2: A dataset with known answers Step 3: Score each case, "
+"w": "A demo that looks right is not a test. Without measurements you cannot tell whether a change made the system better or worse. An eval is a dataset of questions with expected results, a scorer for each result, and a threshold that decides pass or fail. You will build a small harness around a RAG system, break the system on purpose, and watch the gate fail. Everything runs offline. Walkthrough: The eval loop . Gate a change Step 1: A system to measure Step 2: A dataset with known answers Step 3: S"
 },
 {
 "t": "Guardrails & security",
@@ -1646,7 +1654,7 @@ window.SEARCH_INDEX = [
 "k": "",
 "h": "ai/guardrails-security.html",
 "d": "Protect an agent in layers: redact personal data, treat retrieved text as data, limit which tools each user may call, and validate what comes out. Each layer is code you can test.",
-"w": "A prompt that says “never reveal the data” is a request. Guardrails are checks in code that hold even when the model is talked into something. The big risks for an agent are prompt injection (from the user or from a document), personal data leaking into logs or answers, and tools used beyond their purpose. You will build four layers and test each one. No layer is perfect, so you will also see where each one fails. Walkthrough: Layers around one agent turn Step 1: Redact personal data Step 2: Mar"
+"w": "A prompt that says “never reveal the data” is a request. Guardrails are checks in code that hold even when the model is talked into something. The big risks for an agent are prompt injection (from the user or from a document), personal data leaking into logs or answers, and tools used beyond their purpose. You will build four layers and test each one. No layer is perfect, so you will also see where each one fails. Walkthrough: Layers around one agent turn . Which layer catches it? Step 1: Redact"
 },
 {
 "t": "Human in the loop",
@@ -1654,14 +1662,14 @@ window.SEARCH_INDEX = [
 "k": "",
 "h": "ai/human-in-the-loop.html",
 "d": "Pause an agent before an action that matters, show a person what it is about to do, and resume with approve, reject or edit. Each pause is saved, so it can wait for hours.",
-"w": "Some actions should not happen without a person: a refund, an email to a customer, a database change. LangGraph can pause a run at a node, save its state, and resume it later, possibly from a different process. You will build an approval gate, test all three answers, and check that a paused run survives a restart. Walkthrough: One approval, from draft to send Step 1: A gate that pauses Step 2: Approve, reject, or edit Step 3: Resume from a new app object Step 4: Break it: resume the wrong thread"
+"w": "Some actions should not happen without a person: a refund, an email to a customer, a database change. LangGraph can pause a run at a node, save its state, and resume it later, possibly from a different process. You will build an approval gate, test all three answers, and check that a paused run survives a restart. Walkthrough: One approval, from draft to send . Pause, then resume Step 1: A gate that pauses Step 2: Approve, reject, or edit Step 3: Resume from a new app object Step 4: Break it: re"
 },
 {
 "t": "Agentic AI",
 "s": "AI",
 "k": "Roadmap",
 "h": "ai/index.html",
-"d": "Agentic AI roadmap: LLM basics, LangChain agents, RAG, LangGraph, MCP, evals and production. 27 lessons, each an interactive explainer with a walkthrough and something to build.",
+"d": "Agentic AI roadmap: LLM basics, LangChain agents, RAG, LangGraph, MCP, evals, production and AWS. 28 lessons, each an interactive explainer with a walkthrough and something to build.",
 "w": "LLM foundations Agents with LangChain RAG Orchestration with LangGraph Tools & integration Safety, evals & observability Production & AI system design Build"
 },
 {
@@ -1670,7 +1678,7 @@ window.SEARCH_INDEX = [
 "k": "",
 "h": "ai/ingestion-chunking.html",
 "d": "Load documents, split them into chunks that keep their meaning, attach metadata, and measure what a bad split does to a fact.",
-"w": "Retrieval can only return what was stored, so the chunks decide the answer quality. Many RAG failures start here. A chunk that is too big drowns the fact in noise. A chunk that is too small loses the sentence the fact lives in. You will build three chunkers and a loader, all offline, and check each one against numbers you can predict. Walkthrough: From file to searchable chunks Step 1: A fixed-size splitter with overlap Step 2: A paragraph splitter that falls back Step 3: Split by heading, and k"
+"w": "Retrieval can only return what was stored, so the chunks decide the answer quality. Many RAG failures start here. A chunk that is too big drowns the fact in noise. A chunk that is too small loses the sentence the fact lives in. You will build three chunkers and a loader, all offline, and check each one against numbers you can predict. Walkthrough: From file to searchable chunks . Split a document Step 1: A fixed-size splitter with overlap Step 2: A paragraph splitter that falls back Step 3: Spli"
 },
 {
 "t": "LangGraph basics",
@@ -1678,7 +1686,7 @@ window.SEARCH_INDEX = [
 "k": "",
 "h": "ai/langgraph-basics.html",
 "d": "Model an agent as a graph: state flows through nodes, edges decide the next node, and conditional routing and loops make the control flow visible and testable.",
-"w": "A plain agent loop hides its decisions inside a model call. A LangGraph graph writes them down: each step is a node, each decision is an edge. You get state you can inspect, branches you can test without a model, and a place to pause and resume (AI14). You will build a two-branch router, add a retry loop with a limit, and turn on checkpointing. The steps run offline. Walkthrough: A LangGraph graph, in four parts Step 1: A two-branch router Step 2: State that accumulates Step 3: A retry loop with"
+"w": "A plain agent loop hides its decisions inside a model call. A LangGraph graph writes them down: each step is a node, each decision is an edge. You get state you can inspect, branches you can test without a model, and a place to pause and resume (AI14). You will build a two-branch router, add a retry loop with a limit, and turn on checkpointing. The steps run offline. Walkthrough: A LangGraph graph, in four parts . Trace a question through the graph Step 1: A two-branch router Step 2: State that "
 },
 {
 "t": "How LLMs work",
@@ -1694,7 +1702,7 @@ window.SEARCH_INDEX = [
 "k": "",
 "h": "ai/mcp.html",
 "d": "Expose your tools through the Model Context Protocol: a server that lists and runs tools, a client that calls them, and an agent that uses them through LangChain.",
-"w": "MCP is a standard way for a model host to discover tools and call them. A tool written once works in any MCP client. It separates two roles: a server owns the tools and their data; a client connects, lists the tools, and calls them. You will build a small server in Python, call it with the official client, then use it from LangChain. Everything runs on your machine. Walkthrough: One tool, three layers Step 1: A server with one tool Step 2: Call the server with the official client Step 3: Use the"
+"w": "MCP is a standard way for a model host to discover tools and call them. A tool written once works in any MCP client. It separates two roles: a server owns the tools and their data; a client connects, lists the tools, and calls them. You will build a small server in Python, call it with the official client, then use it from LangChain. Everything runs on your machine. Walkthrough: One tool, three layers . Pick a transport Step 1: A server with one tool Step 2: Call the server with the official cli"
 },
 {
 "t": "Memory",
@@ -1702,7 +1710,7 @@ window.SEARCH_INDEX = [
 "k": "",
 "h": "ai/memory.html",
 "d": "Give an agent memory: keep the conversation in a database, trim and summarise it to fit the window, and store durable facts that survive every trim.",
-"w": "A model remembers nothing between calls. Every turn, your code sends the history again. “Memory” is the code that decides what to send. Short-term memory is the conversation. Long-term memory is facts you store on purpose, outside the conversation. You will build both in one small file, then break it by trimming too hard and see what the agent forgets. Walkthrough: Where memory lives Step 1: Save the conversation in a database Step 2: Trim to a token budget Step 3: Summarise the old messages Ste"
+"w": "A model remembers nothing between calls. Every turn, your code sends the history again. “Memory” is the code that decides what to send. Short-term memory is the conversation. Long-term memory is facts you store on purpose, outside the conversation. You will build both in one small file, then break it by trimming too hard and see what the agent forgets. Walkthrough: Where memory lives . Fit the conversation into the budget Step 1: Save the conversation in a database Step 2: Trim to a token budget"
 },
 {
 "t": "Multi-agent systems",
@@ -1710,7 +1718,7 @@ window.SEARCH_INDEX = [
 "k": "",
 "h": "ai/multi-agent-systems.html",
 "d": "Split work across agents with a supervisor that hands tasks to workers, using explicit handoffs and a turn limit. Then compare it with one agent, because most tasks do not need several.",
-"w": "A multi-agent system is a graph where some nodes are agents with their own job, and a supervisor decides who works next. The benefit is separation: each worker has fewer tools and a narrower prompt, so it is easier to test and to trust. The cost is coordination. You will build a supervisor with two workers, add handoffs and limits, then decide when one agent is enough. Walkthrough: Supervisor and workers Step 1: A supervisor that routes to workers Step 2: Handoffs with Command Step 3: A turn lim"
+"w": "A multi-agent system is a graph where some nodes are agents with their own job, and a supervisor decides who works next. The benefit is separation: each worker has fewer tools and a narrower prompt, so it is easier to test and to trust. The cost is coordination. You will build a supervisor with two workers, add handoffs and limits, then decide when one agent is enough. Walkthrough: Supervisor and workers . Watch the supervisor Step 1: A supervisor that routes to workers Step 2: Handoffs with Com"
 },
 {
 "t": "Observability",
@@ -1718,7 +1726,7 @@ window.SEARCH_INDEX = [
 "k": "",
 "h": "ai/observability.html",
 "d": "Record what every model and tool call did: latency, tokens, cost, errors, and the step it belonged to. Build the tracer in code first, then see how a tracing platform does the same job.",
-"w": "When an agent is slow, expensive or wrong, a trace shows which call caused it. Without traces you are guessing. A trace is a tree of spans. Each span records one step: its name, when it started, how long it took, its inputs and outputs, and any error. You will build a small tracer with a decorator, summarise its records, and see the same ideas in tools such as LangSmith and OpenTelemetry. Walkthrough: One request as a trace Step 1: A decorator that records each call Step 2: Nest spans into a req"
+"w": "When an agent is slow, expensive or wrong, a trace shows which call caused it. Without traces you are guessing. A trace is a tree of spans. Each span records one step: its name, when it started, how long it took, its inputs and outputs, and any error. You will build a small tracer with a decorator, summarise its records, and see the same ideas in tools such as LangSmith and OpenTelemetry. Walkthrough: One request as a trace . Read the latency Step 1: A decorator that records each call Step 2: Ne"
 },
 {
 "t": "Prompting & structured output",
@@ -1734,7 +1742,7 @@ window.SEARCH_INDEX = [
 "k": "",
 "h": "ai/serving-ai-app.html",
 "d": "Serve an AI feature as an HTTP API: validate requests, stream the answer, limit each client, and stop calls that run too long. Test each endpoint with curl.",
-"w": "A model call is slow and costly. The API around it must protect the model, the budget and the user. Four habits do most of the work: validate input, stream output, limit each client, and time out every call. You will build a FastAPI service around a fake model, run it with uvicorn, and test each habit with curl. No key is needed. Walkthrough: One request through the service Step 1: A validated JSON endpoint Step 2: Stream the answer Step 3: A limit per client Step 4: A timeout on every model cal"
+"w": "A model call is slow and costly. The API around it must protect the model, the budget and the user. Four habits do most of the work: validate input, stream output, limit each client, and time out every call. You will build a FastAPI service around a fake model, run it with uvicorn, and test each habit with curl. No key is needed. Walkthrough: One request through the service . What status does the client get? Step 1: A validated JSON endpoint Step 2: Stream the answer Step 3: A limit per client S"
 },
 {
 "t": "Tools & function calling",
@@ -1742,6 +1750,14 @@ window.SEARCH_INDEX = [
 "k": "",
 "h": "ai/tools-function-calling.html",
 "d": "Give a model tools: describe them with a schema, let it choose one, run it in your code, return the result, and handle errors and timeouts.",
-"w": "A model cannot look up an order, run code or send an email on its own. It can only ask for a tool to run, by name, with arguments. Your code runs the tool and sends the result back. That loop is the core of every agent in this roadmap. You will build one tool, give it to a model in two ways, and break it on purpose to see what the model does with an error. Walkthrough: One tool call, end to end Step 1: A tool that can fail Step 2: Describe the tool to the model (provider SDK) Step 3: Run the too"
+"w": "A model cannot look up an order, run code or send an email on its own. It can only ask for a tool to run, by name, with arguments. Your code runs the tool and sends the result back. That loop is the core of every agent in this roadmap. You will build one tool, give it to a model in two ways, and break it on purpose to see what the model does with an error. Walkthrough: One tool call, end to end . What your code sends back Step 1: A tool that can fail Step 2: Describe the tool to the model (provi"
+},
+{
+"t": "Agent workshop",
+"s": "AI",
+"k": "",
+"h": "ai/workshop.html",
+"d": "13 agent-building problems with offline acceptance tests, staged hints and reference solutions, one or more per phase of the Agentic AI roadmap.",
+"w": "13 problems , from a self-correcting classifier to an agent on Amazon Bedrock, in the order of the roadmap. Each one gives you a brief and acceptance tests , not steps. You are done when the tests pass. The tests run offline : a scripted model plays back fixed replies, so they are free, fast and repeatable. Then try your solution with a real model. Hints open one at a time. The reference solution passes the same tests; open it last. How to work a problem W1: Ticket triage that fixes its own mist"
 }
 ];

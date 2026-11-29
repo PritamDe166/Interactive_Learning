@@ -1,3 +1,5 @@
+from ai_lessons._snip import snip
+
 LESSON = {
     'crumb': 'AI4, Phase 2: Agents with LangChain, a code guide',
     'summary': 'Give a model tools: describe them with a schema, let it choose one, run it in your code, return the result, and handle errors and timeouts.',
@@ -52,6 +54,7 @@ LESSON = {
                 ]),
             ]),
         ]),
+    ('Kinds of tools', [('ul', ['**Your own functions** (APIs, databases, files): your code runs them, as in this lesson.', '**Server-side tools** some providers run for you, such as web search or a code sandbox: you switch them on in the request, and the results come back in the reply.', 'If you run model-written code yourself, run it in a sandbox (a container with no network and no secrets), never in your application’s process.', 'A model can ask for **several tools in one reply**. Answer every call, each with its own id (step 7).'])]),
     ],
     'build_intro': 'Install the packages first: `pip install anthropic langchain langchain-anthropic`. Put your provider’s API key in an environment variable before step 2 (the SDK reads it from there). Steps 1 and 6 run offline; steps 2 to 5 call a model. Create one file per step.',
     'steps': [
@@ -195,6 +198,7 @@ print("timeout check passed")''',
                 'You can say what a real timeout value should depend on: the normal latency of that service.',
             ],
         },
+    {'title': 'Step 7: Several tool calls in one reply', 'do': 'Ask about two orders. The model often requests both look-ups in the same reply. Run every call and send one `ToolMessage` per call, each with the `tool_call_id` it answers, then call the model again. Install your provider package, set its key, and replace `your-model-name`; with no key, swap in the workshop’s `ScriptedModel`.', 'code': snip('ai04/parallel_calls.py'), 'expect': '`2 tool calls`, then one sentence covering both orders. If you send back only one result, the provider rejects the request because a call has no answer.', 'checks': ['Print `reply.tool_calls` and match each `id` to the `ToolMessage` you built.', 'Run the calls concurrently with `asyncio.gather` over `ainvoke`. When does that matter?']},
     ],
     'done': [
         'Your tool returns an error string for a bad ID, and the model explains it to the user.',

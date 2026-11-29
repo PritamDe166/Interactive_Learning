@@ -32,8 +32,8 @@
     font: 400 13.5px/1.7 var(--mono); white-space: pre; tab-size: 4; font-variant-ligatures: none; color: var(--code-ink); background: transparent; }
   .ai-pre:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
   /* Walkthrough diagram: full width on desktop; on phones it keeps a readable size and scrolls sideways. */
-  .ai-story-svg { display: block; width: 100%; height: auto; }
-  @media (max-width: 560px) { .ai-story-scroll { overflow-x: auto; } .ai-story-svg { min-width: 620px; } }
+  .ai-story-svg.diagram { display: block; width: 100%; height: auto; min-width: 0; }
+  @media (max-width: 560px) { .ai-story-scroll { overflow-x: auto; } .ai-story-svg.diagram { min-width: 620px; } }
   /* Try-it labs (tools/ai_lessons/labs.py): controls on the left, the live result on the right. */
   .lab-grid { display: grid; gap: var(--space-md); margin-top: var(--space-md); min-width: 0; }
   @media (min-width: 900px) { .lab-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
@@ -79,6 +79,7 @@
   .ai-step { display: grid; gap: var(--space-sm); min-width: 0; }
   .ai-step h3, .ai-step .do { margin: 0; }
   .ai-list { margin: 0; padding-left: var(--space-md); display: grid; gap: var(--space-3xs); }
+  .ai-list .mono, .ai-step .do .mono, .note .mono { overflow-wrap: anywhere; }
   .ai-guide { display: grid; gap: var(--space-md); min-width: 0; }
   .ai-refs { display: grid; gap: var(--space-sm); min-width: 0; }
   .ai-cols { display: grid; gap: var(--space-sm); min-width: 0; grid-template-columns: minmax(0, 1fr); }
@@ -96,6 +97,7 @@
 <summary>AI pages</summary>
 <nav aria-label="AI pages">
 <a class="wb-road" href="index.html">AI roadmap</a>
+<a class="wb-road" href="workshop.html">Agent workshop</a>
 <details class="wb-g"><summary>Phase 1: LLM foundations</summary><ul>
 <li><a href="llm-fundamentals.html"><span class="t">How LLMs work</span><span class="n">AI1</span></a></li>
 <li><a href="prompting-structured-output.html"><span class="t">Prompting &amp; structured output</span><span class="n">AI2</span></a></li>
@@ -133,6 +135,7 @@
 <li><a href="serving-ai-app.html"><span class="t">Serving an AI app</span><span class="n">AI22</span></a></li>
 <li><a href="cost-latency.html"><span class="t">Cost &amp; latency</span><span class="n">AI23</span></a></li>
 <li><a href="deploying-aws.html"><span class="t">Deploying on AWS</span><span class="n">AI24</span></a></li>
+<li><a href="agents-on-aws.html"><span class="t">Agents on AWS: Bedrock &amp; AgentCore</span><span class="n">AI28</span></a></li>
 <li><a href="ai-system-design-interview.html"><span class="t">AI system design interview</span><span class="n">AI25</span></a></li>
 </ul></details>
 <details class="wb-g"><summary>Phase 8: Build</summary><ul>
@@ -145,7 +148,7 @@
 <li><a href="../aws-cloud-practitioner/index.html">AWS<span class="n">100</span></a></li>
 <li><a href="../python-fundamentals/index.html">Python<span class="n">20</span></a></li>
 <li><a href="index.html">Angular<span class="n">15</span></a></li>
-<li><a href="index.html" aria-current="true">AI<span class="n">27</span></a></li></ul></nav>
+<li><a href="index.html" aria-current="true">AI<span class="n">28</span></a></li></ul></nav>
 </aside>
 <!-- shell:end -->
 
@@ -184,7 +187,7 @@
 
   <section aria-labelledby="buildH">
     <h2 class="stage-title" id="buildH">Build it</h2>
-    <div class="stage-kind">Install the package first: <span class="mono">pip install langgraph</span>. Build <span class="mono">team.py</span> in one file, one step at a time. The workers are plain functions, so every step runs offline. Replace them with model-backed agents once the control flow is right.</div>
+    <div class="stage-kind">Install the package first: <span class="mono">pip install langgraph</span>. Build <span class="mono">team.py</span> in one file, one step at a time. Steps 1 to 4 run offline with plain functions as workers; step 5 makes them real agents.</div>
     <div class="ai-guide">
       <article class="card ai-step">
         <h3>Step 1: A supervisor that routes to workers</h3>
@@ -293,12 +296,58 @@
         <p class="note"><b>You should see.</b> The same answer, from one function. For this task the single agent is simpler, and that is the point of the comparison.</p>
         <ul class="ai-list"><li>Write one sentence that names a task where the multi-agent version would be the better choice.</li><li>Count the handoffs in step 2. Each one is a place a bug can hide.</li></ul>
       </article>
+      <article class="card ai-step">
+        <h3>Step 5: Workers as real agents</h3>
+        <p class="do">Make each worker a full agent with its own tools and instructions, then give them to a supervisor agent <b>as tools</b>. The supervisor decides who works next by calling them; a call limit stands in for the turn limit from step 3. Install <span class="mono">langchain</span> and a provider package (for example <span class="mono">langchain-anthropic</span>), set your key, and put a model name from your provider’s list in place of <span class="mono">your-model-name</span>. No key yet? Swap in the workshop’s <span class="mono">ScriptedModel</span>.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-k">from</span> langchain.agents <span class="t-k">import</span> create_agent</span>
+<span class="l"><span class="t-k">from</span> langchain.agents.middleware <span class="t-k">import</span> ModelCallLimitMiddleware</span>
+<span class="l"><span class="t-k">from</span> langchain_core.tools <span class="t-k">import</span> tool</span>
+<span class="l"></span>
+<span class="l"><span class="t-d">@tool</span></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">search_policy</span>(topic: <span class="t-b">str</span>) -&gt; <span class="t-b">str</span>:</span>
+<span class="l">    <span class="t-s">"""Search the support policy for a topic such as refunds or shipping."""</span></span>
+<span class="l">    <span class="t-k">return</span> {<span class="t-s">"refunds"</span>: <span class="t-s">"Refunds take 5 working days."</span>, <span class="t-s">"shipping"</span>: <span class="t-s">"Free shipping over Rs 500."</span>}.<span class="t-f">get</span>(topic, <span class="t-s">"nothing found"</span>)</span>
+<span class="l"></span>
+<span class="l">researcher = <span class="t-f">create_agent</span>(</span>
+<span class="l">    model=<span class="t-s">"anthropic:your-model-name"</span>, tools=[search_policy],</span>
+<span class="l">    system_prompt=<span class="t-s">"Find the facts needed to answer. Reply with the facts only, with no greeting."</span>)</span>
+<span class="l">writer = <span class="t-f">create_agent</span>(</span>
+<span class="l">    model=<span class="t-s">"anthropic:your-model-name"</span>, tools=[],</span>
+<span class="l">    system_prompt=<span class="t-s">"Write a short, friendly reply to the customer from the facts you are given."</span>)</span>
+<span class="l"></span>
+<span class="l"><span class="t-d">@tool</span></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">research</span>(question: <span class="t-b">str</span>) -&gt; <span class="t-b">str</span>:</span>
+<span class="l">    <span class="t-s">"""Ask the research agent to find policy facts for a question."""</span></span>
+<span class="l">    <span class="t-k">return</span> researcher.<span class="t-f">invoke</span>({<span class="t-s">"messages"</span>: [(<span class="t-s">"user"</span>, question)]})[<span class="t-s">"messages"</span>][-<span class="t-n">1</span>].content</span>
+<span class="l"></span>
+<span class="l"><span class="t-d">@tool</span></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">write_reply</span>(question: <span class="t-b">str</span>, facts: <span class="t-b">str</span>) -&gt; <span class="t-b">str</span>:</span>
+<span class="l">    <span class="t-s">"""Ask the writer agent to draft the customer reply from facts."""</span></span>
+<span class="l">    <span class="t-k">return</span> writer.<span class="t-f">invoke</span>({<span class="t-s">"messages"</span>: [(<span class="t-s">"user"</span>, <span class="t-s">f"Question: {question}\nFacts: {facts}"</span>)]})[<span class="t-s">"messages"</span>][-<span class="t-n">1</span>].content</span>
+<span class="l"></span>
+<span class="l">supervisor = <span class="t-f">create_agent</span>(</span>
+<span class="l">    model=<span class="t-s">"anthropic:your-model-name"</span>,</span>
+<span class="l">    tools=[research, write_reply],                         <span class="t-c"># the workers, as tools</span></span>
+<span class="l">    system_prompt=<span class="t-s">"Answer customer questions. Research first, then have the writer draft the reply, then return it."</span>,</span>
+<span class="l">    middleware=[<span class="t-f">ModelCallLimitMiddleware</span>(run_limit=<span class="t-n">6</span>, exit_behavior=<span class="t-s">"end"</span>)],   <span class="t-c"># the turn limit from step 3</span></span>
+<span class="l">)</span>
+<span class="l"></span>
+<span class="l">result = supervisor.<span class="t-f">invoke</span>({<span class="t-s">"messages"</span>: [(<span class="t-s">"user"</span>, <span class="t-s">"How long do refunds take?"</span>)]})</span>
+<span class="l"><span class="t-b">print</span>(result[<span class="t-s">"messages"</span>][-<span class="t-n">1</span>].content)</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> The supervisor calls <span class="mono">research</span>, which runs the research agent and its <span class="mono">search_policy</span> tool, then calls <span class="mono">write_reply</span>, then returns the writer’s reply about 5 working days.</p>
+        <ul class="ai-list"><li>Print the supervisor’s messages and find the two tool calls. Each one hides a whole agent run.</li><li>Give the researcher a tool the writer must never have (for example <span class="mono">issue_refund</span>). Explain why separate agents make that easy.</li><li>Step 4 asked when one agent is enough. Answer it again now that you have seen the cost: count the model calls in one question.</li></ul>
+      </article>
     </div>
   </section>
 
   <section aria-labelledby="doneH">
     <h2 id="doneH">Done when</h2>
     <div class="card"><ul class="ai-list"><li>You can draw a supervisor with two workers, and say what each one reads and writes.</li><li>Your handoffs are explicit, and your loops have a turn limit.</li><li>You can explain when one agent is the better design.</li><li>You have seen a capped run report that it stopped early.</li></ul></div>
+  </section>
+
+  <section aria-labelledby="practiseH">
+    <h2 id="practiseH">Practise without help</h2>
+    <div class="card ws-pointer"><p>Solve it on your own: a brief, acceptance tests that run offline, hints you open one at a time, and a reference solution.</p><ul class="ai-list"><li><a href="workshop.html#w9"><b>W9</b> A supervisor with two worker agents</a></li></ul></div>
   </section>
 
   <section aria-labelledby="cheatH">

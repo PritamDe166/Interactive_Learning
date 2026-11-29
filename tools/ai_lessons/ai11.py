@@ -1,3 +1,5 @@
+from ai_lessons._snip import snip
+
 LESSON = {
     'crumb': 'AI11, Phase 3: RAG, a code guide',
     'summary': 'Improve retrieval: combine keyword and vector search with reciprocal rank fusion, rewrite queries, and return the parent section when a small chunk matches.',
@@ -34,6 +36,7 @@ LESSON = {
                 '**Parent retrieval** matches a small chunk for precision, then returns its larger parent section for context.',
             ]),
         ]),
+    ('Re-ranking, HyDE and multi-query', [('ul', ['**BM25** is the standard keyword ranker: it rewards rare words and does not over-reward repeated ones. Use it for the keyword side of hybrid search.', '**Multi-query** asks a model for several phrasings of the question and searches with each; **HyDE** searches with a hypothetical answer, which often uses the documents’ vocabulary.', '**Re-ranking** reads the question and each candidate together, which a vector or keyword score cannot. Dedicated cross-encoder re-rankers do this fast; a chat model can do it too, at a higher cost.'])]),
     ],
     'build_intro': 'Build `retrieval.py` in one file, one step at a time. Every step is offline. The vectors are hand-written, so you can predict the rankings.',
     'steps': [
@@ -177,6 +180,7 @@ for q in queries:
                 'Pick two queries from your own notes: one with an exact name or code, one with a paraphrase. Run both methods on each.',
             ],
         },
+    {'title': 'Step 7: BM25, multi-query, HyDE and re-ranking', 'do': 'Put the three upgrades together. BM25 alone finds nothing for “money back”, because the documents say “refunds”. Multi-query and HyDE add phrasings in the documents’ own words, rank fusion merges the results, and a model re-ranks the shortlist. Install your provider package, set its key, and replace `your-model-name`; with no key, swap in the workshop’s `ScriptedModel`. Install `rank_bm25`.', 'code': snip('ai11/bm25_multiquery_rerank.py'), 'expect': '`bm25: []`, then a fused list led by `refunds.md`, then the re-ranked top two. The paraphrase that keyword search missed is found.', 'checks': ['Run `keyword_search("SKU-4471 refund")` and confirm BM25 still wins on exact codes.', 'Count the model calls per question. Decide where you would spend them: rewrites, HyDE or re-ranking.']},
     ],
     'done': [
         'You can explain why keyword and vector search fail on different queries.',

@@ -1,3 +1,5 @@
+from ai_lessons._snip import snip
+
 LESSON = {
     'crumb': 'AI14, Phase 4: Orchestration with LangGraph, a code guide',
     'summary': 'Pause an agent before an action that matters, show a person what it is about to do, and resume with approve, reject or edit. Each pause is saved, so it can wait for hours.',
@@ -34,6 +36,7 @@ LESSON = {
                 'Nothing before the `interrupt` call may send or write, because the node runs twice. Put the side effect after the gate.',
             ]),
         ]),
+    ('Durable execution', [('ul', ['A checkpointer saves the state after every step, so a run can resume after a crash or a redeploy, not only after an interrupt. In production use a database checkpointer (SQLite or Postgres) instead of `InMemorySaver`.', 'The `durability` argument of `invoke` and `stream` sets when state is written: `"sync"` before the next step starts (safest), `"async"` in the background (faster), `"exit"` only when the run ends (fastest, but a crash loses the progress).', 'Keep side effects such as payments or emails in their own nodes, after the approval, so a resumed run does not repeat them.'])]),
     ],
     'build_intro': 'Install the package first: `pip install langgraph`. Build `approval.py` in one file, one step at a time. Every step runs offline. The "send" is a print, so you can see what would have happened.',
     'steps': [
@@ -164,6 +167,16 @@ print("big refund waiting:", refund_app.get_state(big_cfg).next)''',
                 'Explain why the threshold belongs in code, not only in the prompt.',
             ],
         },
+        {
+            'title': 'Step 6: The same gate as middleware',
+            'do': 'For a `create_agent` agent you do not write the gate node yourself: `HumanInTheLoopMiddleware` pauses before the tools you name. The reviewer answers with a list of decisions (approve, edit or reject), resumed on the same `thread_id`.',
+            'code': snip('ai14/step6_middleware.py'),
+            'expect': '`waiting for approval: issue_refund {\'order_id\': \'1042\', \'amount\': 2000}`. After the edit, the tool result says the reviewer replaced the call and that Rs 1500 was refunded, so the model does not retry the original amount.',
+            'checks': [
+                'Resume with `{"type": "reject", "message": "Refunds over Rs 1,000 need a photo"}` and read how the model passes it on.',
+                'Remove the checkpointer and run it again. Explain the error with what you learned in step 4.',
+            ],
+        },
     ],
     'done': [
         'Your gate pauses before the send, and the send runs only after a decision.',
@@ -184,5 +197,5 @@ print("big refund waiting:", refund_app.get_state(big_cfg).next)''',
         ('Why must the side effect come after the gate?', 'If it runs before, the action happens before a person decides. The gate can only protect what comes after it.'),
         ('Why is a thread ID needed?', 'It names one run, so the checkpointer knows which saved state to load when the reviewer resumes. Two runs must not share an ID.'),
     ],
-    'sources': 'Sources: the LangGraph documentation on interrupts, Command resume and checkpointers. The code was run with LangGraph 1.2; check the current docs for database checkpointers before you use them in production.',
+    'sources': 'Sources: the LangGraph documentation on interrupts, Command resume and checkpointers. The code was run with LangGraph 1.2; check the current docs for database checkpointers before you use them in production. Step 6 (HumanInTheLoopMiddleware) was run with langchain 1.5 and langgraph 1.2, using a scripted model.',
 }

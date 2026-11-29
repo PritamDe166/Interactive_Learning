@@ -32,8 +32,8 @@
     font: 400 13.5px/1.7 var(--mono); white-space: pre; tab-size: 4; font-variant-ligatures: none; color: var(--code-ink); background: transparent; }
   .ai-pre:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
   /* Walkthrough diagram: full width on desktop; on phones it keeps a readable size and scrolls sideways. */
-  .ai-story-svg { display: block; width: 100%; height: auto; }
-  @media (max-width: 560px) { .ai-story-scroll { overflow-x: auto; } .ai-story-svg { min-width: 620px; } }
+  .ai-story-svg.diagram { display: block; width: 100%; height: auto; min-width: 0; }
+  @media (max-width: 560px) { .ai-story-scroll { overflow-x: auto; } .ai-story-svg.diagram { min-width: 620px; } }
   /* Try-it labs (tools/ai_lessons/labs.py): controls on the left, the live result on the right. */
   .lab-grid { display: grid; gap: var(--space-md); margin-top: var(--space-md); min-width: 0; }
   @media (min-width: 900px) { .lab-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
@@ -79,6 +79,7 @@
   .ai-step { display: grid; gap: var(--space-sm); min-width: 0; }
   .ai-step h3, .ai-step .do { margin: 0; }
   .ai-list { margin: 0; padding-left: var(--space-md); display: grid; gap: var(--space-3xs); }
+  .ai-list .mono, .ai-step .do .mono, .note .mono { overflow-wrap: anywhere; }
   .ai-guide { display: grid; gap: var(--space-md); min-width: 0; }
   .ai-refs { display: grid; gap: var(--space-sm); min-width: 0; }
   .ai-cols { display: grid; gap: var(--space-sm); min-width: 0; grid-template-columns: minmax(0, 1fr); }
@@ -96,6 +97,7 @@
 <summary>AI pages</summary>
 <nav aria-label="AI pages">
 <a class="wb-road" href="index.html">AI roadmap</a>
+<a class="wb-road" href="workshop.html">Agent workshop</a>
 <details class="wb-g"><summary>Phase 1: LLM foundations</summary><ul>
 <li><a href="llm-fundamentals.html"><span class="t">How LLMs work</span><span class="n">AI1</span></a></li>
 <li><a href="prompting-structured-output.html"><span class="t">Prompting &amp; structured output</span><span class="n">AI2</span></a></li>
@@ -133,6 +135,7 @@
 <li><a href="serving-ai-app.html"><span class="t">Serving an AI app</span><span class="n">AI22</span></a></li>
 <li><a href="cost-latency.html"><span class="t">Cost &amp; latency</span><span class="n">AI23</span></a></li>
 <li><a href="deploying-aws.html"><span class="t">Deploying on AWS</span><span class="n">AI24</span></a></li>
+<li><a href="agents-on-aws.html"><span class="t">Agents on AWS: Bedrock &amp; AgentCore</span><span class="n">AI28</span></a></li>
 <li><a href="ai-system-design-interview.html"><span class="t">AI system design interview</span><span class="n">AI25</span></a></li>
 </ul></details>
 <details class="wb-g"><summary>Phase 8: Build</summary><ul>
@@ -145,7 +148,7 @@
 <li><a href="../aws-cloud-practitioner/index.html">AWS<span class="n">100</span></a></li>
 <li><a href="../python-fundamentals/index.html">Python<span class="n">20</span></a></li>
 <li><a href="index.html">Angular<span class="n">15</span></a></li>
-<li><a href="index.html" aria-current="true">AI<span class="n">27</span></a></li></ul></nav>
+<li><a href="index.html" aria-current="true">AI<span class="n">28</span></a></li></ul></nav>
 </aside>
 <!-- shell:end -->
 
@@ -313,12 +316,55 @@
         <p class="note"><b>You should see.</b> Nothing runs yet. The judge is a function you can call once a model is connected, and the human labels are the reference it must match.</p>
         <ul class="ai-list"><li>Write three human labels for cases you already have. Decide the agreement level you need before you trust the judge, and write it down.</li></ul>
       </article>
+      <article class="card ai-step">
+        <h3>Step 7: Score the agent’s path, not only its answer</h3>
+        <p class="do">An agent can reach the right answer the wrong way, for example cancelling an order without checking it first. Record the tool calls from each run and compare them with the expected path: an exact <b>trajectory match</b>, and <b>tool accuracy</b> (calls with the right tool and arguments). Install your provider package, set its key, and replace <span class="mono">your-model-name</span>; with no key, swap in the workshop’s <span class="mono">ScriptedModel</span>.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-k">from</span> langchain.agents <span class="t-k">import</span> create_agent</span>
+<span class="l"><span class="t-k">from</span> langchain_core.tools <span class="t-k">import</span> tool</span>
+<span class="l"></span>
+<span class="l"><span class="t-d">@tool</span></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">get_order_status</span>(order_id: <span class="t-b">str</span>) -&gt; <span class="t-b">str</span>:</span>
+<span class="l">    <span class="t-s">"""Look up the shipping status of a customer order by its order ID."""</span></span>
+<span class="l">    <span class="t-k">return</span> {<span class="t-s">"1042"</span>: <span class="t-s">"shipped"</span>, <span class="t-s">"1043"</span>: <span class="t-s">"processing"</span>}.<span class="t-f">get</span>(order_id, <span class="t-s">"error: not found"</span>)</span>
+<span class="l"></span>
+<span class="l"><span class="t-d">@tool</span></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">cancel_order</span>(order_id: <span class="t-b">str</span>) -&gt; <span class="t-b">str</span>:</span>
+<span class="l">    <span class="t-s">"""Cancel an order that has not shipped yet."""</span></span>
+<span class="l">    <span class="t-k">return</span> <span class="t-s">f"order {order_id} cancelled"</span></span>
+<span class="l"></span>
+<span class="l">agent = <span class="t-f">create_agent</span>(model=<span class="t-s">"anthropic:your-model-name"</span>, tools=[get_order_status, cancel_order],</span>
+<span class="l">                     system_prompt=<span class="t-s">"Check an order's status before you cancel it."</span>)</span>
+<span class="l"></span>
+<span class="l">CASES = [  <span class="t-c"># question, the tool calls a correct agent makes, in order</span></span>
+<span class="l">    (<span class="t-s">"Cancel order 1043"</span>, [(<span class="t-s">"get_order_status"</span>, {<span class="t-s">"order_id"</span>: <span class="t-s">"1043"</span>}), (<span class="t-s">"cancel_order"</span>, {<span class="t-s">"order_id"</span>: <span class="t-s">"1043"</span>})]),</span>
+<span class="l">    (<span class="t-s">"Where is 1042?"</span>,    [(<span class="t-s">"get_order_status"</span>, {<span class="t-s">"order_id"</span>: <span class="t-s">"1042"</span>})]),</span>
+<span class="l">]</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">trajectory</span>(messages) -&gt; <span class="t-b">list</span>[<span class="t-b">tuple</span>[<span class="t-b">str</span>, <span class="t-b">dict</span>]]:</span>
+<span class="l">    <span class="t-k">return</span> [(c[<span class="t-s">"name"</span>], c[<span class="t-s">"args"</span>]) <span class="t-k">for</span> m <span class="t-k">in</span> messages <span class="t-k">if</span> m.<span class="t-b">type</span> == <span class="t-s">"ai"</span> <span class="t-k">for</span> c <span class="t-k">in</span> m.tool_calls]</span>
+<span class="l"></span>
+<span class="l">exact = tool_hits = tool_total = <span class="t-n">0</span></span>
+<span class="l"><span class="t-k">for</span> question, expected <span class="t-k">in</span> CASES:</span>
+<span class="l">    got = <span class="t-f">trajectory</span>(agent.<span class="t-f">invoke</span>({<span class="t-s">"messages"</span>: [(<span class="t-s">"user"</span>, question)]})[<span class="t-s">"messages"</span>])</span>
+<span class="l">    exact += got == expected                                   <span class="t-c"># the whole path matches</span></span>
+<span class="l">    tool_hits += <span class="t-b">sum</span>(<span class="t-n">1</span> <span class="t-k">for</span> step <span class="t-k">in</span> got <span class="t-k">if</span> step <span class="t-k">in</span> expected)    <span class="t-c"># right tool with right arguments</span></span>
+<span class="l">    tool_total += <span class="t-b">len</span>(got)</span>
+<span class="l">    <span class="t-b">print</span>(<span class="t-s">f"{question!r}: {'ok' if got == expected else 'DIFFERENT'} {got}"</span>)</span>
+<span class="l"><span class="t-b">print</span>(<span class="t-s">f"trajectory match {exact}/{len(CASES)}, tool accuracy {tool_hits}/{tool_total}"</span>)</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> With a model that skips the status check, the second case prints <span class="mono">DIFFERENT</span> and the summary reads <span class="mono">trajectory match 1/2, tool accuracy 2/3</span>. The answer text alone would not have shown it.</p>
+        <ul class="ai-list"><li>Add a case where the order must not be cancelled (it has shipped) and expect only the status call.</li><li>Allow either order for independent calls by comparing sorted lists. When is order part of correctness?</li></ul>
+      </article>
     </div>
   </section>
 
   <section aria-labelledby="doneH">
     <h2 id="doneH">Done when</h2>
     <div class="card"><ul class="ai-list"><li>You measure retrieval, answers and citations separately, on a fixed dataset.</li><li>Your gate exits non-zero when a measure falls below its threshold.</li><li>You have seen the gate fail on a deliberate break, and can name the measure that failed.</li><li>You know a judge needs its own tests before its scores mean anything.</li></ul></div>
+  </section>
+
+  <section aria-labelledby="practiseH">
+    <h2 id="practiseH">Practise without help</h2>
+    <div class="card ws-pointer"><p>Solve it on your own: a brief, acceptance tests that run offline, hints you open one at a time, and a reference solution.</p><ul class="ai-list"><li><a href="workshop.html#w11"><b>W11</b> An eval gate for your RAG bot</a></li></ul></div>
   </section>
 
   <section aria-labelledby="cheatH">
@@ -336,6 +382,7 @@
     <h2 id="refH">Reference</h2>
     <div class="ai-refs">
       <div class="card ai-ref"><h3>What to measure, and how to judge the hard cases</h3><div class="ai-cols"><div class="ai-col"><h4>Retrieval</h4><ul><li>Did the right document come back in the top results?</li><li>Fix at chunking or retrieval (AI9, AI11)</li></ul></div><div class="ai-col"><h4>Answer</h4><ul><li>Does the answer contain the fact the sources support?</li><li>Fix at prompts, grading or the model</li></ul></div><div class="ai-col"><h4>Citation</h4><ul><li>Does every citation point at a source that was given?</li><li>Checked by code, as in AI10</li></ul></div></div><ul><li>Measure each stage separately. If the answer is wrong and retrieval missed, the fix is not the prompt.</li><li>Keep the dataset fixed while you change the system, so the scores are comparable.</li><li>Start with 20 to 50 cases from real questions. Add a case every time a bug is found.</li></ul><p>Some answers cannot be checked by a substring: a summary, a tone, a refusal. A model can judge them (LLM-as-judge), but the judge is itself a system you must test against human labels.</p></div>
+      <div class="card ai-ref"><h3>RAG metrics and agent trajectories</h3><ul><li><b>Faithfulness</b>: is every claim in the answer supported by the retrieved context?</li><li><b>Context precision</b>: are the retrieved chunks relevant, with the relevant ones ranked first? <b>Context recall</b>: did retrieval find everything the reference answer needs?</li><li>Libraries such as RAGAS compute these with a judge model. Check the scores against a sample of human labels before you trust them.</li><li>For agents, also score the <b>trajectory</b>: the right tools, with the right arguments, in a sensible order (step 7).</li></ul></div>
     </div>
   </section>
 

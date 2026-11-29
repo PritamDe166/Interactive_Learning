@@ -34,6 +34,7 @@ LESSON = {
                 'Check current quotas, regional availability and model access in the AWS console before you design around them.',
             ]),
         ]),
+    ('Going further on AWS', [('ul', ['Bedrock Knowledge Bases (managed RAG), Guardrails, and AgentCore (managed hosting, memory, gateway and identity for agents you write yourself) are covered in **AI28: Agents on AWS**.'])]),
     ],
     'build_intro': 'Install Docker Desktop (or another container runtime). Use the service from AI22 in its own folder, with `service.py`, `requirements.txt` and the Dockerfile below. Steps 1, 3 and 5 run locally. Steps 2 and 4 need AWS, and say so.',
     'steps': [

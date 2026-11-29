@@ -32,8 +32,8 @@
     font: 400 13.5px/1.7 var(--mono); white-space: pre; tab-size: 4; font-variant-ligatures: none; color: var(--code-ink); background: transparent; }
   .ai-pre:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
   /* Walkthrough diagram: full width on desktop; on phones it keeps a readable size and scrolls sideways. */
-  .ai-story-svg { display: block; width: 100%; height: auto; }
-  @media (max-width: 560px) { .ai-story-scroll { overflow-x: auto; } .ai-story-svg { min-width: 620px; } }
+  .ai-story-svg.diagram { display: block; width: 100%; height: auto; min-width: 0; }
+  @media (max-width: 560px) { .ai-story-scroll { overflow-x: auto; } .ai-story-svg.diagram { min-width: 620px; } }
   /* Try-it labs (tools/ai_lessons/labs.py): controls on the left, the live result on the right. */
   .lab-grid { display: grid; gap: var(--space-md); margin-top: var(--space-md); min-width: 0; }
   @media (min-width: 900px) { .lab-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
@@ -79,6 +79,7 @@
   .ai-step { display: grid; gap: var(--space-sm); min-width: 0; }
   .ai-step h3, .ai-step .do { margin: 0; }
   .ai-list { margin: 0; padding-left: var(--space-md); display: grid; gap: var(--space-3xs); }
+  .ai-list .mono, .ai-step .do .mono, .note .mono { overflow-wrap: anywhere; }
   .ai-guide { display: grid; gap: var(--space-md); min-width: 0; }
   .ai-refs { display: grid; gap: var(--space-sm); min-width: 0; }
   .ai-cols { display: grid; gap: var(--space-sm); min-width: 0; grid-template-columns: minmax(0, 1fr); }
@@ -96,6 +97,7 @@
 <summary>AI pages</summary>
 <nav aria-label="AI pages">
 <a class="wb-road" href="index.html">AI roadmap</a>
+<a class="wb-road" href="workshop.html">Agent workshop</a>
 <details class="wb-g"><summary>Phase 1: LLM foundations</summary><ul>
 <li><a href="llm-fundamentals.html"><span class="t">How LLMs work</span><span class="n">AI1</span></a></li>
 <li><a href="prompting-structured-output.html"><span class="t">Prompting &amp; structured output</span><span class="n">AI2</span></a></li>
@@ -133,6 +135,7 @@
 <li><a href="serving-ai-app.html"><span class="t">Serving an AI app</span><span class="n">AI22</span></a></li>
 <li><a href="cost-latency.html"><span class="t">Cost &amp; latency</span><span class="n">AI23</span></a></li>
 <li><a href="deploying-aws.html"><span class="t">Deploying on AWS</span><span class="n">AI24</span></a></li>
+<li><a href="agents-on-aws.html"><span class="t">Agents on AWS: Bedrock &amp; AgentCore</span><span class="n">AI28</span></a></li>
 <li><a href="ai-system-design-interview.html"><span class="t">AI system design interview</span><span class="n">AI25</span></a></li>
 </ul></details>
 <details class="wb-g"><summary>Phase 8: Build</summary><ul>
@@ -145,7 +148,7 @@
 <li><a href="../aws-cloud-practitioner/index.html">AWS<span class="n">100</span></a></li>
 <li><a href="../python-fundamentals/index.html">Python<span class="n">20</span></a></li>
 <li><a href="index.html">Angular<span class="n">15</span></a></li>
-<li><a href="index.html" aria-current="true">AI<span class="n">27</span></a></li></ul></nav>
+<li><a href="index.html" aria-current="true">AI<span class="n">28</span></a></li></ul></nav>
 </aside>
 <!-- shell:end -->
 
@@ -356,12 +359,61 @@
         <p class="note"><b>You should see.</b> The first line prints <span class="mono">False</span>: the trim removed the name. The second prints <span class="mono">True</span>: the fact survives every trim.</p>
         <ul class="ai-list"><li>Explain in one sentence why the fact works where the message did not.</li><li>Decide what a good fact looks like, and write it in one line of your own notes.</li></ul>
       </article>
+      <article class="card ai-step">
+        <h3>Step 7: The same memory with LangChain</h3>
+        <p class="do">Steps 1 to 5 built memory by hand so you can see it. In LangChain 1.x the same three pieces are parameters of <span class="mono">create_agent</span>: a <b>checkpointer</b> saves the conversation per <span class="mono">thread_id</span>, <b>summarisation middleware</b> shrinks old turns, and a <b>store</b> keeps long-term facts that tools read through <span class="mono">runtime</span>.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-k">from</span> dataclasses <span class="t-k">import</span> dataclass</span>
+<span class="l"><span class="t-k">from</span> langchain.agents <span class="t-k">import</span> create_agent</span>
+<span class="l"><span class="t-k">from</span> langchain.agents.middleware <span class="t-k">import</span> SummarizationMiddleware</span>
+<span class="l"><span class="t-k">from</span> langchain.tools <span class="t-k">import</span> tool, ToolRuntime</span>
+<span class="l"><span class="t-k">from</span> langgraph.checkpoint.memory <span class="t-k">import</span> InMemorySaver</span>
+<span class="l"><span class="t-k">from</span> langgraph.store.memory <span class="t-k">import</span> InMemoryStore</span>
+<span class="l"></span>
+<span class="l">store = <span class="t-f">InMemoryStore</span>()                        <span class="t-c"># long-term: facts by key, shared by every conversation</span></span>
+<span class="l">store.<span class="t-f">put</span>((<span class="t-s">"users"</span>, <span class="t-s">"u-17"</span>), <span class="t-s">"plan"</span>, {<span class="t-s">"value"</span>: <span class="t-s">"Gold"</span>})</span>
+<span class="l"></span>
+<span class="l"><span class="t-d">@dataclass</span></span>
+<span class="l"><span class="t-k">class</span> <span class="t-f">Context</span>:</span>
+<span class="l">    user_id: <span class="t-b">str</span>                               <span class="t-c"># who is asking; passed in on every call</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-d">@tool</span></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">get_user_fact</span>(key: <span class="t-b">str</span>, runtime: ToolRuntime) -&gt; <span class="t-b">str</span>:</span>
+<span class="l">    <span class="t-s">"""Read a saved fact about the current user, such as their plan."""</span></span>
+<span class="l">    item = runtime.store.<span class="t-f">get</span>((<span class="t-s">"users"</span>, runtime.context.user_id), key)</span>
+<span class="l">    <span class="t-k">return</span> item.value[<span class="t-s">"value"</span>] <span class="t-k">if</span> item <span class="t-k">else</span> <span class="t-s">"unknown"</span></span>
+<span class="l"></span>
+<span class="l">agent = <span class="t-f">create_agent</span>(</span>
+<span class="l">    model=<span class="t-s">"anthropic:your-model-name"</span>,</span>
+<span class="l">    tools=[get_user_fact],</span>
+<span class="l">    system_prompt=<span class="t-s">"You are a support assistant."</span>,</span>
+<span class="l">    checkpointer=<span class="t-f">InMemorySaver</span>(),              <span class="t-c"># short-term: the conversation, saved per thread_id</span></span>
+<span class="l">    store=store,</span>
+<span class="l">    context_schema=Context,</span>
+<span class="l">    middleware=[<span class="t-f">SummarizationMiddleware</span>(</span>
+<span class="l">        model=<span class="t-s">"anthropic:your-small-model"</span>,    <span class="t-c"># a cheap model writes the summaries</span></span>
+<span class="l">        trigger=(<span class="t-s">"messages"</span>, <span class="t-n">8</span>),               <span class="t-c"># summarise once 8 messages pile up</span></span>
+<span class="l">        keep=(<span class="t-s">"messages"</span>, <span class="t-n">4</span>),                  <span class="t-c"># keep the newest 4 word for word</span></span>
+<span class="l">    )],</span>
+<span class="l">)</span>
+<span class="l"></span>
+<span class="l">config = {<span class="t-s">"configurable"</span>: {<span class="t-s">"thread_id"</span>: <span class="t-s">"chat-1"</span>}}       <span class="t-c"># one thread per conversation</span></span>
+<span class="l">reply = agent.<span class="t-f">invoke</span>({<span class="t-s">"messages"</span>: [{<span class="t-s">"role"</span>: <span class="t-s">"user"</span>, <span class="t-s">"content"</span>: <span class="t-s">"Which plan am I on?"</span>}]},</span>
+<span class="l">                     config, context=<span class="t-f">Context</span>(user_id=<span class="t-s">"u-17"</span>))</span>
+<span class="l"><span class="t-b">print</span>(reply[<span class="t-s">"messages"</span>][-<span class="t-n">1</span>].content)</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> The agent calls <span class="mono">get_user_fact</span>, the store returns Gold, and it answers. Ask more questions on <span class="mono">chat-1</span>: once 8 messages pile up, the oldest are replaced by one summary message and the newest 4 stay word for word. A new <span class="mono">thread_id</span> starts empty, but the store still knows the plan. A Pydantic warning about <span class="mono">context</span> may appear; it comes from inside LangGraph and is harmless.</p>
+        <ul class="ai-list"><li>Map each parameter to your hand-written step: checkpointer (step 1), middleware (steps 2 and 3), store (step 4).</li><li>Swap <span class="mono">InMemorySaver</span> for a database checkpointer (for example the Postgres one) and explain what that buys you after a restart.</li></ul>
+      </article>
     </div>
   </section>
 
   <section aria-labelledby="doneH">
     <h2 id="doneH">Done when</h2>
     <div class="card"><ul class="ai-list"><li>You can explain the difference between the conversation store and the facts store.</li><li>Your trim keeps the system message and never exceeds the budget. Your self-checks pass.</li><li>Your facts store refuses secrets in code, and you have tested the refusal.</li><li>You have seen a fact survive a trim that dropped the message it came from.</li></ul></div>
+  </section>
+
+  <section aria-labelledby="practiseH">
+    <h2 id="practiseH">Practise without help</h2>
+    <div class="card ws-pointer"><p>Solve it on your own: a brief, acceptance tests that run offline, hints you open one at a time, and a reference solution.</p><ul class="ai-list"><li><a href="workshop.html#w3"><b>W3</b> A support bot that remembers the right things</a></li></ul></div>
   </section>
 
   <section aria-labelledby="cheatH">
@@ -398,7 +450,7 @@
     </div>
   </section>
 
-  <footer>Built for the Notion AI tracker, AI6 “Memory”. Memory patterns follow standard chat-history and summarisation practice. LangGraph’s checkpointers (AI12) persist the whole state between turns, which is the production version of step 1.</footer>
+  <footer>Memory patterns follow standard chat-history and summarisation practice. LangChain 1.x middleware, checkpointers and stores (step 7) are the production version; tested with langchain 1.5 and langgraph 1.2 using a scripted model. LangGraph’s checkpointers (AI12) persist the whole state between turns, which is the production version of step 1.</footer>
 </div>
 
 <script>

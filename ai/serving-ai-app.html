@@ -32,8 +32,8 @@
     font: 400 13.5px/1.7 var(--mono); white-space: pre; tab-size: 4; font-variant-ligatures: none; color: var(--code-ink); background: transparent; }
   .ai-pre:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
   /* Walkthrough diagram: full width on desktop; on phones it keeps a readable size and scrolls sideways. */
-  .ai-story-svg { display: block; width: 100%; height: auto; }
-  @media (max-width: 560px) { .ai-story-scroll { overflow-x: auto; } .ai-story-svg { min-width: 620px; } }
+  .ai-story-svg.diagram { display: block; width: 100%; height: auto; min-width: 0; }
+  @media (max-width: 560px) { .ai-story-scroll { overflow-x: auto; } .ai-story-svg.diagram { min-width: 620px; } }
   /* Try-it labs (tools/ai_lessons/labs.py): controls on the left, the live result on the right. */
   .lab-grid { display: grid; gap: var(--space-md); margin-top: var(--space-md); min-width: 0; }
   @media (min-width: 900px) { .lab-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
@@ -79,6 +79,7 @@
   .ai-step { display: grid; gap: var(--space-sm); min-width: 0; }
   .ai-step h3, .ai-step .do { margin: 0; }
   .ai-list { margin: 0; padding-left: var(--space-md); display: grid; gap: var(--space-3xs); }
+  .ai-list .mono, .ai-step .do .mono, .note .mono { overflow-wrap: anywhere; }
   .ai-guide { display: grid; gap: var(--space-md); min-width: 0; }
   .ai-refs { display: grid; gap: var(--space-sm); min-width: 0; }
   .ai-cols { display: grid; gap: var(--space-sm); min-width: 0; grid-template-columns: minmax(0, 1fr); }
@@ -96,6 +97,7 @@
 <summary>AI pages</summary>
 <nav aria-label="AI pages">
 <a class="wb-road" href="index.html">AI roadmap</a>
+<a class="wb-road" href="workshop.html">Agent workshop</a>
 <details class="wb-g"><summary>Phase 1: LLM foundations</summary><ul>
 <li><a href="llm-fundamentals.html"><span class="t">How LLMs work</span><span class="n">AI1</span></a></li>
 <li><a href="prompting-structured-output.html"><span class="t">Prompting &amp; structured output</span><span class="n">AI2</span></a></li>
@@ -133,6 +135,7 @@
 <li><a href="serving-ai-app.html" aria-current="page"><span class="t">Serving an AI app</span><span class="n">AI22</span></a></li>
 <li><a href="cost-latency.html"><span class="t">Cost &amp; latency</span><span class="n">AI23</span></a></li>
 <li><a href="deploying-aws.html"><span class="t">Deploying on AWS</span><span class="n">AI24</span></a></li>
+<li><a href="agents-on-aws.html"><span class="t">Agents on AWS: Bedrock &amp; AgentCore</span><span class="n">AI28</span></a></li>
 <li><a href="ai-system-design-interview.html"><span class="t">AI system design interview</span><span class="n">AI25</span></a></li>
 </ul></details>
 <details class="wb-g"><summary>Phase 8: Build</summary><ul>
@@ -145,7 +148,7 @@
 <li><a href="../aws-cloud-practitioner/index.html">AWS<span class="n">100</span></a></li>
 <li><a href="../python-fundamentals/index.html">Python<span class="n">20</span></a></li>
 <li><a href="index.html">Angular<span class="n">15</span></a></li>
-<li><a href="index.html" aria-current="true">AI<span class="n">27</span></a></li></ul></nav>
+<li><a href="index.html" aria-current="true">AI<span class="n">28</span></a></li></ul></nav>
 </aside>
 <!-- shell:end -->
 
@@ -288,12 +291,54 @@
         <p class="note"><b>You should see.</b> You can draw the flow: submit, get an id, poll, receive the result. Each arrow is a separate request.</p>
         <ul class="ai-list"><li>Write the three endpoints for a report: submit, status, and result. Name the status values a job can have.</li></ul>
       </article>
+      <article class="card ai-step">
+        <h3>Step 7: A semantic cache</h3>
+        <p class="do">Store each answered question with its embedding; before calling the model, look for a stored question similar enough to reuse. The threshold decides between missed savings and wrong answers. The stand-in embedding counts words so it runs offline; use a real embedding model in practice.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-k">import</span> math, re</span>
+<span class="l"><span class="t-k">from</span> collections <span class="t-k">import</span> Counter</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">embed</span>(text: <span class="t-b">str</span>) -&gt; Counter:</span>
+<span class="l">    <span class="t-s">"""Stand-in embedding so this runs offline; use your embedding model (AI8) in practice."""</span></span>
+<span class="l">    <span class="t-k">return</span> <span class="t-f">Counter</span>(re.<span class="t-f">findall</span>(<span class="t-s">r"[a-z]+"</span>, text.<span class="t-f">lower</span>()))</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">cosine</span>(a, b) -&gt; <span class="t-b">float</span>:</span>
+<span class="l">    dot = <span class="t-b">sum</span>(a[w] * b[w] <span class="t-k">for</span> w <span class="t-k">in</span> a)</span>
+<span class="l">    <span class="t-k">return</span> dot / (math.<span class="t-f">sqrt</span>(<span class="t-b">sum</span>(v * v <span class="t-k">for</span> v <span class="t-k">in</span> a.<span class="t-f">values</span>())) * math.<span class="t-f">sqrt</span>(<span class="t-b">sum</span>(v * v <span class="t-k">for</span> v <span class="t-k">in</span> b.<span class="t-f">values</span>())) <span class="t-k">or</span> <span class="t-n">1</span>)</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">class</span> <span class="t-f">SemanticCache</span>:</span>
+<span class="l">    <span class="t-s">"""Return a stored answer when a new question means the same as an old one."""</span></span>
+<span class="l">    <span class="t-k">def</span> <span class="t-f">__init__</span>(<span class="t-b">self</span>, threshold: <span class="t-b">float</span> = <span class="t-n">0.75</span>):</span>
+<span class="l">        <span class="t-b">self</span>.threshold, <span class="t-b">self</span>.entries = threshold, []          <span class="t-c"># [(vector, question, answer)]</span></span>
+<span class="l"></span>
+<span class="l">    <span class="t-k">def</span> <span class="t-f">get</span>(<span class="t-b">self</span>, question: <span class="t-b">str</span>):</span>
+<span class="l">        q = <span class="t-f">embed</span>(question)</span>
+<span class="l">        best = <span class="t-b">max</span>(<span class="t-b">self</span>.entries, key=<span class="t-k">lambda</span> e: <span class="t-f">cosine</span>(q, e[<span class="t-n">0</span>]), default=<span class="t-b">None</span>)</span>
+<span class="l">        <span class="t-k">if</span> best <span class="t-k">and</span> <span class="t-f">cosine</span>(q, best[<span class="t-n">0</span>]) &gt;= <span class="t-b">self</span>.threshold:</span>
+<span class="l">            <span class="t-k">return</span> best[<span class="t-n">2</span>], best[<span class="t-n">1</span>]</span>
+<span class="l">        <span class="t-k">return</span> <span class="t-b">None</span></span>
+<span class="l"></span>
+<span class="l">    <span class="t-k">def</span> <span class="t-f">put</span>(<span class="t-b">self</span>, question: <span class="t-b">str</span>, answer: <span class="t-b">str</span>):</span>
+<span class="l">        <span class="t-b">self</span>.entries.<span class="t-f">append</span>((<span class="t-f">embed</span>(question), question, answer))</span>
+<span class="l"></span>
+<span class="l">cache = <span class="t-f">SemanticCache</span>()</span>
+<span class="l">cache.<span class="t-f">put</span>(<span class="t-s">"How long do refunds take?"</span>, <span class="t-s">"Refunds take 5 working days."</span>)</span>
+<span class="l"><span class="t-k">for</span> q <span class="t-k">in</span> [<span class="t-s">"how long do refunds take"</span>, <span class="t-s">"How long does a refund take?"</span>, <span class="t-s">"How long does shipping take?"</span>]:</span>
+<span class="l">    hit = cache.<span class="t-f">get</span>(q)</span>
+<span class="l">    <span class="t-b">print</span>(<span class="t-s">f"{q!r}: {'HIT ' + repr(hit[1]) if hit else 'miss, call the model'}"</span>)</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> The same question with different case is a hit. “How long does a refund take?” is a miss: word counts cannot see that refund and refunds mean the same, which a real embedding model would. The shipping question is a miss, as it should be.</p>
+        <ul class="ai-list"><li>Lower the threshold to 0.55 and run again. The shipping question now gets the refund answer: a wrong answer served fast is worse than a slow right one.</li><li>Swap <span class="mono">embed</span> for a real embedding model and find a threshold that catches the paraphrase without the false hit.</li></ul>
+      </article>
     </div>
   </section>
 
   <section aria-labelledby="doneH">
     <h2 id="doneH">Done when</h2>
     <div class="card"><ul class="ai-list"><li>Your service rejects bad input before any model call.</li><li>You have streamed an answer and seen it arrive in pieces.</li><li>You have seen a client hit the limit and get a 429.</li><li>You have seen a timeout return a 504, and can say how to choose the timeout.</li><li>You can explain why a blocking call in an async endpoint hurts every request.</li></ul></div>
+  </section>
+
+  <section aria-labelledby="practiseH">
+    <h2 id="practiseH">Practise without help</h2>
+    <div class="card ws-pointer"><p>Solve it on your own: a brief, acceptance tests that run offline, hints you open one at a time, and a reference solution.</p><ul class="ai-list"><li><a href="workshop.html#w12"><b>W12</b> A cost-capped router with fallback</a></li></ul></div>
   </section>
 
   <section aria-labelledby="cheatH">
@@ -311,6 +356,7 @@
     <h2 id="refH">Reference</h2>
     <div class="ai-refs">
       <div class="card ai-ref"><h3>Why each habit exists</h3><div class="ai-cols"><div class="ai-col"><h4>Validate and limit</h4><ul><li>Bad or huge input costs money before it fails</li><li>One client can use the whole budget without a limit</li></ul></div><div class="ai-col"><h4>Stream and time out</h4><ul><li>Streaming shows the first words early, which feels faster</li><li>A call without a deadline holds a connection and a worker</li></ul></div></div><ul><li>Keep the model call async. A blocking call inside an async endpoint stops every other request on that worker.</li><li>A long job (a report, a batch) should not hold an HTTP request. Accept it, return a job id, and let the client poll (step 6).</li></ul><div class="ai-cols"><div class="ai-col"><h4>In the web layer</h4><ul><li>Request models and status codes</li><li>Streaming responses</li></ul></div><div class="ai-col"><h4>In the model client</h4><ul><li>A deadline on every call</li><li>Async calls, or threads for a blocking SDK</li></ul></div><div class="ai-col"><h4>In shared infrastructure</h4><ul><li>Rate-limit counts that every instance sees</li><li>A queue for work that takes minutes</li></ul></div></div></div>
+      <div class="card ai-ref"><h3>Semantic caching, and the .NET version</h3><ul><li>An exact cache only helps when the same text repeats. A <b>semantic cache</b> embeds the question and returns a stored answer when an earlier question means the same thing (step 7). In Redis, vector search does the lookup; RedisVL ships a ready-made semantic cache.</li><li>Only cache answers that do not depend on the user or on fresh data, and set a TTL.</li><li>The same endpoint in ASP.NET Core, streaming with server-sent events, is in AI18 step 2.</li></ul></div>
     </div>
   </section>
 
