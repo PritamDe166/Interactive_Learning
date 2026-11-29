@@ -1,0 +1,449 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="../assets/img/logo.svg?v=1" type="image/svg+xml">
+<title>How LLMs work</title>
+<meta name="description" content="What a large language model actually does, from an agent builder&#x27;s point of view: tokens, the context window, next-token prediction, temperature and model trade-offs.">
+<link rel="stylesheet" href="../assets/css/theme.css?v=20261122">
+<link rel="stylesheet" href="../assets/css/base.css?v=20261122">
+<link rel="stylesheet" href="../assets/css/explainer.css?v=20261122">
+<script src="../assets/js/theme.js?v=20261122"></script>
+<script src="../assets/js/explainer-kit.js?v=20261122"></script>
+<style>
+  /* Code panel: an editor-style block on the near-black field, in both themes. */
+  :root { --code-panel: var(--color-field); --code-bar: oklch(23.5% 0.011 265); --code-rule: oklch(100% 0 0 / 0.1);
+    --code-ink: oklch(93% 0.006 265); --code-muted: oklch(66% 0.014 265); --code-kw: oklch(76% 0.13 264);
+    --code-str: oklch(87% 0.14 120); --code-num: oklch(81% 0.12 65); --code-fn: oklch(84% 0.09 205); --code-var: oklch(80% 0.1 330); }
+  :root[data-theme="dark"] { --code-panel: oklch(12.5% 0.008 265); --code-bar: oklch(17% 0.01 265); --code-rule: oklch(100% 0 0 / 0.12); }
+  .ai-code { margin: 0; min-width: 0; background: var(--code-panel); color: var(--code-ink); box-shadow: inset 0 0 0 1px var(--code-rule); }
+  .ai-code-bar { display: flex; align-items: center; gap: var(--space-sm); min-height: 44px; padding: 0 var(--space-2xs) 0 var(--space-md);
+    background: var(--code-bar); border-bottom: 1px solid var(--code-rule); font: 500 var(--text-xs)/1.2 var(--font-body); }
+  .ai-code-file { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); font-weight: 500; color: var(--code-ink); }
+  .ai-code-lang { color: var(--code-muted); white-space: nowrap; }
+  .ai-copy { margin-left: auto; display: inline-flex; align-items: center; gap: var(--space-xs); min-height: 36px; padding: 0 var(--space-sm);
+    font: 500 var(--text-xs)/1 var(--font-body); color: var(--code-ink); background: transparent; border: 0; border-radius: 0;
+    box-shadow: inset 0 0 0 1px var(--code-rule); cursor: pointer; transition: box-shadow var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out); }
+  .ai-copy:hover { box-shadow: inset 0 0 0 1px var(--code-muted); }
+  .ai-copy:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+  .ai-copy.is-done { color: var(--code-str); box-shadow: inset 0 0 0 1px var(--code-str); }
+  .ai-pre { margin: 0; padding: var(--space-md) var(--space-md) var(--space-md) var(--space-md); overflow-x: auto; max-width: 100%;
+    font: 400 13.5px/1.7 var(--mono); white-space: pre; tab-size: 4; font-variant-ligatures: none; color: var(--code-ink); background: transparent; }
+  .ai-pre:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+  /* Walkthrough diagram: full width on desktop; on phones it keeps a readable size and scrolls sideways. */
+  .ai-story-svg { display: block; width: 100%; height: auto; }
+  @media (max-width: 560px) { .ai-story-scroll { overflow-x: auto; } .ai-story-svg { min-width: 620px; } }
+  /* Try-it labs (tools/ai_lessons/labs.py): controls on the left, the live result on the right. */
+  .lab-grid { display: grid; gap: var(--space-md); margin-top: var(--space-md); min-width: 0; }
+  @media (min-width: 900px) { .lab-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+  .lab-in { display: grid; gap: var(--space-sm); align-content: start; min-width: 0; }
+  .lab-ctl { min-width: 0; }
+  .lab-ctl label, .lab-lab { display: flex; justify-content: space-between; gap: var(--space-xs); margin: 0 0 var(--space-3xs); font-size: 14px; color: var(--fg-soft); }
+  .lab-ctl output { font-family: var(--mono); font-size: 13px; color: var(--fg); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .lab-range { width: 100%; min-height: 32px; accent-color: var(--accent-text); }
+  .lab-range:focus-visible, .lab-check input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+  .lab-seg { justify-content: flex-start; margin: 0; }
+  .lab-check { display: flex; gap: var(--space-xs); align-items: flex-start; min-height: 32px; font-size: 14px; color: var(--fg-soft); cursor: pointer; }
+  .lab-check input { width: 18px; height: 18px; margin: var(--space-3xs) 0 0; flex: none; accent-color: var(--accent-text); }
+  .lab-out { min-width: 0; display: grid; gap: var(--space-xs); align-content: start; padding-top: var(--space-sm); border-top: 2px solid var(--line); }
+  @media (min-width: 900px) { .lab-out { padding: 0 0 0 var(--space-md); border-top: 0; border-left: 2px solid var(--line); } }
+  .lab-head { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.3; color: var(--fg); font-variant-numeric: tabular-nums; }
+  .lab-head.ok { color: var(--good-text); } .lab-head.bad { color: var(--bad-text); }
+  .lab-rows { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-3xs) var(--space-sm); margin: 0; font-size: 14px; }
+  .lab-rows dt { color: var(--muted); min-width: 0; } .lab-rows dd { margin: 0; text-align: right; font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  .lab-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2xs); }
+  .lab-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-3xs) var(--space-xs); font-size: 13.5px; }
+  .lab-bar .w { min-width: 0; overflow-wrap: anywhere; color: var(--fg-soft); }
+  .lab-bar .x { font-family: var(--mono); font-size: 12.5px; color: var(--fg); font-variant-numeric: tabular-nums; }
+  .lab-bar .track { grid-column: 1 / -1; height: 10px; background: var(--panel-2); }
+  .lab-bar .track i { display: block; height: 100%; background: var(--accent-text); transform-origin: left; transform: scaleX(var(--p, 0)); transition: transform 200ms ease-out; }
+  .lab-bar.ok .track i { background: var(--good-text); } .lab-bar.bad .track i { background: var(--red); }
+  .lab-rows:empty, .lab-bars:empty, .lab-checks:empty { display: none; }
+  .lab-checks li { font-family: var(--font-body, inherit); font-size: 14px; }
+  @media (prefers-reduced-motion: reduce) { .lab-bar .track i { transition: none; } }
+  .ai-pre code { font: inherit; color: inherit; background: none; padding: 0; border: 0; border-radius: 0; counter-reset: ln; }
+  .ai-code.is-numbered .ai-pre { padding-left: var(--space-xs); }
+  .ai-code.is-numbered .l::before { counter-increment: ln; content: counter(ln); display: inline-block; width: 3ch; margin-right: var(--space-md);
+    text-align: right; color: var(--code-muted); opacity: 0.7; user-select: none; -webkit-user-select: none; }
+  .ai-pre .t-c { color: var(--code-muted); }
+  .ai-pre .t-s { color: var(--code-str); }
+  .ai-pre .t-n, .ai-pre .t-b { color: var(--code-num); }
+  .ai-pre .t-k { color: var(--code-kw); font-weight: 500; }
+  .ai-pre .t-f { color: var(--code-fn); }
+  .ai-pre .t-d { color: var(--code-kw); }
+  .ai-pre .t-v { color: var(--code-var); }
+  .ai-pre ::selection { background: var(--color-mark); color: var(--color-mark-ink); }
+  @media (max-width: 560px) { .ai-pre { font-size: 12.5px; padding: var(--space-sm); } .ai-code-bar { padding-left: var(--space-sm); } }
+  @media (prefers-reduced-motion: reduce) { .ai-copy { transition: none; } }
+  .ai-step { display: grid; gap: var(--space-sm); min-width: 0; }
+  .ai-step h3, .ai-step .do { margin: 0; }
+  .ai-list { margin: 0; padding-left: var(--space-md); display: grid; gap: var(--space-3xs); }
+  .ai-guide { display: grid; gap: var(--space-md); min-width: 0; }
+  .ai-refs { display: grid; gap: var(--space-sm); min-width: 0; }
+  .ai-cols { display: grid; gap: var(--space-sm); min-width: 0; grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 760px) { .ai-cols { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); } }
+  .ai-col { min-width: 0; padding-top: var(--space-xs); border-top: 2px solid var(--line); }
+  .ai-col h4 { margin: 0 0 var(--space-2xs); }
+  .ai-build { display: grid; gap: var(--space-sm); min-width: 0; }
+  .ai-build ol { padding-left: var(--space-md); margin: 0; display: grid; gap: var(--space-xs); }
+  .ai-build li { min-width: 0; overflow-wrap: anywhere; }
+  .ai-done { border: 1px solid currentColor; padding: var(--space-sm) var(--space-md); }
+  .ai-done ul { margin: var(--space-xs) 0 0; padding-left: var(--space-md); }
+  .ai-done li { margin-bottom: var(--space-3xs); }
+  .ai-pre { white-space: pre; overflow-x: auto; max-width: 100%; border: 1px solid currentColor; padding: var(--space-sm); font-size: 14px; line-height: 1.5; margin: 0; }
+  .ai-pre:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+  .ai-grid { display: grid; gap: var(--space-sm); min-width: 0; }
+  @media (min-width: 900px) { .ai-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+  .ai-field { width: 100%; min-height: 7.5rem; font: inherit; color: inherit; background: transparent; border: 1px solid currentColor; padding: var(--space-xs); box-sizing: border-box; border-radius: 0; resize: vertical; }
+  .ai-field:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+  .ai-meter { height: 14px; border: 1px solid currentColor; margin: var(--space-2xs) 0; min-width: 0; }
+  .ai-meter > i { display: block; height: 100%; width: 100%; background: currentColor; transform-origin: left; transform: scaleX(var(--p, 0)); transition: transform 220ms ease-out; }
+  .ai-readout { font-variant-numeric: tabular-nums; margin: 0; }
+  .ai-readout.over { font-weight: 600; }
+  .ai-bars { display: grid; gap: var(--space-3xs); margin: 0; padding: 0; list-style: none; min-width: 0; }
+  .ai-bar { display: grid; grid-template-columns: minmax(0, 7rem) minmax(0, 1fr) 3.5rem; gap: var(--space-xs); align-items: center; font-variant-numeric: tabular-nums; }
+  .ai-bar .w { overflow-wrap: anywhere; }
+  .ai-bar .track { height: 14px; min-width: 0; border: 1px solid currentColor; }
+  .ai-bar .fill { display: block; height: 100%; width: 100%; background: currentColor; transform-origin: left; transform: scaleX(var(--p, 0)); transition: transform 220ms ease-out; }
+  .ai-bar.top .w { font-weight: 600; }
+  .ai-range { width: 100%; }
+  .ai-range:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+  @media (prefers-reduced-motion: reduce) { .ai-meter > i, .ai-bar .fill { transition: none; } }
+  .ai-hero-fig { width: 100%; height: auto; margin-top: var(--space-md); color: inherit; }
+  .ai-hero-fig text { fill: currentColor; font-size: 16px; text-anchor: middle; }
+  .ai-hero-fig rect { fill: none; stroke: currentColor; stroke-width: 1.5; }
+  .ai-hero-fig path { fill: none; stroke: currentColor; stroke-width: 1.5; }
+
+</style>
+</head>
+<body class="wb">
+<!-- shell:start -->
+<aside class="wb-side" aria-label="Site">
+<a class="wb-mark" href="../index.html" aria-label="See How It Works, home"><span>See How</span><span>It Works</span></a>
+<details class="wb-pages" open data-wb-pages>
+<summary>AI pages</summary>
+<nav aria-label="AI pages">
+<a class="wb-road" href="index.html">AI roadmap</a>
+<details class="wb-g" open><summary>Phase 1: LLM foundations</summary><ul>
+<li><a href="llm-fundamentals.html" aria-current="page"><span class="t">How LLMs work</span><span class="n">AI1</span></a></li>
+<li><a href="prompting-structured-output.html"><span class="t">Prompting &amp; structured output</span><span class="n">AI2</span></a></li>
+<li><a href="calling-models-in-code.html"><span class="t">Calling models in code</span><span class="n">AI3</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 2: Agents with LangChain</summary><ul>
+<li><a href="tools-function-calling.html"><span class="t">Tools &amp; function calling</span><span class="n">AI4</span></a></li>
+<li><a href="agent-loop.html"><span class="t">The agent loop</span><span class="n">AI5</span></a></li>
+<li><a href="memory.html"><span class="t">Memory</span><span class="n">AI6</span></a></li>
+<li><a href="context-engineering.html"><span class="t">Context engineering</span><span class="n">AI7</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 3: RAG</summary><ul>
+<li><a href="embeddings-vector-stores.html"><span class="t">Embeddings &amp; vector stores</span><span class="n">AI8</span></a></li>
+<li><a href="ingestion-chunking.html"><span class="t">Ingestion &amp; chunking</span><span class="n">AI9</span></a></li>
+<li><a href="basic-rag-chain.html"><span class="t">Basic RAG chain</span><span class="n">AI10</span></a></li>
+<li><a href="advanced-retrieval.html"><span class="t">Advanced retrieval</span><span class="n">AI11</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 4: Orchestration with LangGraph</summary><ul>
+<li><a href="langgraph-basics.html"><span class="t">LangGraph basics</span><span class="n">AI12</span></a></li>
+<li><a href="agent-design-patterns.html"><span class="t">Agent design patterns</span><span class="n">AI13</span></a></li>
+<li><a href="human-in-the-loop.html"><span class="t">Human in the loop</span><span class="n">AI14</span></a></li>
+<li><a href="multi-agent-systems.html"><span class="t">Multi-agent systems</span><span class="n">AI15</span></a></li>
+<li><a href="agentic-rag.html"><span class="t">Agentic RAG</span><span class="n">AI16</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 5: Tools &amp; integration</summary><ul>
+<li><a href="mcp.html"><span class="t">MCP</span><span class="n">AI17</span></a></li>
+<li><a href="ai-in-dotnet.html"><span class="t">AI in .NET</span><span class="n">AI18</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 6: Safety, evals &amp; observability</summary><ul>
+<li><a href="guardrails-security.html"><span class="t">Guardrails &amp; security</span><span class="n">AI19</span></a></li>
+<li><a href="evaluation.html"><span class="t">Evaluation</span><span class="n">AI20</span></a></li>
+<li><a href="observability.html"><span class="t">Observability</span><span class="n">AI21</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 7: Production &amp; AI system design</summary><ul>
+<li><a href="serving-ai-app.html"><span class="t">Serving an AI app</span><span class="n">AI22</span></a></li>
+<li><a href="cost-latency.html"><span class="t">Cost &amp; latency</span><span class="n">AI23</span></a></li>
+<li><a href="deploying-aws.html"><span class="t">Deploying on AWS</span><span class="n">AI24</span></a></li>
+<li><a href="ai-system-design-interview.html"><span class="t">AI system design interview</span><span class="n">AI25</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 8: Build</summary><ul>
+<li><a href="capstone-python.html"><span class="t">Capstone 1 (Python)</span><span class="n">AI26</span></a></li>
+<li><a href="capstone-portfolio.html"><span class="t">Capstone 2 (portfolio)</span><span class="n">AI27</span></a></li>
+</ul></details>
+</nav></details>
+<nav class="wb-subjects" aria-label="Subjects"><h2>Subjects</h2><ul>
+<li><a href="../system-design/index.html">System Design<span class="n">39</span></a></li>
+<li><a href="../aws-cloud-practitioner/index.html">AWS<span class="n">100</span></a></li>
+<li><a href="../python-fundamentals/index.html">Python<span class="n">20</span></a></li>
+<li><a href="index.html">Angular<span class="n">15</span></a></li>
+<li><a href="index.html" aria-current="true">AI<span class="n">27</span></a></li></ul></nav>
+</aside>
+<!-- shell:end -->
+
+<div class="wrap explainer">
+  <div class="topbar">
+    <a class="wordmark" href="../index.html" aria-label="See How It Works, home"><span>See How</span><span>It Works</span></a>
+    <a class="back" href="index.html">Back to AI roadmap</a>
+    <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch theme"></button>
+  </div>
+
+  <header>
+    <p class="crumbs">AI1, Phase 1: LLM foundations</p>
+    <h1>How LLMs work</h1>
+    <ul class="lede"><li>A model reads <b>tokens</b>, not words, and predicts <b>one next token at a time</b>. An agent is that loop with tools added.</li><li>Everything the model can use must fit in its <b>context window</b>: your instructions, the conversation, tool results and its own answer.</li><li><b>Sampling</b> decides how the next token is picked. Temperature trades predictable for varied.</li></ul>
+  </header>
+
+  <section aria-labelledby="storyH">
+    <h2 class="stage-title" id="storyH">Walkthrough: Tokens, context and sampling</h2>
+    <div class="stage-kind">Use Next ▶ to go one step at a time, or Play all</div>
+    <div class="story" id="story">
+      <div class="scroll ai-story-scroll"><svg class="diagram nf-canvas ai-story-svg" id="storySvg" viewBox="0 0 760 370" role="img" aria-label="Tokens, context and sampling"></svg></div>
+    </div>
+  </section>
+
+  <h2 class="part-title">Try it yourself</h2>
+  <p class="sub">Experiment first, then build the piece yourself, step by step.</p>
+
+  <!-- 2. Context window -->
+  <section aria-labelledby="ctxH">
+    <h2 class="stage-title" id="ctxH">1. Does it fit in the window?</h2>
+    <div class="stage-kind">Type or paste text. The meter estimates tokens against the window you pick.</div>
+    <div class="ai-grid">
+      <div>
+        <label for="ctxText" class="label">Text your agent would send</label>
+        <textarea class="ai-field" id="ctxText" spellcheck="false">You are a support agent for a clinic. Use the tools to look up the patient, then answer in three short bullet points. Never reveal internal notes.</textarea>
+      </div>
+      <div>
+        <div class="controls" role="group" aria-label="Context window size" id="ctxSeg">
+          <button class="btn" type="button" data-v="8000" aria-pressed="false">8k tokens</button>
+          <button class="btn" type="button" data-v="128000" aria-pressed="true">128k tokens</button>
+          <button class="btn" type="button" data-v="1000000" aria-pressed="false">1M tokens</button>
+        </div>
+        <p class="ai-readout" id="ctxOut" aria-live="polite"></p>
+        <div class="ai-meter" aria-hidden="true"><i id="ctxBar"></i></div>
+        <p class="hint">Estimate only: about four characters per token for English. Real tokenisers differ, so check the count your provider reports. Remember the answer uses the same window.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Temperature -->
+  <section aria-labelledby="tempH">
+    <h2 class="stage-title" id="tempH">2. Pick the next token</h2>
+    <div class="stage-kind">Prompt: “The cat sat on the…” · toy probabilities, not a real model’s</div>
+    <div class="ai-grid">
+      <div>
+        <label for="temp" class="label">Temperature: <b id="tempVal">1.0</b></label>
+        <input class="ai-range" id="temp" type="range" min="0.1" max="2" step="0.1" value="1">
+        <div class="controls">
+          <button class="btn" type="button" id="greedy">Greedy (always the top token)</button>
+        </div>
+        <p class="hint" id="tempWhy"></p>
+      </div>
+      <ul class="ai-bars" id="bars" aria-label="Probability of each next token"></ul>
+    </div>
+    <div class="info-grid">
+      <div class="card facts">
+        <div><div class="label">How it works</div><p>The model scores every possible next token. Probabilities are those scores divided by temperature, then normalised, then one token is sampled from them.</p></div>
+        <div><div class="label k-strength">Low temperature</div><p>Predictable, repeatable. Good for extraction, routing and tool arguments.</p></div>
+        <div><div class="label k-weak">High temperature</div><p>More varied, and more likely to drift off-topic or invent. Keep it low for agents that must be right.</p></div>
+      </div>
+    </div>
+  </section>
+
+
+  <section aria-labelledby="buildH">
+    <h2 class="stage-title" id="buildH">Build it</h2>
+    <div class="stage-kind">Build <span class="mono">budget.py</span> in one file. Each step runs offline, with no API key, and ends with a self-check.</div>
+    <div class="ai-guide">
+      <article class="card ai-step">
+        <h3>Step 1: Estimate tokens</h3>
+        <p class="do">Create <span class="mono">budget.py</span>. The estimate is about four characters per token, rounded up. It is a rule of thumb, not the provider’s real count.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">budget.py</span><span class="ai-code-lang">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="budget.py code"><code><span class="l"><span class="t-k">import</span> math</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">estimate_tokens</span>(text: <span class="t-b">str</span>) -&gt; <span class="t-b">int</span>:</span>
+<span class="l">    <span class="t-c"># Rough rule for English: about four characters per token.</span></span>
+<span class="l">    <span class="t-k">return</span> math.<span class="t-f">ceil</span>(<span class="t-b">len</span>(text) / <span class="t-n">4</span>)</span>
+<span class="l"></span>
+<span class="l"><span class="t-b">print</span>(<span class="t-f">estimate_tokens</span>(<span class="t-s">"Refunds take 5 business days."</span>))</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> A small number, roughly one quarter of the number of characters.</p>
+        <ul class="ai-list"><li>Estimate a paragraph from your own notes. Compare the estimate with the length of the text in characters.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 2: Check a budget</h3>
+        <p class="do">Add <span class="mono">fits(messages, window, reserve)</span>. It sums the tokens of every message and returns True only when the total plus the reserve for the answer fits the window.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-k">def</span> <span class="t-f">fits</span>(messages: <span class="t-b">list</span>[<span class="t-b">dict</span>], window: <span class="t-b">int</span>, reserve: <span class="t-b">int</span>) -&gt; <span class="t-b">bool</span>:</span>
+<span class="l">    used = <span class="t-b">sum</span>(<span class="t-f">estimate_tokens</span>(m[<span class="t-s">"content"</span>]) <span class="t-k">for</span> m <span class="t-k">in</span> messages)</span>
+<span class="l">    <span class="t-k">return</span> used + reserve &lt;= window</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> Nothing prints yet. The function is ready for the self-checks in step 3.</p>
+        <ul class="ai-list"><li>Explain why <span class="mono">reserve</span> is subtracted from the window before the messages are counted.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 3: Self-checks</h3>
+        <p class="do">Add the three checks below. They cover an empty list, a message exactly at the limit, and one token over.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-k">assert</span> <span class="t-f">fits</span>([], window=<span class="t-n">100</span>, reserve=<span class="t-n">10</span>) <span class="t-k">is</span> <span class="t-b">True</span></span>
+<span class="l"><span class="t-k">assert</span> <span class="t-f">fits</span>([{<span class="t-s">"content"</span>: <span class="t-s">"a"</span> * <span class="t-n">40</span>}], window=<span class="t-n">20</span>, reserve=<span class="t-n">10</span>) <span class="t-k">is</span> <span class="t-b">True</span>    <span class="t-c"># 10 + 10 = 20, exactly at the limit</span></span>
+<span class="l"><span class="t-k">assert</span> <span class="t-f">fits</span>([{<span class="t-s">"content"</span>: <span class="t-s">"a"</span> * <span class="t-n">44</span>}], window=<span class="t-n">20</span>, reserve=<span class="t-n">10</span>) <span class="t-k">is</span> <span class="t-b">False</span>   <span class="t-c"># 11 + 10 = 21, one over</span></span>
+<span class="l"><span class="t-b">print</span>(<span class="t-s">"budget checks passed"</span>)</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> <span class="mono">budget checks passed</span>, and no error.</p>
+        <ul class="ai-list"><li>Change the last check to 43 characters. Predict whether it passes, then run it.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 4: Break it on purpose</h3>
+        <p class="do">Build a list of messages with a system rule and two long documents. Shrink the window until <span class="mono">fits</span> returns False, and note the window size where it flips.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l">docs = [{<span class="t-s">"content"</span>: <span class="t-s">"policy text "</span> * <span class="t-n">200</span>}, {<span class="t-s">"content"</span>: <span class="t-s">"faq text "</span> * <span class="t-n">200</span>}]</span>
+<span class="l">rules = [{<span class="t-s">"content"</span>: <span class="t-s">"Answer in one sentence."</span>}]</span>
+<span class="l"><span class="t-k">for</span> window <span class="t-k">in</span> <span class="t-b">range</span>(<span class="t-n">3000</span>, <span class="t-n">0</span>, -<span class="t-n">50</span>):</span>
+<span class="l">    <span class="t-k">if</span> <span class="t-k">not</span> <span class="t-f">fits</span>(rules + docs, window=window, reserve=<span class="t-n">100</span>):</span>
+<span class="l">        <span class="t-b">print</span>(<span class="t-s">"first window that fails:"</span>, window)</span>
+<span class="l">        <span class="t-k">break</span></span></code></pre></figure>
+        <p class="note"><b>You should see.</b> The first window size, going down from 3,000 in steps of 50, where the messages no longer fit. With this text it is around 1,150 tokens.</p>
+        <ul class="ai-list"><li>Decide which message you would trim first, and write down why.</li></ul>
+      </article>
+    </div>
+  </section>
+
+  <section aria-labelledby="doneH">
+    <h2 id="doneH">Done when</h2>
+    <div class="card"><ul class="ai-list"><li>The three self-checks pass.</li><li>You can explain the difference between a token and a word.</li><li>You know the window is shared by instructions, history, tool results and the answer.</li></ul></div>
+  </section>
+
+  <section aria-labelledby="cheatH">
+    <h2 id="cheatH">Cheat-sheet</h2>
+    <ul class="cheat">
+      <li><span class="if">The agent ignores a rule from early in the chat</span><span class="arrow">→</span><span class="then">Check the window: old text may have been cut or pushed out</span></li>
+      <li><span class="if">Two runs of the same prompt give different answers</span><span class="arrow">→</span><span class="then">Sampling. Lower the temperature for steps that must be consistent</span></li>
+      <li><span class="if">The request is too big for the model</span><span class="arrow">→</span><span class="then">Count tokens first; summarise or retrieve instead of pasting everything</span></li>
+      <li><span class="if">Simple steps are slow and costly</span><span class="arrow">→</span><span class="then">Use a smaller, faster model for them; keep the large one for hard reasoning</span></li>
+      <li><span class="if">The model states something false with confidence</span><span class="arrow">→</span><span class="then">It predicts plausible text; give it the facts (tools or retrieval) rather than trusting memory</span></li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="refH">
+    <h2 id="refH">Reference</h2>
+    <div class="ai-refs">
+      <div class="card ai-ref"><h3>What the model does, and what it does not</h3><p>An LLM predicts the next token from the tokens before it. Chat, tools and reasoning are built on that single step.</p><ul><li>Tokens, not words, are what the model counts and bills.</li><li>The context window is the model’s working memory: instructions, history, tool results and the answer all share it.</li><li>Sampling decides how the next token is picked. Low temperature is repeatable; high temperature is varied.</li></ul></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="quizH">
+    <h2 id="quizH">Check yourself</h2>
+    <p class="sub">Answer before you open each card.</p>
+    <div class="quiz">
+      <details><summary>Why does an agent count tokens, not words or characters?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> The model reads and bills in tokens, and its window is measured in tokens. A word can be one token or several, so word counts are only a rough guide.</p></div></details>
+      <details><summary>The window is 128k tokens and the prompt uses 120k. Can the model still answer a long question?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> Probably not well. The answer also needs room in the same window, so the prompt must leave space for the output. Trim history or retrieve less.</p></div></details>
+      <details><summary>Temperature is 0. Is the output guaranteed to be the same every time?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> Close to it, not guaranteed. Provider-side batching and hardware can still change results slightly. Treat low temperature as “more consistent”, not “deterministic”.</p></div></details>
+      <details><summary>Why do agents need tools if the model already “knows” a lot?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> Its knowledge is frozen at training time and it can be wrong. Tools let it fetch current data, run code or act in a system, and the result goes back into the context so the answer is grounded.</p></div></details>
+    </div>
+  </section>
+
+  <footer>Built from the AI tracker, Phase 1 “How LLMs work” (Notion). Concepts follow the usual tokenisation, context-window and sampling descriptions in provider documentation; the probabilities on this page are invented for teaching.</footer>
+</div>
+
+<script>
+  /* ===== Walkthrough: request-path diagram (spec in tools/ai_lessons/diagrams.py) ===== */
+  (function () {
+    const D = {"nodes": {"text": {"x": 70, "y": 170, "icon": "doc", "label": "Your prompt", "sub": "plain text", "kind": "user"}, "tok": {"x": 220, "y": 170, "icon": "layers", "label": "Tokenizer", "sub": "text to tokens", "kind": "mgmt"}, "ids": {"x": 380, "y": 170, "icon": "chip", "label": "Token ids", "sub": "numbers only", "kind": "storage"}, "model": {"x": 540, "y": 170, "icon": "cpu", "label": "Model", "sub": "scores every token", "kind": "compute"}, "pick": {"x": 690, "y": 170, "icon": "bolt", "label": "Sampler", "sub": "temperature", "kind": "mgmt"}}, "links": [{"a": "text", "b": "tok", "label": "", "via": [], "kind": "pub"}, {"a": "tok", "b": "ids", "label": "", "via": [], "kind": "pub"}, {"a": "ids", "b": "model", "label": "", "via": [], "kind": "pub"}, {"a": "model", "b": "pick", "label": "", "via": [], "kind": "pub"}, {"a": "pick", "b": "ids", "label": "append, then repeat", "via": [[690, 50], [380, 50]], "kind": "dash", "at": [535.0, 42.0]}], "steps": [{"title": "Text in", "text": "Your prompt is plain text. Before the model sees it, it is split into tokens, chunks that are often a word or part of one.", "send": [["text", "tok"]], "label": "What is a token?", "tone": "orange", "on": ["text", "tok"], "ok": [], "down": [], "hot": [], "badge": {"tok": "5 tokens"}, "focus": null}, {"title": "Tokens become ids", "text": "Each token maps to a number from a fixed vocabulary. The model never sees letters, only these ids.", "send": [["tok", "ids"]], "label": "ids", "tone": "orange", "on": ["ids"], "ok": [], "down": [], "hot": [], "badge": {"ids": "[9906, 374, …]"}, "focus": null}, {"title": "The model scores", "text": "The whole sequence passes through the network, which scores every possible next token.", "send": [["ids", "model"]], "label": "", "tone": "orange", "on": ["model"], "ok": [], "down": [], "hot": [], "badge": {"model": "mat 53%, floor 24%"}, "focus": null}, {"title": "One is picked", "text": "Sampling picks one token, using temperature, and appends it. The loop repeats until the answer ends.", "send": [["model", "pick", "ids"]], "label": "+1 token", "tone": "orange", "on": ["pick"], "ok": [], "down": [], "hot": [["pick", "ids"]], "badge": {"pick": "picks “mat”"}, "focus": null}]};
+    const svg = Kit.$('storySvg');
+    const net = Kit.net(svg, { nodes: D.nodes, links: D.links });
+    function paint(s) {
+      net.reset();
+      if (s.focus) net.focus(s.focus);
+      s.on.forEach(id => net.state(id, 'on'));
+      s.ok.forEach(id => net.state(id, 'ok'));
+      s.down.forEach(id => net.state(id, 'down'));
+      s.hot.forEach(h => net.link(h[0], h[1], 'hot'));
+      for (const id in s.badge) net.badge(id, s.badge[id]);
+      const ids = s.on.concat(s.ok);                       /* narrow screens scroll sideways: keep the lit tiles in view */
+      const box = svg.parentElement;
+      if (ids.length && box.scrollWidth > box.clientWidth + 4) {
+        const k = svg.clientWidth / svg.viewBox.baseVal.width;
+        const x = ids.reduce((t, id) => t + D.nodes[id].x, 0) / ids.length * k;
+        box.scrollTo({ left: Math.max(0, x - box.clientWidth / 2), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      }
+    }
+    Kit.story({
+      root: Kit.$('story'),
+      show(i) { paint(D.steps[i]); },
+      steps: D.steps.map(s => ({
+        title: s.title, text: s.text,
+        play: s.send.length ? async run => {
+          net.reset();
+          if (s.focus) net.focus(s.focus);
+          for (const r of s.send) await net.send(r, { run, label: s.label, tone: s.tone });
+        } : undefined
+      }))
+    });
+  })();
+  /* ===== Context window meter ===== */
+  (function () {
+    const $ = id => document.getElementById(id);
+    let limit = 128000;
+    const fmt = n => Kit.fmt(n);
+    function draw() {
+      const tokens = Math.ceil($('ctxText').value.length / 4);
+      const pct = Math.min(100, (tokens / limit) * 100);
+      $('ctxBar').style.setProperty('--p', (pct / 100).toFixed(4));
+      const left = limit - tokens;
+      const over = left < 0;
+      $('ctxOut').classList.toggle('over', over);
+      $('ctxOut').textContent = over
+        ? `≈ ${fmt(tokens)} tokens. Over the window by ${fmt(-left)}. Trim it.`
+        : `≈ ${fmt(tokens)} of ${fmt(limit)} tokens used, about ${fmt(left)} left for the answer and tool results.`;
+    }
+    Kit.seg($('ctxSeg'), v => { limit = +v; draw(); });
+    $('ctxText').addEventListener('input', draw);
+    draw();
+  })();
+
+  /* ===== Temperature ===== */
+  (function () {
+    const $ = id => document.getElementById(id);
+    // Toy scores for "The cat sat on the ___" (teaching numbers, not a real model).
+    const TOKENS = [['mat', 3.0], ['floor', 2.2], ['sofa', 1.6], ['roof', 0.9], ['moon', 0.1], ['keyboard', -0.6]];
+    const bars = $('bars');
+    const rows = TOKENS.map(([w]) => {
+      const li = document.createElement('li'); li.className = 'ai-bar';
+      li.innerHTML = `<span class="w">${w}</span><span class="track"><span class="fill"></span></span><span class="p"></span>`;
+      bars.appendChild(li); return li;
+    });
+    function probs(T) {
+      const s = TOKENS.map(([, x]) => Math.exp(x / T));
+      const z = s.reduce((a, b) => a + b, 0);
+      return s.map(v => v / z);
+    }
+    let greedy = false;
+    function draw() {
+      const T = greedy ? 0.1 : +$('temp').value;
+      $('tempVal').textContent = T.toFixed(1);
+      const p = probs(T);
+      const top = p.indexOf(Math.max(...p));
+      rows.forEach((li, i) => {
+        li.classList.toggle('top', i === top);
+        li.querySelector('.fill').style.setProperty('--p', p[i].toFixed(4));
+        li.querySelector('.p').textContent = (p[i] * 100).toFixed(0) + '%';
+      });
+      $('tempWhy').textContent = T < 0.5
+        ? 'Almost always "mat". Consistent, but the same phrasing every time.'
+        : T < 1.2
+          ? 'The top choices stay likely, and other words get a fair chance.'
+          : 'Flatter odds: unlikely words, such as "keyboard", start to appear.';
+    }
+    $('temp').addEventListener('input', () => { greedy = false; draw(); });
+    $('greedy').addEventListener('click', () => { greedy = true; $('temp').value = 0.1; draw(); });
+    draw();
+  })();
+
+  document.querySelectorAll('[data-copy]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const code = btn.closest('.ai-code').querySelector('pre');
+      const label = btn.querySelector('span');
+      try { await navigator.clipboard.writeText(code.textContent); label.textContent = 'Copied'; btn.classList.add('is-done'); }
+      catch (e) { label.textContent = 'Select and copy'; }
+      setTimeout(() => { label.textContent = 'Copy'; btn.classList.remove('is-done'); }, 1600);
+    });
+  });
+</script>
+</body>
+</html>

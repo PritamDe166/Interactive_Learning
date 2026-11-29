@@ -33,6 +33,7 @@ Interactive_explainations/
 │   │   ├── scale-web-app.html      # H14 design: one app from 1 user to millions, scale-ladder calculator
 │   │   ├── foundations-flows.js    # Weeks 1–2 pattern cards + drills (DNS routing, HTTP versions, TLS, DR, state, gateway/HA, P2C)
 │   │   ├── caching-patterns-atlas.html  (week-level pattern atlas, Kit.atlas)
+│   │   ├── cache-invalidation-scopes.html  (H17 deep dive: Pub/Sub across servers, change events + outbox across services, Kit.net walkthroughs)
 │   │   ├── caching-in-practice.html  (Week 3 playbook: worked design, sizing calculator, CDN cache-key lab, dashboard drill)
 │   │   ├── cache-*.html, distributed-caching.html, cdn-http-caching.html  (Week 3 topic pages)
 │   │   ├── redis-cluster-explained.html  (H19 deep dive for beginners: keys, nodes, hash slots, failover; pocket-cluster playground)

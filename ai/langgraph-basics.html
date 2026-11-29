@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="../assets/img/logo.svg?v=1" type="image/svg+xml">
+<title>LangGraph basics</title>
+<meta name="description" content="Model an agent as a graph: state flows through nodes, edges decide the next node, and conditional routing and loops make the control flow visible and testable.">
+<link rel="stylesheet" href="../assets/css/theme.css?v=20261122">
+<link rel="stylesheet" href="../assets/css/base.css?v=20261122">
+<link rel="stylesheet" href="../assets/css/explainer.css?v=20261122">
+<script src="../assets/js/theme.js?v=20261122"></script>
+<script src="../assets/js/explainer-kit.js?v=20261122"></script>
+<style>
+  /* Code panel: an editor-style block on the near-black field, in both themes. */
+  :root { --code-panel: var(--color-field); --code-bar: oklch(23.5% 0.011 265); --code-rule: oklch(100% 0 0 / 0.1);
+    --code-ink: oklch(93% 0.006 265); --code-muted: oklch(66% 0.014 265); --code-kw: oklch(76% 0.13 264);
+    --code-str: oklch(87% 0.14 120); --code-num: oklch(81% 0.12 65); --code-fn: oklch(84% 0.09 205); --code-var: oklch(80% 0.1 330); }
+  :root[data-theme="dark"] { --code-panel: oklch(12.5% 0.008 265); --code-bar: oklch(17% 0.01 265); --code-rule: oklch(100% 0 0 / 0.12); }
+  .ai-code { margin: 0; min-width: 0; background: var(--code-panel); color: var(--code-ink); box-shadow: inset 0 0 0 1px var(--code-rule); }
+  .ai-code-bar { display: flex; align-items: center; gap: var(--space-sm); min-height: 44px; padding: 0 var(--space-2xs) 0 var(--space-md);
+    background: var(--code-bar); border-bottom: 1px solid var(--code-rule); font: 500 var(--text-xs)/1.2 var(--font-body); }
+  .ai-code-file { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); font-weight: 500; color: var(--code-ink); }
+  .ai-code-lang { color: var(--code-muted); white-space: nowrap; }
+  .ai-copy { margin-left: auto; display: inline-flex; align-items: center; gap: var(--space-xs); min-height: 36px; padding: 0 var(--space-sm);
+    font: 500 var(--text-xs)/1 var(--font-body); color: var(--code-ink); background: transparent; border: 0; border-radius: 0;
+    box-shadow: inset 0 0 0 1px var(--code-rule); cursor: pointer; transition: box-shadow var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out); }
+  .ai-copy:hover { box-shadow: inset 0 0 0 1px var(--code-muted); }
+  .ai-copy:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+  .ai-copy.is-done { color: var(--code-str); box-shadow: inset 0 0 0 1px var(--code-str); }
+  .ai-pre { margin: 0; padding: var(--space-md) var(--space-md) var(--space-md) var(--space-md); overflow-x: auto; max-width: 100%;
+    font: 400 13.5px/1.7 var(--mono); white-space: pre; tab-size: 4; font-variant-ligatures: none; color: var(--code-ink); background: transparent; }
+  .ai-pre:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+  /* Walkthrough diagram: full width on desktop; on phones it keeps a readable size and scrolls sideways. */
+  .ai-story-svg { display: block; width: 100%; height: auto; }
+  @media (max-width: 560px) { .ai-story-scroll { overflow-x: auto; } .ai-story-svg { min-width: 620px; } }
+  /* Try-it labs (tools/ai_lessons/labs.py): controls on the left, the live result on the right. */
+  .lab-grid { display: grid; gap: var(--space-md); margin-top: var(--space-md); min-width: 0; }
+  @media (min-width: 900px) { .lab-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+  .lab-in { display: grid; gap: var(--space-sm); align-content: start; min-width: 0; }
+  .lab-ctl { min-width: 0; }
+  .lab-ctl label, .lab-lab { display: flex; justify-content: space-between; gap: var(--space-xs); margin: 0 0 var(--space-3xs); font-size: 14px; color: var(--fg-soft); }
+  .lab-ctl output { font-family: var(--mono); font-size: 13px; color: var(--fg); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .lab-range { width: 100%; min-height: 32px; accent-color: var(--accent-text); }
+  .lab-range:focus-visible, .lab-check input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+  .lab-seg { justify-content: flex-start; margin: 0; }
+  .lab-check { display: flex; gap: var(--space-xs); align-items: flex-start; min-height: 32px; font-size: 14px; color: var(--fg-soft); cursor: pointer; }
+  .lab-check input { width: 18px; height: 18px; margin: var(--space-3xs) 0 0; flex: none; accent-color: var(--accent-text); }
+  .lab-out { min-width: 0; display: grid; gap: var(--space-xs); align-content: start; padding-top: var(--space-sm); border-top: 2px solid var(--line); }
+  @media (min-width: 900px) { .lab-out { padding: 0 0 0 var(--space-md); border-top: 0; border-left: 2px solid var(--line); } }
+  .lab-head { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.3; color: var(--fg); font-variant-numeric: tabular-nums; }
+  .lab-head.ok { color: var(--good-text); } .lab-head.bad { color: var(--bad-text); }
+  .lab-rows { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-3xs) var(--space-sm); margin: 0; font-size: 14px; }
+  .lab-rows dt { color: var(--muted); min-width: 0; } .lab-rows dd { margin: 0; text-align: right; font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  .lab-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2xs); }
+  .lab-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-3xs) var(--space-xs); font-size: 13.5px; }
+  .lab-bar .w { min-width: 0; overflow-wrap: anywhere; color: var(--fg-soft); }
+  .lab-bar .x { font-family: var(--mono); font-size: 12.5px; color: var(--fg); font-variant-numeric: tabular-nums; }
+  .lab-bar .track { grid-column: 1 / -1; height: 10px; background: var(--panel-2); }
+  .lab-bar .track i { display: block; height: 100%; background: var(--accent-text); transform-origin: left; transform: scaleX(var(--p, 0)); transition: transform 200ms ease-out; }
+  .lab-bar.ok .track i { background: var(--good-text); } .lab-bar.bad .track i { background: var(--red); }
+  .lab-rows:empty, .lab-bars:empty, .lab-checks:empty { display: none; }
+  .lab-checks li { font-family: var(--font-body, inherit); font-size: 14px; }
+  @media (prefers-reduced-motion: reduce) { .lab-bar .track i { transition: none; } }
+  .ai-pre code { font: inherit; color: inherit; background: none; padding: 0; border: 0; border-radius: 0; counter-reset: ln; }
+  .ai-code.is-numbered .ai-pre { padding-left: var(--space-xs); }
+  .ai-code.is-numbered .l::before { counter-increment: ln; content: counter(ln); display: inline-block; width: 3ch; margin-right: var(--space-md);
+    text-align: right; color: var(--code-muted); opacity: 0.7; user-select: none; -webkit-user-select: none; }
+  .ai-pre .t-c { color: var(--code-muted); }
+  .ai-pre .t-s { color: var(--code-str); }
+  .ai-pre .t-n, .ai-pre .t-b { color: var(--code-num); }
+  .ai-pre .t-k { color: var(--code-kw); font-weight: 500; }
+  .ai-pre .t-f { color: var(--code-fn); }
+  .ai-pre .t-d { color: var(--code-kw); }
+  .ai-pre .t-v { color: var(--code-var); }
+  .ai-pre ::selection { background: var(--color-mark); color: var(--color-mark-ink); }
+  @media (max-width: 560px) { .ai-pre { font-size: 12.5px; padding: var(--space-sm); } .ai-code-bar { padding-left: var(--space-sm); } }
+  @media (prefers-reduced-motion: reduce) { .ai-copy { transition: none; } }
+  .ai-step { display: grid; gap: var(--space-sm); min-width: 0; }
+  .ai-step h3, .ai-step .do { margin: 0; }
+  .ai-list { margin: 0; padding-left: var(--space-md); display: grid; gap: var(--space-3xs); }
+  .ai-guide { display: grid; gap: var(--space-md); min-width: 0; }
+  .ai-refs { display: grid; gap: var(--space-sm); min-width: 0; }
+  .ai-cols { display: grid; gap: var(--space-sm); min-width: 0; grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 760px) { .ai-cols { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); } }
+  .ai-col { min-width: 0; padding-top: var(--space-xs); border-top: 2px solid var(--line); }
+  .ai-col h4 { margin: 0 0 var(--space-2xs); }
+
+</style>
+</head>
+<body class="wb">
+<!-- shell:start -->
+<aside class="wb-side" aria-label="Site">
+<a class="wb-mark" href="../index.html" aria-label="See How It Works, home"><span>See How</span><span>It Works</span></a>
+<details class="wb-pages" open data-wb-pages>
+<summary>AI pages</summary>
+<nav aria-label="AI pages">
+<a class="wb-road" href="index.html">AI roadmap</a>
+<details class="wb-g"><summary>Phase 1: LLM foundations</summary><ul>
+<li><a href="llm-fundamentals.html"><span class="t">How LLMs work</span><span class="n">AI1</span></a></li>
+<li><a href="prompting-structured-output.html"><span class="t">Prompting &amp; structured output</span><span class="n">AI2</span></a></li>
+<li><a href="calling-models-in-code.html"><span class="t">Calling models in code</span><span class="n">AI3</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 2: Agents with LangChain</summary><ul>
+<li><a href="tools-function-calling.html"><span class="t">Tools &amp; function calling</span><span class="n">AI4</span></a></li>
+<li><a href="agent-loop.html"><span class="t">The agent loop</span><span class="n">AI5</span></a></li>
+<li><a href="memory.html"><span class="t">Memory</span><span class="n">AI6</span></a></li>
+<li><a href="context-engineering.html"><span class="t">Context engineering</span><span class="n">AI7</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 3: RAG</summary><ul>
+<li><a href="embeddings-vector-stores.html"><span class="t">Embeddings &amp; vector stores</span><span class="n">AI8</span></a></li>
+<li><a href="ingestion-chunking.html"><span class="t">Ingestion &amp; chunking</span><span class="n">AI9</span></a></li>
+<li><a href="basic-rag-chain.html"><span class="t">Basic RAG chain</span><span class="n">AI10</span></a></li>
+<li><a href="advanced-retrieval.html"><span class="t">Advanced retrieval</span><span class="n">AI11</span></a></li>
+</ul></details>
+<details class="wb-g" open><summary>Phase 4: Orchestration with LangGraph</summary><ul>
+<li><a href="langgraph-basics.html" aria-current="page"><span class="t">LangGraph basics</span><span class="n">AI12</span></a></li>
+<li><a href="agent-design-patterns.html"><span class="t">Agent design patterns</span><span class="n">AI13</span></a></li>
+<li><a href="human-in-the-loop.html"><span class="t">Human in the loop</span><span class="n">AI14</span></a></li>
+<li><a href="multi-agent-systems.html"><span class="t">Multi-agent systems</span><span class="n">AI15</span></a></li>
+<li><a href="agentic-rag.html"><span class="t">Agentic RAG</span><span class="n">AI16</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 5: Tools &amp; integration</summary><ul>
+<li><a href="mcp.html"><span class="t">MCP</span><span class="n">AI17</span></a></li>
+<li><a href="ai-in-dotnet.html"><span class="t">AI in .NET</span><span class="n">AI18</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 6: Safety, evals &amp; observability</summary><ul>
+<li><a href="guardrails-security.html"><span class="t">Guardrails &amp; security</span><span class="n">AI19</span></a></li>
+<li><a href="evaluation.html"><span class="t">Evaluation</span><span class="n">AI20</span></a></li>
+<li><a href="observability.html"><span class="t">Observability</span><span class="n">AI21</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 7: Production &amp; AI system design</summary><ul>
+<li><a href="serving-ai-app.html"><span class="t">Serving an AI app</span><span class="n">AI22</span></a></li>
+<li><a href="cost-latency.html"><span class="t">Cost &amp; latency</span><span class="n">AI23</span></a></li>
+<li><a href="deploying-aws.html"><span class="t">Deploying on AWS</span><span class="n">AI24</span></a></li>
+<li><a href="ai-system-design-interview.html"><span class="t">AI system design interview</span><span class="n">AI25</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 8: Build</summary><ul>
+<li><a href="capstone-python.html"><span class="t">Capstone 1 (Python)</span><span class="n">AI26</span></a></li>
+<li><a href="capstone-portfolio.html"><span class="t">Capstone 2 (portfolio)</span><span class="n">AI27</span></a></li>
+</ul></details>
+</nav></details>
+<nav class="wb-subjects" aria-label="Subjects"><h2>Subjects</h2><ul>
+<li><a href="../system-design/index.html">System Design<span class="n">39</span></a></li>
+<li><a href="../aws-cloud-practitioner/index.html">AWS<span class="n">100</span></a></li>
+<li><a href="../python-fundamentals/index.html">Python<span class="n">20</span></a></li>
+<li><a href="index.html">Angular<span class="n">15</span></a></li>
+<li><a href="index.html" aria-current="true">AI<span class="n">27</span></a></li></ul></nav>
+</aside>
+<!-- shell:end -->
+
+<div class="wrap explainer">
+  <div class="topbar">
+    <a class="wordmark" href="../index.html" aria-label="See How It Works, home"><span>See How</span><span>It Works</span></a>
+    <a class="back" href="index.html">Back to AI roadmap</a>
+    <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch theme"></button>
+  </div>
+
+  <header>
+    <p class="crumbs">AI12, Phase 4: Orchestration with LangGraph, a code guide</p>
+    <h1>LangGraph basics</h1>
+    <ul class="lede"><li>A plain agent loop hides its decisions inside a model call. A LangGraph graph writes them down: each step is a node, each decision is an edge.</li><li>You get state you can inspect, branches you can test without a model, and a place to pause and resume (AI14).</li><li>You will build a two-branch router, add a retry loop with a limit, and turn on checkpointing. The steps run offline.</li></ul>
+  </header>
+
+  <section aria-labelledby="storyH">
+    <h2 class="stage-title" id="storyH">Walkthrough: A LangGraph graph, in four parts</h2>
+    <div class="stage-kind">Use Next ▶ to go one step at a time, or Play all</div>
+    <div class="story" id="story">
+      <div class="scroll ai-story-scroll"><svg class="diagram nf-canvas ai-story-svg" id="storySvg" viewBox="0 0 760 370" role="img" aria-label="A LangGraph graph, in four parts"></svg></div>
+    </div>
+  </section>
+
+  <h2 class="part-title">Try it yourself</h2>
+  <p class="sub">Experiment first, then build the piece yourself, step by step.</p>
+  <section class="lab" id="lab" aria-labelledby="labH">
+    <h2 class="stage-title" id="labH">1. Trace a question through the graph</h2>
+    <div class="stage-kind">classify reads the question and writes <span class="mono">route</span> into the state; the conditional edge reads it.</div>
+    <div class="lab-grid">
+      <div class="lab-in"><div class="lab-ctl"><span class="lab-lab" id="lab-q-l">Question</span><div class="controls lab-seg" role="group" aria-labelledby="lab-q-l" data-seg="q"><button class="btn" type="button" data-v="bill" aria-pressed="true">I was charged twice</button><button class="btn" type="button" data-v="tech" aria-pressed="false">The app crashes on login</button><button class="btn" type="button" data-v="other" aria-pressed="false">What is your office address?</button></div></div><label class="lab-check"><input type="checkbox" id="lab-fallback"><span>Add a “general” node for anything else</span></label></div>
+      <div class="lab-out" aria-live="polite"><p class="lab-head" id="labHead"></p><dl class="lab-rows" id="labRows"></dl><ul class="lab-bars" id="labBars"></ul><ul class="checks lab-checks" id="labChecks"></ul></div>
+    </div>
+    <p class="hint">Every value your router can return needs an edge. A fallback node is cheaper than a crash at 2 a.m.</p>
+  </section>
+
+  <section aria-labelledby="buildH">
+    <h2 class="stage-title" id="buildH">Build it</h2>
+    <div class="stage-kind">Install the package first: <span class="mono">pip install langgraph</span>. Build <span class="mono">graph_basics.py</span> in one file, one step at a time. Every step runs offline, because the nodes are plain Python functions.</div>
+    <div class="ai-guide">
+      <article class="card ai-step">
+        <h3>Step 1: A two-branch router</h3>
+        <p class="do">Create <span class="mono">graph_basics.py</span>. The classifier writes a route into the state. A conditional edge reads the route and picks the next node.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">graph_basics.py</span><span class="ai-code-lang">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="graph_basics.py code"><code><span class="l"><span class="t-k">from</span> typing <span class="t-k">import</span> TypedDict</span>
+<span class="l"><span class="t-k">from</span> langgraph.graph <span class="t-k">import</span> StateGraph, START, END</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">class</span> <span class="t-f">State</span>(TypedDict):</span>
+<span class="l">    question: <span class="t-b">str</span></span>
+<span class="l">    route: <span class="t-b">str</span></span>
+<span class="l">    answer: <span class="t-b">str</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">classify</span>(state: State) -&gt; <span class="t-b">dict</span>:</span>
+<span class="l">    <span class="t-k">return</span> {<span class="t-s">"route"</span>: <span class="t-s">"refund"</span> <span class="t-k">if</span> <span class="t-s">"refund"</span> <span class="t-k">in</span> state[<span class="t-s">"question"</span>].<span class="t-f">lower</span>() <span class="t-k">else</span> <span class="t-s">"other"</span>}</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">refund_answer</span>(state: State) -&gt; <span class="t-b">dict</span>:</span>
+<span class="l">    <span class="t-k">return</span> {<span class="t-s">"answer"</span>: <span class="t-s">"Refunds take 5 business days."</span>}</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">other_answer</span>(state: State) -&gt; <span class="t-b">dict</span>:</span>
+<span class="l">    <span class="t-k">return</span> {<span class="t-s">"answer"</span>: <span class="t-s">"Let me look into that for you."</span>}</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">pick_route</span>(state: State) -&gt; <span class="t-b">str</span>:</span>
+<span class="l">    <span class="t-k">return</span> state[<span class="t-s">"route"</span>]</span>
+<span class="l"></span>
+<span class="l">graph = <span class="t-f">StateGraph</span>(State)</span>
+<span class="l">graph.<span class="t-f">add_node</span>(<span class="t-s">"classify"</span>, classify)</span>
+<span class="l">graph.<span class="t-f">add_node</span>(<span class="t-s">"refund"</span>, refund_answer)</span>
+<span class="l">graph.<span class="t-f">add_node</span>(<span class="t-s">"other"</span>, other_answer)</span>
+<span class="l">graph.<span class="t-f">add_edge</span>(START, <span class="t-s">"classify"</span>)</span>
+<span class="l">graph.<span class="t-f">add_conditional_edges</span>(<span class="t-s">"classify"</span>, pick_route, {<span class="t-s">"refund"</span>: <span class="t-s">"refund"</span>, <span class="t-s">"other"</span>: <span class="t-s">"other"</span>})</span>
+<span class="l">graph.<span class="t-f">add_edge</span>(<span class="t-s">"refund"</span>, END)</span>
+<span class="l">graph.<span class="t-f">add_edge</span>(<span class="t-s">"other"</span>, END)</span>
+<span class="l">app = graph.<span class="t-f">compile</span>()</span>
+<span class="l"></span>
+<span class="l"><span class="t-b">print</span>(app.<span class="t-f">invoke</span>({<span class="t-s">"question"</span>: <span class="t-s">"How do refunds work?"</span>}))</span>
+<span class="l"><span class="t-b">print</span>(app.<span class="t-f">invoke</span>({<span class="t-s">"question"</span>: <span class="t-s">"Where is my cat?"</span>}))</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> Two dictionaries. The first has route <span class="mono">refund</span> and the refund answer. The second has route <span class="mono">other</span> and the fallback answer.</p>
+        <ul class="ai-list"><li>Call <span class="mono">classify</span> on its own with a dictionary, and check its output without running the graph. Explain why that is useful in a test.</li><li>Rename the route <span class="mono">refund</span> to <span class="mono">refunds</span> in the classifier but not in the mapping. The error is a KeyError naming refunds, raised by the routing function, not by LangGraph.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 2: State that accumulates</h3>
+        <p class="do">Add a <span class="mono">log</span> field whose updates are appended, not replaced. Each node adds one line to it. The <span class="mono">Annotated</span> type tells LangGraph how to merge.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-k">import</span> operator</span>
+<span class="l"><span class="t-k">from</span> typing <span class="t-k">import</span> Annotated</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">class</span> <span class="t-f">LoggedState</span>(TypedDict):</span>
+<span class="l">    question: <span class="t-b">str</span></span>
+<span class="l">    log: Annotated[<span class="t-b">list</span>, operator.add]   <span class="t-c"># node updates are appended to this list</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">start_log</span>(state: LoggedState) -&gt; <span class="t-b">dict</span>:</span>
+<span class="l">    <span class="t-k">return</span> {<span class="t-s">"log"</span>: [<span class="t-s">"classified"</span>]}</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">answer_log</span>(state: LoggedState) -&gt; <span class="t-b">dict</span>:</span>
+<span class="l">    <span class="t-k">return</span> {<span class="t-s">"log"</span>: [<span class="t-s">"answered"</span>]}</span>
+<span class="l"></span>
+<span class="l">g2 = <span class="t-f">StateGraph</span>(LoggedState)</span>
+<span class="l">g2.<span class="t-f">add_node</span>(<span class="t-s">"start"</span>, start_log)</span>
+<span class="l">g2.<span class="t-f">add_node</span>(<span class="t-s">"answer"</span>, answer_log)</span>
+<span class="l">g2.<span class="t-f">add_edge</span>(START, <span class="t-s">"start"</span>)</span>
+<span class="l">g2.<span class="t-f">add_edge</span>(<span class="t-s">"start"</span>, <span class="t-s">"answer"</span>)</span>
+<span class="l">g2.<span class="t-f">add_edge</span>(<span class="t-s">"answer"</span>, END)</span>
+<span class="l">result = g2.<span class="t-f">compile</span>().<span class="t-f">invoke</span>({<span class="t-s">"question"</span>: <span class="t-s">"hi"</span>, <span class="t-s">"log"</span>: []})</span>
+<span class="l"><span class="t-b">print</span>(result[<span class="t-s">"log"</span>])</span>
+<span class="l"><span class="t-k">assert</span> result[<span class="t-s">"log"</span>] == [<span class="t-s">"classified"</span>, <span class="t-s">"answered"</span>]</span>
+<span class="l"><span class="t-b">print</span>(<span class="t-s">"log check passed"</span>)</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> <span class="mono">['classified', 'answered']</span> and then <span class="mono">log check passed</span>. Without the <span class="mono">Annotated</span> line the second node would overwrite the first.</p>
+        <ul class="ai-list"><li>Remove <span class="mono">Annotated[list, operator.add]</span> and use a plain <span class="mono">list</span>. Run it, and explain what the log contains now.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 3: A retry loop with a limit</h3>
+        <p class="do">Add a loop: a node that tries an operation, and an edge that goes back to it until it succeeds or the attempt count reaches a limit. The limit lives in the state, so the loop cannot run forever.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-k">class</span> <span class="t-f">RetryState</span>(TypedDict):</span>
+<span class="l">    attempts: <span class="t-b">int</span></span>
+<span class="l">    done: <span class="t-b">bool</span></span>
+<span class="l"></span>
+<span class="l">MAX_ATTEMPTS = <span class="t-n">3</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">try_lookup</span>(state: RetryState) -&gt; <span class="t-b">dict</span>:</span>
+<span class="l">    attempts = state[<span class="t-s">"attempts"</span>] + <span class="t-n">1</span></span>
+<span class="l">    <span class="t-c"># pretend the lookup succeeds on the second attempt</span></span>
+<span class="l">    <span class="t-k">return</span> {<span class="t-s">"attempts"</span>: attempts, <span class="t-s">"done"</span>: attempts &gt;= <span class="t-n">2</span>}</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">after_try</span>(state: RetryState) -&gt; <span class="t-b">str</span>:</span>
+<span class="l">    <span class="t-k">if</span> state[<span class="t-s">"done"</span>]:</span>
+<span class="l">        <span class="t-k">return</span> <span class="t-s">"finish"</span></span>
+<span class="l">    <span class="t-k">if</span> state[<span class="t-s">"attempts"</span>] &gt;= MAX_ATTEMPTS:</span>
+<span class="l">        <span class="t-k">return</span> <span class="t-s">"give_up"</span></span>
+<span class="l">    <span class="t-k">return</span> <span class="t-s">"retry"</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">finish</span>(state: RetryState) -&gt; <span class="t-b">dict</span>:</span>
+<span class="l">    <span class="t-k">return</span> {}</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">give_up</span>(state: RetryState) -&gt; <span class="t-b">dict</span>:</span>
+<span class="l">    <span class="t-k">return</span> {<span class="t-s">"done"</span>: <span class="t-b">False</span>}</span>
+<span class="l"></span>
+<span class="l">g3 = <span class="t-f">StateGraph</span>(RetryState)</span>
+<span class="l">g3.<span class="t-f">add_node</span>(<span class="t-s">"try"</span>, try_lookup)</span>
+<span class="l">g3.<span class="t-f">add_node</span>(<span class="t-s">"finish"</span>, finish)</span>
+<span class="l">g3.<span class="t-f">add_node</span>(<span class="t-s">"give_up"</span>, give_up)</span>
+<span class="l">g3.<span class="t-f">add_edge</span>(START, <span class="t-s">"try"</span>)</span>
+<span class="l">g3.<span class="t-f">add_conditional_edges</span>(<span class="t-s">"try"</span>, after_try, {<span class="t-s">"retry"</span>: <span class="t-s">"try"</span>, <span class="t-s">"finish"</span>: <span class="t-s">"finish"</span>, <span class="t-s">"give_up"</span>: <span class="t-s">"give_up"</span>})</span>
+<span class="l">g3.<span class="t-f">add_edge</span>(<span class="t-s">"finish"</span>, END)</span>
+<span class="l">g3.<span class="t-f">add_edge</span>(<span class="t-s">"give_up"</span>, END)</span>
+<span class="l"><span class="t-b">print</span>(g3.<span class="t-f">compile</span>().<span class="t-f">invoke</span>({<span class="t-s">"attempts"</span>: <span class="t-n">0</span>, <span class="t-s">"done"</span>: <span class="t-b">False</span>}))</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> The result shows <span class="mono">attempts: 2</span> and <span class="mono">done: True</span>. The loop ran twice and stopped.</p>
+        <ul class="ai-list"><li>Make the lookup never succeed by changing <span class="mono">attempts &gt;= 2</span> to <span class="mono">attempts &gt;= 99</span>. Confirm the run stops at MAX_ATTEMPTS, with <span class="mono">done: False</span>.</li><li>Explain what would happen to the loop if <span class="mono">after_try</span> had no limit check, and what would stop it.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 4: Checkpoints remember a run</h3>
+        <p class="do">Compile the router with an in-memory checkpointer and a thread ID. Run it once, then read the saved state back. A real system uses a database checkpointer, but the interface is the same.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-k">from</span> langgraph.checkpoint.memory <span class="t-k">import</span> InMemorySaver</span>
+<span class="l"></span>
+<span class="l">app_saved = graph.<span class="t-f">compile</span>(checkpointer=<span class="t-f">InMemorySaver</span>())</span>
+<span class="l">config = {<span class="t-s">"configurable"</span>: {<span class="t-s">"thread_id"</span>: <span class="t-s">"customer-7"</span>}}</span>
+<span class="l">app_saved.<span class="t-f">invoke</span>({<span class="t-s">"question"</span>: <span class="t-s">"How do refunds work?"</span>}, config)</span>
+<span class="l">saved = app_saved.<span class="t-f">get_state</span>(config)</span>
+<span class="l"><span class="t-b">print</span>(<span class="t-s">"saved answer:"</span>, saved.values[<span class="t-s">"answer"</span>])</span>
+<span class="l"><span class="t-b">print</span>(<span class="t-s">"next nodes:"</span>, saved.<span class="t-b">next</span>)</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> The saved answer is the refund answer. <span class="mono">next nodes</span> is empty, because the run has finished.</p>
+        <ul class="ai-list"><li>Run again with a different <span class="mono">thread_id</span>, and confirm the first thread’s state is unchanged.</li><li>Explain why the thread ID, not the question, identifies a conversation or a run.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 5: Break it: a node with no way out</h3>
+        <p class="do">Point one edge at a node name that does not exist, a typo. Compile the graph and read the error. Then fix the typo. A node with no outgoing edge compiles without error and simply ends its branch, so check the edges by eye as well.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l">broken = <span class="t-f">StateGraph</span>(State)</span>
+<span class="l">broken.<span class="t-f">add_node</span>(<span class="t-s">"classify"</span>, classify)</span>
+<span class="l">broken.<span class="t-f">add_node</span>(<span class="t-s">"refund"</span>, refund_answer)</span>
+<span class="l">broken.<span class="t-f">add_edge</span>(START, <span class="t-s">"classify"</span>)</span>
+<span class="l">broken.<span class="t-f">add_edge</span>(<span class="t-s">"classify"</span>, <span class="t-s">"refnd"</span>)   <span class="t-c"># typo: no node called "refnd"</span></span>
+<span class="l"><span class="t-k">try</span>:</span>
+<span class="l">    broken.<span class="t-f">compile</span>()</span>
+<span class="l">    <span class="t-b">print</span>(<span class="t-s">"compiled: this should not happen"</span>)</span>
+<span class="l"><span class="t-k">except</span> ValueError <span class="t-k">as</span> e:</span>
+<span class="l">    <span class="t-b">print</span>(<span class="t-s">"caught at compile time:"</span>, <span class="t-b">str</span>(e)[:<span class="t-n">60</span>])</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> The error is raised when the graph is compiled, not when it runs. The line prints the error text, which names the unknown node.</p>
+        <ul class="ai-list"><li>Fix the typo and confirm it compiles.</li><li>Explain why an agent with no path to the end is a bug you want caught before any model call.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 6: Test a node without the graph</h3>
+        <p class="do">Write three tests for <span class="mono">classify</span> and <span class="mono">after_try</span>. Each test calls a function with a dictionary. No graph and no model are needed.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-k">assert</span> <span class="t-f">classify</span>({<span class="t-s">"question"</span>: <span class="t-s">"refund please"</span>, <span class="t-s">"route"</span>: <span class="t-s">""</span>, <span class="t-s">"answer"</span>: <span class="t-s">""</span>})[<span class="t-s">"route"</span>] == <span class="t-s">"refund"</span></span>
+<span class="l"><span class="t-k">assert</span> <span class="t-f">classify</span>({<span class="t-s">"question"</span>: <span class="t-s">"hello"</span>, <span class="t-s">"route"</span>: <span class="t-s">""</span>, <span class="t-s">"answer"</span>: <span class="t-s">""</span>})[<span class="t-s">"route"</span>] == <span class="t-s">"other"</span></span>
+<span class="l"><span class="t-k">assert</span> <span class="t-f">after_try</span>({<span class="t-s">"attempts"</span>: <span class="t-n">1</span>, <span class="t-s">"done"</span>: <span class="t-b">False</span>}) == <span class="t-s">"retry"</span></span>
+<span class="l"><span class="t-k">assert</span> <span class="t-f">after_try</span>({<span class="t-s">"attempts"</span>: <span class="t-n">3</span>, <span class="t-s">"done"</span>: <span class="t-b">False</span>}) == <span class="t-s">"give_up"</span></span>
+<span class="l"><span class="t-b">print</span>(<span class="t-s">"node tests passed"</span>)</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> <span class="mono">node tests passed</span>.</p>
+        <ul class="ai-list"><li>Add a test for the edge case: a question in capital letters, such as “REFUND”. Does it route correctly?</li></ul>
+      </article>
+    </div>
+  </section>
+
+  <section aria-labelledby="doneH">
+    <h2 id="doneH">Done when</h2>
+    <div class="card"><ul class="ai-list"><li>You can draw your graph as nodes and edges, and name the state each node reads and writes.</li><li>Your router, your loop and your checkpoint all run offline.</li><li>You can point to the compile-time error in step 5, and say why it matters.</li><li>Your node functions can be tested without the graph.</li></ul></div>
+  </section>
+
+  <section aria-labelledby="cheatH">
+    <h2 id="cheatH">Cheat-sheet</h2>
+    <ul class="cheat">
+      <li><span class="if">InvalidUpdateError at run time</span><span class="arrow">→</span><span class="then">Two nodes wrote the same key in one step, and that key has no reducer. Add an Annotated reducer to the key</span></li>
+      <li><span class="if">A returned field does not appear in the state</span><span class="arrow">→</span><span class="then">LangGraph drops keys the state type does not declare. Check the spelling against the TypedDict</span></li>
+      <li><span class="if">The loop never ends</span><span class="arrow">→</span><span class="then">Add a counter in the state and a limit check in the conditional edge</span></li>
+      <li><span class="if">A list in the state keeps only the last value</span><span class="arrow">→</span><span class="then">Use an <span class="mono">Annotated</span> reducer such as <span class="mono">operator.add</span></span></li>
+      <li><span class="if">Two runs share data</span><span class="arrow">→</span><span class="then">Give each run its own thread ID when you use a checkpointer</span></li>
+      <li><span class="if">The graph is hard to follow</span><span class="arrow">→</span><span class="then">Name nodes after what they do, and keep each node to one decision or one action</span></li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="refH">
+    <h2 id="refH">Reference</h2>
+    <div class="ai-refs">
+      <div class="card ai-ref"><h3>State, nodes and edges, and why a graph over a loop</h3><div class="ai-cols"><div class="ai-col"><h4>State</h4><ul><li>A TypedDict: the shared memory of one run</li><li>Each node returns a partial update, and LangGraph merges it</li></ul></div><div class="ai-col"><h4>Nodes and edges</h4><ul><li>A node is a function from state to a partial update</li><li>An edge says which node runs next; START and END mark the ends</li></ul></div></div><p>Because state is explicit, you can test any node by calling it with a dictionary. No model is needed for the routing logic.</p><ul><li>Branches are visible: you can point to the node that answered, and why.</li><li>Loops have a shape you can read: a retry edge with a counter in the state.</li><li>Checkpoints can save state between steps, so a run can pause and resume (AI14).</li><li>Cost: more code than a loop for a simple task. Use a graph when the flow has real decisions.</li></ul></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="quizH">
+    <h2 id="quizH">Check yourself</h2>
+    <p class="sub">Answer before you open each card.</p>
+    <div class="quiz">
+      <details><summary>What does a node return, and what does LangGraph do with it?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> A dictionary with only the fields it changes. LangGraph merges it into the state, using the reducer for each field.</p></div></details>
+      <details><summary>Why must a conditional edge return a name from its mapping?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> The mapping says which node each name refers to. An unknown name has no node to run, so the graph cannot continue.</p></div></details>
+      <details><summary>What stops an infinite retry loop?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> A counter in the state, checked by the conditional edge. LangGraph also has a recursion limit, which raises GraphRecursionError. Its default depends on the version: 10,007 in the 1.2 package tested here, while older docs say 25. Set it with recursion_limit. It is a backstop, not the design.</p></div></details>
+      <details><summary>Why is a checkpointer keyed by thread ID?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> So each run or conversation has its own saved state. Two users must never share a thread ID.</p></div></details>
+    </div>
+  </section>
+
+  <footer>Sources: the LangGraph documentation for StateGraph, add_conditional_edges, reducers with Annotated, and checkpointers. The code was run with LangGraph 1.2 on Python.</footer>
+</div>
+
+<script>
+  /* ===== Walkthrough: request-path diagram (spec in tools/ai_lessons/diagrams.py) ===== */
+  (function () {
+    const D = {"nodes": {"start": {"x": 70, "y": 170, "icon": "flag", "label": "START", "sub": "", "kind": "plain"}, "classify": {"x": 240, "y": 170, "icon": "gear", "label": "classify", "sub": "node", "kind": "compute"}, "billing": {"x": 450, "y": 80, "icon": "gear", "label": "billing", "sub": "node", "kind": "compute"}, "tech": {"x": 450, "y": 260, "icon": "gear", "label": "tech", "sub": "node", "kind": "compute"}, "end": {"x": 670, "y": 170, "icon": "flag", "label": "END", "sub": "", "kind": "plain"}}, "links": [{"a": "start", "b": "classify", "label": "", "via": [], "kind": "pub"}, {"a": "classify", "b": "billing", "label": "route = billing", "via": [], "kind": "dash"}, {"a": "classify", "b": "tech", "label": "route = tech", "via": [], "kind": "dash"}, {"a": "billing", "b": "end", "label": "", "via": [], "kind": "pub"}, {"a": "tech", "b": "end", "label": "", "via": [], "kind": "pub"}], "steps": [{"title": "State", "text": "One typed dictionary that every node reads and updates.", "send": [], "label": "", "tone": "orange", "on": ["classify", "billing", "tech"], "ok": [], "down": [], "hot": [], "badge": {"classify": "state: question, route, answer"}, "focus": null}, {"title": "Nodes", "text": "Plain Python functions. Each returns only the fields it changes.", "send": [["start", "classify"]], "label": "state", "tone": "orange", "on": ["classify"], "ok": [], "down": [], "hot": [], "badge": {"classify": "returns {route}"}, "focus": null}, {"title": "Edges", "text": "Fixed arrows from one node to the next.", "send": [], "label": "", "tone": "orange", "on": ["start", "end"], "ok": [], "down": [], "hot": [["start", "classify"], ["billing", "end"], ["tech", "end"]], "badge": {"end": "fixed edges"}, "focus": null}, {"title": "Conditional edges", "text": "A function that reads the state and names the next node.", "send": [["start", "classify", "billing", "end"]], "label": "route=billing", "tone": "orange", "on": [], "ok": ["billing"], "down": ["tech"], "hot": [], "badge": {"classify": "route() picks"}, "focus": null}]};
+    const svg = Kit.$('storySvg');
+    const net = Kit.net(svg, { nodes: D.nodes, links: D.links });
+    function paint(s) {
+      net.reset();
+      if (s.focus) net.focus(s.focus);
+      s.on.forEach(id => net.state(id, 'on'));
+      s.ok.forEach(id => net.state(id, 'ok'));
+      s.down.forEach(id => net.state(id, 'down'));
+      s.hot.forEach(h => net.link(h[0], h[1], 'hot'));
+      for (const id in s.badge) net.badge(id, s.badge[id]);
+      const ids = s.on.concat(s.ok);                       /* narrow screens scroll sideways: keep the lit tiles in view */
+      const box = svg.parentElement;
+      if (ids.length && box.scrollWidth > box.clientWidth + 4) {
+        const k = svg.clientWidth / svg.viewBox.baseVal.width;
+        const x = ids.reduce((t, id) => t + D.nodes[id].x, 0) / ids.length * k;
+        box.scrollTo({ left: Math.max(0, x - box.clientWidth / 2), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      }
+    }
+    Kit.story({
+      root: Kit.$('story'),
+      show(i) { paint(D.steps[i]); },
+      steps: D.steps.map(s => ({
+        title: s.title, text: s.text,
+        play: s.send.length ? async run => {
+          net.reset();
+          if (s.focus) net.focus(s.focus);
+          for (const r of s.send) await net.send(r, { run, label: s.label, tone: s.tone });
+        } : undefined
+      }))
+    });
+  })();
+  /* ===== Try it: lab (spec in tools/ai_lessons/labs.py) ===== */
+  (function () {
+    const S = {"controls": [{"id": "q", "type": "seg", "step": 1, "unit": ""}, {"id": "fallback", "type": "check", "step": 1, "unit": ""}], "key": ""};
+    const n = (x, d = 0) => Number(x).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+    const usd = (x, d = 2) => '$' + n(x, d);
+    const esc = s => String(s).replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[ch]);
+    function compute(v) {
+const text = { bill: 'I was charged twice', tech: 'The app crashes on login', other: 'What is your office address?' }[v.q];
+const route = /charge|refund|invoice|bill/i.test(text) ? 'billing' : /crash|error|login|bug/i.test(text) ? 'tech' : 'other';
+const c = [['info', 'START → classify: state = {question: "' + text + '"}'], ['info', 'classify returns {route: "' + route + '"}']];
+if (route === 'other' && !v.fallback) {
+  c.push(['bad', 'route() returns "other", but the edge only maps billing and tech: the run fails']);
+  return { head: 'No edge for this route', tone: 'bad', checks: c };
+}
+const node = route === 'other' ? 'general' : route;
+c.push(['ok', 'route() → ' + node + ' → END']);
+return { head: 'Path: START, classify, ' + node + ', END', tone: 'ok', checks: c };
+    }
+    const root = Kit.$('lab'), dec = st => (String(st).split('.')[1] || '').length;
+    const store = { get() { try { return JSON.parse(localStorage.getItem(S.key) || 'null'); } catch (e) { return null; } },
+                    set(v) { try { localStorage.setItem(S.key, JSON.stringify(v)); } catch (e) { /* storage blocked */ } } };
+    function read() {
+      const v = {};
+      S.controls.forEach(c => {
+        const el = Kit.$('lab-' + c.id);
+        if (c.type === 'range') { v[c.id] = +el.value; Kit.$('lab-' + c.id + '-o').textContent = n(+el.value, dec(c.step)) + c.unit; }
+        else if (c.type === 'check') v[c.id] = el.checked;
+        else v[c.id] = root.querySelector('[data-seg="' + c.id + '"] [aria-pressed="true"]').dataset.v;
+      });
+      return v;
+    }
+    function draw() {
+      const v = read(), r = compute(v) || {};
+      const head = Kit.$('labHead'); head.textContent = r.head || ''; head.className = 'lab-head ' + (r.tone || '');
+      Kit.$('labRows').innerHTML = (r.rows || []).map(([k, x]) => '<dt>' + esc(k) + '</dt><dd>' + esc(x) + '</dd>').join('');
+      Kit.$('labBars').innerHTML = (r.bars || []).map(([k, f, t, tone]) =>
+        '<li class="lab-bar ' + (tone || '') + '"><span class="w">' + esc(k) + '</span><span class="x">' + esc(t) + '</span><span class="track"><i style="--p:' + Math.max(0, Math.min(1, f || 0)).toFixed(3) + '"></i></span></li>').join('');
+      Kit.$('labChecks').innerHTML = (r.checks || []).map(([tone, t]) => '<li class="' + tone + '">' + esc(t) + '</li>').join('');
+      if (S.key) store.set(v);
+    }
+    if (S.key) {
+      const saved = store.get();
+      if (saved) S.controls.forEach(c => { if (c.type === 'check' && c.id in saved) Kit.$('lab-' + c.id).checked = !!saved[c.id]; });
+    }
+    root.querySelectorAll('.lab-range').forEach(el => el.addEventListener('input', draw));
+    root.querySelectorAll('.lab-check input').forEach(el => el.addEventListener('change', draw));
+    root.querySelectorAll('.lab-seg').forEach(g => g.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      g.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+      draw();
+    }));
+    draw();
+  })();
+
+  document.querySelectorAll('[data-copy]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const code = btn.closest('.ai-code').querySelector('pre');
+      const label = btn.querySelector('span');
+      try { await navigator.clipboard.writeText(code.textContent); label.textContent = 'Copied'; btn.classList.add('is-done'); }
+      catch (e) { label.textContent = 'Select and copy'; }
+      setTimeout(() => { label.textContent = 'Copy'; btn.classList.remove('is-done'); }, 1600);
+    });
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="../assets/img/logo.svg?v=1" type="image/svg+xml">
+<title>Cost &amp; latency</title>
+<meta name="description" content="Cut cost and latency without cutting quality: route easy requests to a smaller model, cache repeated answers, fall back when a provider fails, and batch work that does not need an immediate reply.">
+<link rel="stylesheet" href="../assets/css/theme.css?v=20261122">
+<link rel="stylesheet" href="../assets/css/base.css?v=20261122">
+<link rel="stylesheet" href="../assets/css/explainer.css?v=20261122">
+<script src="../assets/js/theme.js?v=20261122"></script>
+<script src="../assets/js/explainer-kit.js?v=20261122"></script>
+<style>
+  /* Code panel: an editor-style block on the near-black field, in both themes. */
+  :root { --code-panel: var(--color-field); --code-bar: oklch(23.5% 0.011 265); --code-rule: oklch(100% 0 0 / 0.1);
+    --code-ink: oklch(93% 0.006 265); --code-muted: oklch(66% 0.014 265); --code-kw: oklch(76% 0.13 264);
+    --code-str: oklch(87% 0.14 120); --code-num: oklch(81% 0.12 65); --code-fn: oklch(84% 0.09 205); --code-var: oklch(80% 0.1 330); }
+  :root[data-theme="dark"] { --code-panel: oklch(12.5% 0.008 265); --code-bar: oklch(17% 0.01 265); --code-rule: oklch(100% 0 0 / 0.12); }
+  .ai-code { margin: 0; min-width: 0; background: var(--code-panel); color: var(--code-ink); box-shadow: inset 0 0 0 1px var(--code-rule); }
+  .ai-code-bar { display: flex; align-items: center; gap: var(--space-sm); min-height: 44px; padding: 0 var(--space-2xs) 0 var(--space-md);
+    background: var(--code-bar); border-bottom: 1px solid var(--code-rule); font: 500 var(--text-xs)/1.2 var(--font-body); }
+  .ai-code-file { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); font-weight: 500; color: var(--code-ink); }
+  .ai-code-lang { color: var(--code-muted); white-space: nowrap; }
+  .ai-copy { margin-left: auto; display: inline-flex; align-items: center; gap: var(--space-xs); min-height: 36px; padding: 0 var(--space-sm);
+    font: 500 var(--text-xs)/1 var(--font-body); color: var(--code-ink); background: transparent; border: 0; border-radius: 0;
+    box-shadow: inset 0 0 0 1px var(--code-rule); cursor: pointer; transition: box-shadow var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out); }
+  .ai-copy:hover { box-shadow: inset 0 0 0 1px var(--code-muted); }
+  .ai-copy:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+  .ai-copy.is-done { color: var(--code-str); box-shadow: inset 0 0 0 1px var(--code-str); }
+  .ai-pre { margin: 0; padding: var(--space-md) var(--space-md) var(--space-md) var(--space-md); overflow-x: auto; max-width: 100%;
+    font: 400 13.5px/1.7 var(--mono); white-space: pre; tab-size: 4; font-variant-ligatures: none; color: var(--code-ink); background: transparent; }
+  .ai-pre:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+  /* Walkthrough diagram: full width on desktop; on phones it keeps a readable size and scrolls sideways. */
+  .ai-story-svg { display: block; width: 100%; height: auto; }
+  @media (max-width: 560px) { .ai-story-scroll { overflow-x: auto; } .ai-story-svg { min-width: 620px; } }
+  /* Try-it labs (tools/ai_lessons/labs.py): controls on the left, the live result on the right. */
+  .lab-grid { display: grid; gap: var(--space-md); margin-top: var(--space-md); min-width: 0; }
+  @media (min-width: 900px) { .lab-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+  .lab-in { display: grid; gap: var(--space-sm); align-content: start; min-width: 0; }
+  .lab-ctl { min-width: 0; }
+  .lab-ctl label, .lab-lab { display: flex; justify-content: space-between; gap: var(--space-xs); margin: 0 0 var(--space-3xs); font-size: 14px; color: var(--fg-soft); }
+  .lab-ctl output { font-family: var(--mono); font-size: 13px; color: var(--fg); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .lab-range { width: 100%; min-height: 32px; accent-color: var(--accent-text); }
+  .lab-range:focus-visible, .lab-check input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+  .lab-seg { justify-content: flex-start; margin: 0; }
+  .lab-check { display: flex; gap: var(--space-xs); align-items: flex-start; min-height: 32px; font-size: 14px; color: var(--fg-soft); cursor: pointer; }
+  .lab-check input { width: 18px; height: 18px; margin: var(--space-3xs) 0 0; flex: none; accent-color: var(--accent-text); }
+  .lab-out { min-width: 0; display: grid; gap: var(--space-xs); align-content: start; padding-top: var(--space-sm); border-top: 2px solid var(--line); }
+  @media (min-width: 900px) { .lab-out { padding: 0 0 0 var(--space-md); border-top: 0; border-left: 2px solid var(--line); } }
+  .lab-head { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.3; color: var(--fg); font-variant-numeric: tabular-nums; }
+  .lab-head.ok { color: var(--good-text); } .lab-head.bad { color: var(--bad-text); }
+  .lab-rows { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-3xs) var(--space-sm); margin: 0; font-size: 14px; }
+  .lab-rows dt { color: var(--muted); min-width: 0; } .lab-rows dd { margin: 0; text-align: right; font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  .lab-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2xs); }
+  .lab-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-3xs) var(--space-xs); font-size: 13.5px; }
+  .lab-bar .w { min-width: 0; overflow-wrap: anywhere; color: var(--fg-soft); }
+  .lab-bar .x { font-family: var(--mono); font-size: 12.5px; color: var(--fg); font-variant-numeric: tabular-nums; }
+  .lab-bar .track { grid-column: 1 / -1; height: 10px; background: var(--panel-2); }
+  .lab-bar .track i { display: block; height: 100%; background: var(--accent-text); transform-origin: left; transform: scaleX(var(--p, 0)); transition: transform 200ms ease-out; }
+  .lab-bar.ok .track i { background: var(--good-text); } .lab-bar.bad .track i { background: var(--red); }
+  .lab-rows:empty, .lab-bars:empty, .lab-checks:empty { display: none; }
+  .lab-checks li { font-family: var(--font-body, inherit); font-size: 14px; }
+  @media (prefers-reduced-motion: reduce) { .lab-bar .track i { transition: none; } }
+  .ai-pre code { font: inherit; color: inherit; background: none; padding: 0; border: 0; border-radius: 0; counter-reset: ln; }
+  .ai-code.is-numbered .ai-pre { padding-left: var(--space-xs); }
+  .ai-code.is-numbered .l::before { counter-increment: ln; content: counter(ln); display: inline-block; width: 3ch; margin-right: var(--space-md);
+    text-align: right; color: var(--code-muted); opacity: 0.7; user-select: none; -webkit-user-select: none; }
+  .ai-pre .t-c { color: var(--code-muted); }
+  .ai-pre .t-s { color: var(--code-str); }
+  .ai-pre .t-n, .ai-pre .t-b { color: var(--code-num); }
+  .ai-pre .t-k { color: var(--code-kw); font-weight: 500; }
+  .ai-pre .t-f { color: var(--code-fn); }
+  .ai-pre .t-d { color: var(--code-kw); }
+  .ai-pre .t-v { color: var(--code-var); }
+  .ai-pre ::selection { background: var(--color-mark); color: var(--color-mark-ink); }
+  @media (max-width: 560px) { .ai-pre { font-size: 12.5px; padding: var(--space-sm); } .ai-code-bar { padding-left: var(--space-sm); } }
+  @media (prefers-reduced-motion: reduce) { .ai-copy { transition: none; } }
+  .ai-step { display: grid; gap: var(--space-sm); min-width: 0; }
+  .ai-step h3, .ai-step .do { margin: 0; }
+  .ai-list { margin: 0; padding-left: var(--space-md); display: grid; gap: var(--space-3xs); }
+  .ai-guide { display: grid; gap: var(--space-md); min-width: 0; }
+  .ai-refs { display: grid; gap: var(--space-sm); min-width: 0; }
+  .ai-cols { display: grid; gap: var(--space-sm); min-width: 0; grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 760px) { .ai-cols { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); } }
+  .ai-col { min-width: 0; padding-top: var(--space-xs); border-top: 2px solid var(--line); }
+  .ai-col h4 { margin: 0 0 var(--space-2xs); }
+
+</style>
+</head>
+<body class="wb">
+<!-- shell:start -->
+<aside class="wb-side" aria-label="Site">
+<a class="wb-mark" href="../index.html" aria-label="See How It Works, home"><span>See How</span><span>It Works</span></a>
+<details class="wb-pages" open data-wb-pages>
+<summary>AI pages</summary>
+<nav aria-label="AI pages">
+<a class="wb-road" href="index.html">AI roadmap</a>
+<details class="wb-g"><summary>Phase 1: LLM foundations</summary><ul>
+<li><a href="llm-fundamentals.html"><span class="t">How LLMs work</span><span class="n">AI1</span></a></li>
+<li><a href="prompting-structured-output.html"><span class="t">Prompting &amp; structured output</span><span class="n">AI2</span></a></li>
+<li><a href="calling-models-in-code.html"><span class="t">Calling models in code</span><span class="n">AI3</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 2: Agents with LangChain</summary><ul>
+<li><a href="tools-function-calling.html"><span class="t">Tools &amp; function calling</span><span class="n">AI4</span></a></li>
+<li><a href="agent-loop.html"><span class="t">The agent loop</span><span class="n">AI5</span></a></li>
+<li><a href="memory.html"><span class="t">Memory</span><span class="n">AI6</span></a></li>
+<li><a href="context-engineering.html"><span class="t">Context engineering</span><span class="n">AI7</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 3: RAG</summary><ul>
+<li><a href="embeddings-vector-stores.html"><span class="t">Embeddings &amp; vector stores</span><span class="n">AI8</span></a></li>
+<li><a href="ingestion-chunking.html"><span class="t">Ingestion &amp; chunking</span><span class="n">AI9</span></a></li>
+<li><a href="basic-rag-chain.html"><span class="t">Basic RAG chain</span><span class="n">AI10</span></a></li>
+<li><a href="advanced-retrieval.html"><span class="t">Advanced retrieval</span><span class="n">AI11</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 4: Orchestration with LangGraph</summary><ul>
+<li><a href="langgraph-basics.html"><span class="t">LangGraph basics</span><span class="n">AI12</span></a></li>
+<li><a href="agent-design-patterns.html"><span class="t">Agent design patterns</span><span class="n">AI13</span></a></li>
+<li><a href="human-in-the-loop.html"><span class="t">Human in the loop</span><span class="n">AI14</span></a></li>
+<li><a href="multi-agent-systems.html"><span class="t">Multi-agent systems</span><span class="n">AI15</span></a></li>
+<li><a href="agentic-rag.html"><span class="t">Agentic RAG</span><span class="n">AI16</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 5: Tools &amp; integration</summary><ul>
+<li><a href="mcp.html"><span class="t">MCP</span><span class="n">AI17</span></a></li>
+<li><a href="ai-in-dotnet.html"><span class="t">AI in .NET</span><span class="n">AI18</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 6: Safety, evals &amp; observability</summary><ul>
+<li><a href="guardrails-security.html"><span class="t">Guardrails &amp; security</span><span class="n">AI19</span></a></li>
+<li><a href="evaluation.html"><span class="t">Evaluation</span><span class="n">AI20</span></a></li>
+<li><a href="observability.html"><span class="t">Observability</span><span class="n">AI21</span></a></li>
+</ul></details>
+<details class="wb-g" open><summary>Phase 7: Production &amp; AI system design</summary><ul>
+<li><a href="serving-ai-app.html"><span class="t">Serving an AI app</span><span class="n">AI22</span></a></li>
+<li><a href="cost-latency.html" aria-current="page"><span class="t">Cost &amp; latency</span><span class="n">AI23</span></a></li>
+<li><a href="deploying-aws.html"><span class="t">Deploying on AWS</span><span class="n">AI24</span></a></li>
+<li><a href="ai-system-design-interview.html"><span class="t">AI system design interview</span><span class="n">AI25</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 8: Build</summary><ul>
+<li><a href="capstone-python.html"><span class="t">Capstone 1 (Python)</span><span class="n">AI26</span></a></li>
+<li><a href="capstone-portfolio.html"><span class="t">Capstone 2 (portfolio)</span><span class="n">AI27</span></a></li>
+</ul></details>
+</nav></details>
+<nav class="wb-subjects" aria-label="Subjects"><h2>Subjects</h2><ul>
+<li><a href="../system-design/index.html">System Design<span class="n">39</span></a></li>
+<li><a href="../aws-cloud-practitioner/index.html">AWS<span class="n">100</span></a></li>
+<li><a href="../python-fundamentals/index.html">Python<span class="n">20</span></a></li>
+<li><a href="index.html">Angular<span class="n">15</span></a></li>
+<li><a href="index.html" aria-current="true">AI<span class="n">27</span></a></li></ul></nav>
+</aside>
+<!-- shell:end -->
+
+<div class="wrap explainer">
+  <div class="topbar">
+    <a class="wordmark" href="../index.html" aria-label="See How It Works, home"><span>See How</span><span>It Works</span></a>
+    <a class="back" href="index.html">Back to AI roadmap</a>
+    <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch theme"></button>
+  </div>
+
+  <header>
+    <p class="crumbs">AI23, Phase 7: Production &amp; AI system design, a code guide</p>
+    <h1>Cost &amp; latency</h1>
+    <ul class="lede"><li>Most requests do not need the largest model. Sending everything to it is the most common reason an AI bill grows faster than usage.</li><li>Four levers do most of the work: routing, caching, fallback and batching. Each one trades a little complexity for money or speed.</li><li>You will build each lever around fake providers, so you can measure the effect without spending anything.</li></ul>
+  </header>
+
+  <section aria-labelledby="storyH">
+    <h2 class="stage-title" id="storyH">Walkthrough: One request through the four levers</h2>
+    <div class="stage-kind">Use Next ▶ to go one step at a time, or Play all</div>
+    <div class="story" id="story">
+      <div class="scroll ai-story-scroll"><svg class="diagram nf-canvas ai-story-svg" id="storySvg" viewBox="0 0 760 370" role="img" aria-label="One request through the four levers"></svg></div>
+    </div>
+  </section>
+
+  <h2 class="part-title">Try it yourself</h2>
+  <p class="sub">Experiment first, then build the piece yourself, step by step.</p>
+  <section class="lab" id="lab" aria-labelledby="labH">
+    <h2 class="stage-title" id="labH">1. Cut the daily bill</h2>
+    <div class="stage-kind">Example prices: a large-model request costs $0.010, a small-model one $0.001, and batched requests are half price.</div>
+    <div class="lab-grid">
+      <div class="lab-in"><div class="lab-ctl"><label for="lab-req"><span>Requests per day</span><output id="lab-req-o" for="lab-req"></output></label><input class="lab-range" type="range" id="lab-req" min="1000" max="100000" step="1000" value="20000"></div><div class="lab-ctl"><label for="lab-cache"><span>Cache hits</span><output id="lab-cache-o" for="lab-cache"></output></label><input class="lab-range" type="range" id="lab-cache" min="0" max="60" step="5" value="0"></div><div class="lab-ctl"><label for="lab-easy"><span>Easy requests sent to the small model</span><output id="lab-easy-o" for="lab-easy"></output></label><input class="lab-range" type="range" id="lab-easy" min="0" max="90" step="5" value="0"></div><div class="lab-ctl"><label for="lab-batch"><span>Requests that can wait for a batch</span><output id="lab-batch-o" for="lab-batch"></output></label><input class="lab-range" type="range" id="lab-batch" min="0" max="50" step="5" value="0"></div></div>
+      <div class="lab-out" aria-live="polite"><p class="lab-head" id="labHead"></p><dl class="lab-rows" id="labRows"></dl><ul class="lab-bars" id="labBars"></ul><ul class="checks lab-checks" id="labChecks"></ul></div>
+    </div>
+    <p class="hint">These are example prices; plug in your own. The order of the levers matters less than measuring quality after each.</p>
+  </section>
+
+  <section aria-labelledby="buildH">
+    <h2 class="stage-title" id="buildH">Build it</h2>
+    <div class="stage-kind">Build <span class="mono">cost_latency.py</span> in one file, one step at a time. The providers are fake: each has a price, a delay and a failure rule, so every lever can be measured offline.</div>
+    <div class="ai-guide">
+      <article class="card ai-step">
+        <h3>Step 1: Fake providers with prices and delays</h3>
+        <p class="do">Create <span class="mono">cost_latency.py</span>. Each fake provider has a name, a price per call, a latency and a failure flag. Real prices come from the provider’s price page; these numbers exist only to measure the levers.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">cost_latency.py</span><span class="ai-code-lang">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="cost_latency.py code"><code><span class="l"><span class="t-k">import</span> time</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">class</span> <span class="t-f">FakeProvider</span>:</span>
+<span class="l">    <span class="t-k">def</span> <span class="t-f">__init__</span>(<span class="t-b">self</span>, name, price_per_call, latency_s, fails=<span class="t-b">False</span>):</span>
+<span class="l">        <span class="t-b">self</span>.name, <span class="t-b">self</span>.price = name, price_per_call</span>
+<span class="l">        <span class="t-b">self</span>.latency_s, <span class="t-b">self</span>.fails = latency_s, fails</span>
+<span class="l">        <span class="t-b">self</span>.calls = <span class="t-n">0</span></span>
+<span class="l"></span>
+<span class="l">    <span class="t-k">def</span> <span class="t-f">ask</span>(<span class="t-b">self</span>, question):</span>
+<span class="l">        <span class="t-b">self</span>.calls += <span class="t-n">1</span></span>
+<span class="l">        time.<span class="t-f">sleep</span>(<span class="t-b">self</span>.latency_s)</span>
+<span class="l">        <span class="t-k">if</span> <span class="t-b">self</span>.fails:</span>
+<span class="l">            <span class="t-k">raise</span> <span class="t-f">ConnectionError</span>(<span class="t-s">f"{self.name} is unavailable"</span>)</span>
+<span class="l">        <span class="t-k">return</span> <span class="t-s">f"{self.name} answer to: {question}"</span></span>
+<span class="l"></span>
+<span class="l">SMALL = <span class="t-f">FakeProvider</span>(<span class="t-s">"small"</span>, price_per_call=<span class="t-n">0.001</span>, latency_s=<span class="t-n">0.05</span>)</span>
+<span class="l">LARGE = <span class="t-f">FakeProvider</span>(<span class="t-s">"large"</span>, price_per_call=<span class="t-n">0.01</span>, latency_s=<span class="t-n">0.3</span>)</span>
+<span class="l"></span>
+<span class="l">start = time.<span class="t-f">perf_counter</span>()</span>
+<span class="l">SMALL.<span class="t-f">ask</span>(<span class="t-s">"how long do refunds take"</span>)</span>
+<span class="l"><span class="t-b">print</span>(<span class="t-s">"small:"</span>, <span class="t-b">round</span>(time.<span class="t-f">perf_counter</span>() - start, <span class="t-n">2</span>), <span class="t-s">"s, cost"</span>, SMALL.price)</span>
+<span class="l"><span class="t-k">assert</span> SMALL.calls == <span class="t-n">1</span></span></code></pre></figure>
+        <p class="note"><b>You should see.</b> One line with the small provider’s latency, about 0.05 seconds, and its cost of 0.001.</p>
+        <ul class="ai-list"><li>Call the large provider once and compare the time and cost. Write down the ratio of cost to latency between the two.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 2: Route easy requests to the small model</h3>
+        <p class="do">Add a router. A request is easy when it is short and has no hard markers. This rule is a stand-in: a real router is often a small classifier model, tested against labelled examples.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l">HARD_MARKERS = (<span class="t-s">"why"</span>, <span class="t-s">"compare"</span>, <span class="t-s">"explain"</span>, <span class="t-s">"analyse"</span>, <span class="t-s">"calculate"</span>)</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">route</span>(question):</span>
+<span class="l">    <span class="t-k">if</span> <span class="t-b">len</span>(question) &gt; <span class="t-n">120</span> <span class="t-k">or</span> <span class="t-b">any</span>(m <span class="t-k">in</span> question.<span class="t-f">lower</span>() <span class="t-k">for</span> m <span class="t-k">in</span> HARD_MARKERS):</span>
+<span class="l">        <span class="t-k">return</span> LARGE</span>
+<span class="l">    <span class="t-k">return</span> SMALL</span>
+<span class="l"></span>
+<span class="l">SMALL.calls = LARGE.calls = <span class="t-n">0</span></span>
+<span class="l"><span class="t-k">for</span> q <span class="t-k">in</span> [<span class="t-s">"how long do refunds take"</span>, <span class="t-s">"explain why my refund is late"</span>]:</span>
+<span class="l">    provider = <span class="t-f">route</span>(q)</span>
+<span class="l">    <span class="t-b">print</span>(provider.name, <span class="t-s">"&lt;-"</span>, q)</span>
+<span class="l"><span class="t-k">assert</span> <span class="t-f">route</span>(<span class="t-s">"how long do refunds take"</span>) <span class="t-k">is</span> SMALL</span>
+<span class="l"><span class="t-k">assert</span> <span class="t-f">route</span>(<span class="t-s">"explain why my refund is late"</span>) <span class="t-k">is</span> LARGE</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> The easy question goes to <span class="mono">small</span>, the explanation request goes to <span class="mono">large</span>.</p>
+        <ul class="ai-list"><li>Write five real questions from your own use. Route them, and check by hand which ones the small model should answer. Count the mistakes.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 3: Cache repeated answers</h3>
+        <p class="do">Add an exact-match cache keyed by a normalised question. Repeated questions skip the model entirely. The cache has a time-to-live, so an old answer expires when the source may have changed.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-k">import</span> time <span class="t-k">as</span> clock</span>
+<span class="l"></span>
+<span class="l">CACHE = {}</span>
+<span class="l">TTL_S = <span class="t-n">3600</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">cache_key</span>(question):</span>
+<span class="l">    <span class="t-k">return</span> <span class="t-s">" "</span>.<span class="t-f">join</span>(question.<span class="t-f">lower</span>().<span class="t-f">split</span>())</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">cached_ask</span>(question, provider):</span>
+<span class="l">    key = <span class="t-f">cache_key</span>(question)</span>
+<span class="l">    hit = CACHE.<span class="t-f">get</span>(key)</span>
+<span class="l">    <span class="t-k">if</span> hit <span class="t-k">and</span> clock.<span class="t-f">time</span>() - hit[<span class="t-s">"at"</span>] &lt; TTL_S:</span>
+<span class="l">        <span class="t-k">return</span> hit[<span class="t-s">"answer"</span>], <span class="t-s">"cache"</span></span>
+<span class="l">    answer = provider.<span class="t-f">ask</span>(question)</span>
+<span class="l">    CACHE[key] = {<span class="t-s">"answer"</span>: answer, <span class="t-s">"at"</span>: clock.<span class="t-f">time</span>()}</span>
+<span class="l">    <span class="t-k">return</span> answer, <span class="t-s">"model"</span></span>
+<span class="l"></span>
+<span class="l">LARGE.calls = <span class="t-n">0</span></span>
+<span class="l">_, src1 = <span class="t-f">cached_ask</span>(<span class="t-s">"How long do refunds take?"</span>, LARGE)</span>
+<span class="l">_, src2 = <span class="t-f">cached_ask</span>(<span class="t-s">"how long do refunds   take?"</span>, LARGE)</span>
+<span class="l"><span class="t-b">print</span>(src1, src2, <span class="t-s">"model calls:"</span>, LARGE.calls)</span>
+<span class="l"><span class="t-k">assert</span> (src1, src2, LARGE.calls) == (<span class="t-s">"model"</span>, <span class="t-s">"cache"</span>, <span class="t-n">1</span>)</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> <span class="mono">model cache model calls: 1</span>. The second, differently spaced question came from the cache.</p>
+        <ul class="ai-list"><li>Set <span class="mono">TTL_S</span> to 0, run again, and explain what changed.</li><li>Explain why an exact-match cache misses a question that means the same thing. What would a semantic cache add, and what risk would it bring?</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 4: Fall back when a provider fails</h3>
+        <p class="do">Add a fallback. Try the first provider; if it raises, try the next. Log which one answered, so a silent failover does not hide a problem.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-k">def</span> <span class="t-f">ask_with_fallback</span>(question, providers):</span>
+<span class="l">    errors = []</span>
+<span class="l">    <span class="t-k">for</span> provider <span class="t-k">in</span> providers:</span>
+<span class="l">        <span class="t-k">try</span>:</span>
+<span class="l">            <span class="t-k">return</span> provider.<span class="t-f">ask</span>(question), provider.name</span>
+<span class="l">        <span class="t-k">except</span> ConnectionError <span class="t-k">as</span> e:</span>
+<span class="l">            errors.<span class="t-f">append</span>(<span class="t-b">str</span>(e))</span>
+<span class="l">    <span class="t-k">raise</span> <span class="t-f">RuntimeError</span>(<span class="t-s">"all providers failed: "</span> + <span class="t-s">"; "</span>.<span class="t-f">join</span>(errors))</span>
+<span class="l"></span>
+<span class="l">BROKEN = <span class="t-f">FakeProvider</span>(<span class="t-s">"primary"</span>, price_per_call=<span class="t-n">0.002</span>, latency_s=<span class="t-n">0.05</span>, fails=<span class="t-b">True</span>)</span>
+<span class="l">answer, who = <span class="t-f">ask_with_fallback</span>(<span class="t-s">"how long do refunds take"</span>, [BROKEN, SMALL])</span>
+<span class="l"><span class="t-b">print</span>(<span class="t-s">"answered by:"</span>, who)</span>
+<span class="l"><span class="t-k">assert</span> who == <span class="t-s">"small"</span></span></code></pre></figure>
+        <p class="note"><b>You should see.</b> <span class="mono">answered by: small</span>. The primary failed and the fallback answered.</p>
+        <ul class="ai-list"><li>Make every provider fail. Confirm the error names both failures, and decide what the user sees.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 5: Batch work that can wait</h3>
+        <p class="do">Collect requests that do not need an immediate reply, and send them together. Batch pricing and limits differ by provider, so this step shows the shape: group, send, and map the answers back by ID.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-k">def</span> <span class="t-f">run_batch</span>(items, provider, size=<span class="t-n">10</span>):</span>
+<span class="l">    results = {}</span>
+<span class="l">    <span class="t-k">for</span> i <span class="t-k">in</span> <span class="t-b">range</span>(<span class="t-n">0</span>, <span class="t-b">len</span>(items), size):</span>
+<span class="l">        chunk = items[i:i + size]</span>
+<span class="l">        <span class="t-k">for</span> item_id, question <span class="t-k">in</span> chunk:              <span class="t-c"># one call per item here; a provider batch API would send the chunk at once</span></span>
+<span class="l">            results[item_id] = provider.<span class="t-f">ask</span>(question)</span>
+<span class="l">    <span class="t-k">return</span> results</span>
+<span class="l"></span>
+<span class="l">jobs = [(<span class="t-s">f"job-{n}"</span>, <span class="t-s">f"question {n}"</span>) <span class="t-k">for</span> n <span class="t-k">in</span> <span class="t-b">range</span>(<span class="t-n">25</span>)]</span>
+<span class="l">SMALL.calls = <span class="t-n">0</span></span>
+<span class="l">out = <span class="t-f">run_batch</span>(jobs, SMALL, size=<span class="t-n">10</span>)</span>
+<span class="l"><span class="t-b">print</span>(<span class="t-b">len</span>(out), <span class="t-s">"answers, small calls:"</span>, SMALL.calls)</span>
+<span class="l"><span class="t-k">assert</span> <span class="t-b">len</span>(out) == <span class="t-n">25</span> <span class="t-k">and</span> SMALL.calls == <span class="t-n">25</span></span></code></pre></figure>
+        <p class="note"><b>You should see.</b> <span class="mono">25 answers, small calls: 25</span>. Grouping alone saves nothing in this version; a provider batch API is what saves money, and this code shows where it would plug in.</p>
+        <ul class="ai-list"><li>Look up your provider’s batch API. Note its price, its turnaround time, and whether it supports your model. Write one sentence on when a batch is worth the wait.</li></ul>
+      </article>
+    </div>
+  </section>
+
+  <section aria-labelledby="doneH">
+    <h2 id="doneH">Done when</h2>
+    <div class="card"><ul class="ai-list"><li>You measured a cost and a latency for each provider, with the same question.</li><li>You routed easy and hard requests differently, and counted your routing mistakes by hand.</li><li>Your cache answers repeated questions and expires old ones.</li><li>Your fallback names the provider that answered, and reports when all fail.</li></ul></div>
+  </section>
+
+  <section aria-labelledby="cheatH">
+    <h2 id="cheatH">Cheat-sheet</h2>
+    <ul class="cheat">
+      <li><span class="if">The bill is high, but traffic is normal</span><span class="arrow">→</span><span class="then">Route simple requests to a smaller model, and check which requests use the large one</span></li>
+      <li><span class="if">Answers got worse after routing</span><span class="arrow">→</span><span class="then">The router sends hard requests to the small model. Test the router on labelled examples</span></li>
+      <li><span class="if">Users see old answers</span><span class="arrow">→</span><span class="then">The cache TTL is too long, or the key ignores a setting that changed the answer</span></li>
+      <li><span class="if">A failover hides a problem</span><span class="arrow">→</span><span class="then">Log the provider that answered, and alert when the fallback is used too often</span></li>
+      <li><span class="if">The batch is slow</span><span class="arrow">→</span><span class="then">Batches trade time for price. Keep interactive requests out of the batch</span></li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="refH">
+    <h2 id="refH">Reference</h2>
+    <div class="ai-refs">
+      <div class="card ai-ref"><h3>Each lever, and what it costs you</h3><div class="ai-cols"><div class="ai-col"><h4>Routing</h4><ul><li>Saves the most, when most traffic is simple</li><li>Risk: a hard request sent to the small model gets a worse answer</li></ul></div><div class="ai-col"><h4>Caching</h4><ul><li>Free answers for repeated questions</li><li>Risk: a stale answer after the source changed</li></ul></div><div class="ai-col"><h4>Fallback and batching</h4><ul><li>Fallback keeps the product up when one provider fails</li><li>Batching lowers price for work that can wait; check the provider’s terms</li></ul></div></div><ul><li>Measure before and after each change. A cheaper model that fails 5 percent more often may cost more in retries and support.</li><li>Prompt caching at the provider (a long shared prefix) is a separate feature. Check the current docs for its rules and minimum sizes.</li></ul></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="quizH">
+    <h2 id="quizH">Check yourself</h2>
+    <p class="sub">Answer before you open each card.</p>
+    <div class="quiz">
+      <details><summary>What is the main risk of routing to a smaller model?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> A hard request answered by the small model gets a worse answer, and nothing in the response shows it. Test the router on labelled examples.</p></div></details>
+      <details><summary>Why does an exact-match cache need a time-to-live?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> The source behind an answer can change. A TTL bounds how long a stale answer can be served.</p></div></details>
+      <details><summary>Why log which provider answered after a fallback?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> Otherwise a failover that happens every day looks like normal service, and the primary provider’s failure goes unnoticed.</p></div></details>
+      <details><summary>Why measure cost and latency before and after each lever?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> A change can save money and lose quality or time. Only a measurement shows the net effect.</p></div></details>
+    </div>
+  </section>
+
+  <footer>Sources: provider pricing and batch documentation (check current prices and terms before use); the standard routing, caching and fallback patterns. The providers in this lesson are fakes with invented prices, for measurement only.</footer>
+</div>
+
+<script>
+  /* ===== Walkthrough: request-path diagram (spec in tools/ai_lessons/diagrams.py) ===== */
+  (function () {
+    const D = {"nodes": {"req": {"x": 60, "y": 170, "icon": "user", "label": "Request", "sub": "", "kind": "user"}, "cache": {"x": 200, "y": 170, "icon": "archive", "label": "Cache", "sub": "exact match", "kind": "storage"}, "router": {"x": 350, "y": 170, "icon": "branch", "label": "Router", "sub": "easy or hard", "kind": "mgmt"}, "small": {"x": 510, "y": 80, "icon": "chip", "label": "Small model", "sub": "fast, cheap", "kind": "compute"}, "large": {"x": 510, "y": 260, "icon": "cpu", "label": "Large model", "sub": "hard requests", "kind": "compute"}, "fall": {"x": 690, "y": 260, "icon": "cloud", "label": "Fallback", "sub": "next provider", "kind": "net"}, "batch": {"x": 690, "y": 80, "icon": "layers", "label": "Batch", "sub": "later, cheaper", "kind": "storage"}}, "links": [{"a": "req", "b": "cache", "label": "", "via": [], "kind": "pub"}, {"a": "cache", "b": "router", "label": "", "via": [], "kind": "pub"}, {"a": "router", "b": "small", "label": "easy", "via": [], "kind": "pub"}, {"a": "router", "b": "large", "label": "hard", "via": [], "kind": "pub"}, {"a": "large", "b": "fall", "label": "on error", "via": [], "kind": "pub"}, {"a": "req", "b": "batch", "label": "can wait", "via": [[60, 30], [690, 30]], "kind": "dash", "at": [375.0, 22.0]}], "steps": [{"title": "Cache", "text": "Has this exact question been answered recently? Return it.", "send": [["req", "cache"]], "label": "", "tone": "orange", "on": ["cache"], "ok": [], "down": [], "hot": [], "badge": {"cache": "hit: return it"}, "focus": null}, {"title": "Route", "text": "Easy request: the small model. Hard request: the large one.", "send": [["cache", "router", "small"]], "label": "easy", "tone": "orange", "on": ["router", "small"], "ok": [], "down": [], "hot": [], "badge": {}, "focus": null}, {"title": "Fallback", "text": "If the chosen provider fails, try the next one.", "send": [["router", "large"], ["large", "fall"]], "label": "retry", "tone": "orange", "on": [], "ok": ["fall"], "down": ["large"], "hot": [], "badge": {}, "focus": null}, {"title": "Batch", "text": "Work that can wait goes into one batch, at a lower price.", "send": [["req", "batch"]], "label": "nightly report", "tone": "orange", "on": [], "ok": ["batch"], "down": [], "hot": [], "badge": {"batch": "lower price"}, "focus": null}]};
+    const svg = Kit.$('storySvg');
+    const net = Kit.net(svg, { nodes: D.nodes, links: D.links });
+    function paint(s) {
+      net.reset();
+      if (s.focus) net.focus(s.focus);
+      s.on.forEach(id => net.state(id, 'on'));
+      s.ok.forEach(id => net.state(id, 'ok'));
+      s.down.forEach(id => net.state(id, 'down'));
+      s.hot.forEach(h => net.link(h[0], h[1], 'hot'));
+      for (const id in s.badge) net.badge(id, s.badge[id]);
+      const ids = s.on.concat(s.ok);                       /* narrow screens scroll sideways: keep the lit tiles in view */
+      const box = svg.parentElement;
+      if (ids.length && box.scrollWidth > box.clientWidth + 4) {
+        const k = svg.clientWidth / svg.viewBox.baseVal.width;
+        const x = ids.reduce((t, id) => t + D.nodes[id].x, 0) / ids.length * k;
+        box.scrollTo({ left: Math.max(0, x - box.clientWidth / 2), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      }
+    }
+    Kit.story({
+      root: Kit.$('story'),
+      show(i) { paint(D.steps[i]); },
+      steps: D.steps.map(s => ({
+        title: s.title, text: s.text,
+        play: s.send.length ? async run => {
+          net.reset();
+          if (s.focus) net.focus(s.focus);
+          for (const r of s.send) await net.send(r, { run, label: s.label, tone: s.tone });
+        } : undefined
+      }))
+    });
+  })();
+  /* ===== Try it: lab (spec in tools/ai_lessons/labs.py) ===== */
+  (function () {
+    const S = {"controls": [{"id": "req", "type": "range", "step": 1000, "unit": ""}, {"id": "cache", "type": "range", "step": 5, "unit": "%"}, {"id": "easy", "type": "range", "step": 5, "unit": "%"}, {"id": "batch", "type": "range", "step": 5, "unit": "%"}], "key": ""};
+    const n = (x, d = 0) => Number(x).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+    const usd = (x, d = 2) => '$' + n(x, d);
+    const esc = s => String(s).replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[ch]);
+    function compute(v) {
+const L = 0.010, S = 0.001, before = v.req * L;
+const live = v.req * (1 - v.cache / 100);
+const small = live * v.easy / 100, large = live - small;
+const cost = (n) => n * (1 - v.batch / 100) + n * (v.batch / 100) * 0.5;
+const after = cost(small) * S + cost(large) * L;
+return { head: after < before - 0.005 ? usd(after, 2) + ' a day, down from ' + usd(before, 2) : usd(before, 2) + ' a day. Move a lever to cut it.', tone: after < before - 0.005 ? 'ok' : '',
+  rows: [['Served from cache', n(v.req - live)], ['Small model', n(small)], ['Large model', n(large)], ['Saving', before ? Math.round((1 - after / before) * 100) + '%' : '0%']],
+  bars: [['Cache', (v.req - live) / v.req, n(v.req - live)], ['Small model', small / v.req, n(small)], ['Large model', large / v.req, n(large)]],
+  checks: [['info', 'Routing usually saves the most, but only if the small model is good enough: check it with your evals first.']] };
+    }
+    const root = Kit.$('lab'), dec = st => (String(st).split('.')[1] || '').length;
+    const store = { get() { try { return JSON.parse(localStorage.getItem(S.key) || 'null'); } catch (e) { return null; } },
+                    set(v) { try { localStorage.setItem(S.key, JSON.stringify(v)); } catch (e) { /* storage blocked */ } } };
+    function read() {
+      const v = {};
+      S.controls.forEach(c => {
+        const el = Kit.$('lab-' + c.id);
+        if (c.type === 'range') { v[c.id] = +el.value; Kit.$('lab-' + c.id + '-o').textContent = n(+el.value, dec(c.step)) + c.unit; }
+        else if (c.type === 'check') v[c.id] = el.checked;
+        else v[c.id] = root.querySelector('[data-seg="' + c.id + '"] [aria-pressed="true"]').dataset.v;
+      });
+      return v;
+    }
+    function draw() {
+      const v = read(), r = compute(v) || {};
+      const head = Kit.$('labHead'); head.textContent = r.head || ''; head.className = 'lab-head ' + (r.tone || '');
+      Kit.$('labRows').innerHTML = (r.rows || []).map(([k, x]) => '<dt>' + esc(k) + '</dt><dd>' + esc(x) + '</dd>').join('');
+      Kit.$('labBars').innerHTML = (r.bars || []).map(([k, f, t, tone]) =>
+        '<li class="lab-bar ' + (tone || '') + '"><span class="w">' + esc(k) + '</span><span class="x">' + esc(t) + '</span><span class="track"><i style="--p:' + Math.max(0, Math.min(1, f || 0)).toFixed(3) + '"></i></span></li>').join('');
+      Kit.$('labChecks').innerHTML = (r.checks || []).map(([tone, t]) => '<li class="' + tone + '">' + esc(t) + '</li>').join('');
+      if (S.key) store.set(v);
+    }
+    if (S.key) {
+      const saved = store.get();
+      if (saved) S.controls.forEach(c => { if (c.type === 'check' && c.id in saved) Kit.$('lab-' + c.id).checked = !!saved[c.id]; });
+    }
+    root.querySelectorAll('.lab-range').forEach(el => el.addEventListener('input', draw));
+    root.querySelectorAll('.lab-check input').forEach(el => el.addEventListener('change', draw));
+    root.querySelectorAll('.lab-seg').forEach(g => g.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      g.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+      draw();
+    }));
+    draw();
+  })();
+
+  document.querySelectorAll('[data-copy]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const code = btn.closest('.ai-code').querySelector('pre');
+      const label = btn.querySelector('span');
+      try { await navigator.clipboard.writeText(code.textContent); label.textContent = 'Copied'; btn.classList.add('is-done'); }
+      catch (e) { label.textContent = 'Select and copy'; }
+      setTimeout(() => { label.textContent = 'Copy'; btn.classList.remove('is-done'); }, 1600);
+    });
+  });
+</script>
+</body>
+</html>

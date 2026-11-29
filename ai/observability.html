@@ -1,0 +1,489 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="../assets/img/logo.svg?v=1" type="image/svg+xml">
+<title>Observability</title>
+<meta name="description" content="Record what every model and tool call did: latency, tokens, cost, errors, and the step it belonged to. Build the tracer in code first, then see how a tracing platform does the same job.">
+<link rel="stylesheet" href="../assets/css/theme.css?v=20261122">
+<link rel="stylesheet" href="../assets/css/base.css?v=20261122">
+<link rel="stylesheet" href="../assets/css/explainer.css?v=20261122">
+<script src="../assets/js/theme.js?v=20261122"></script>
+<script src="../assets/js/explainer-kit.js?v=20261122"></script>
+<style>
+  /* Code panel: an editor-style block on the near-black field, in both themes. */
+  :root { --code-panel: var(--color-field); --code-bar: oklch(23.5% 0.011 265); --code-rule: oklch(100% 0 0 / 0.1);
+    --code-ink: oklch(93% 0.006 265); --code-muted: oklch(66% 0.014 265); --code-kw: oklch(76% 0.13 264);
+    --code-str: oklch(87% 0.14 120); --code-num: oklch(81% 0.12 65); --code-fn: oklch(84% 0.09 205); --code-var: oklch(80% 0.1 330); }
+  :root[data-theme="dark"] { --code-panel: oklch(12.5% 0.008 265); --code-bar: oklch(17% 0.01 265); --code-rule: oklch(100% 0 0 / 0.12); }
+  .ai-code { margin: 0; min-width: 0; background: var(--code-panel); color: var(--code-ink); box-shadow: inset 0 0 0 1px var(--code-rule); }
+  .ai-code-bar { display: flex; align-items: center; gap: var(--space-sm); min-height: 44px; padding: 0 var(--space-2xs) 0 var(--space-md);
+    background: var(--code-bar); border-bottom: 1px solid var(--code-rule); font: 500 var(--text-xs)/1.2 var(--font-body); }
+  .ai-code-file { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); font-weight: 500; color: var(--code-ink); }
+  .ai-code-lang { color: var(--code-muted); white-space: nowrap; }
+  .ai-copy { margin-left: auto; display: inline-flex; align-items: center; gap: var(--space-xs); min-height: 36px; padding: 0 var(--space-sm);
+    font: 500 var(--text-xs)/1 var(--font-body); color: var(--code-ink); background: transparent; border: 0; border-radius: 0;
+    box-shadow: inset 0 0 0 1px var(--code-rule); cursor: pointer; transition: box-shadow var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out); }
+  .ai-copy:hover { box-shadow: inset 0 0 0 1px var(--code-muted); }
+  .ai-copy:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+  .ai-copy.is-done { color: var(--code-str); box-shadow: inset 0 0 0 1px var(--code-str); }
+  .ai-pre { margin: 0; padding: var(--space-md) var(--space-md) var(--space-md) var(--space-md); overflow-x: auto; max-width: 100%;
+    font: 400 13.5px/1.7 var(--mono); white-space: pre; tab-size: 4; font-variant-ligatures: none; color: var(--code-ink); background: transparent; }
+  .ai-pre:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+  /* Walkthrough diagram: full width on desktop; on phones it keeps a readable size and scrolls sideways. */
+  .ai-story-svg { display: block; width: 100%; height: auto; }
+  @media (max-width: 560px) { .ai-story-scroll { overflow-x: auto; } .ai-story-svg { min-width: 620px; } }
+  /* Try-it labs (tools/ai_lessons/labs.py): controls on the left, the live result on the right. */
+  .lab-grid { display: grid; gap: var(--space-md); margin-top: var(--space-md); min-width: 0; }
+  @media (min-width: 900px) { .lab-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+  .lab-in { display: grid; gap: var(--space-sm); align-content: start; min-width: 0; }
+  .lab-ctl { min-width: 0; }
+  .lab-ctl label, .lab-lab { display: flex; justify-content: space-between; gap: var(--space-xs); margin: 0 0 var(--space-3xs); font-size: 14px; color: var(--fg-soft); }
+  .lab-ctl output { font-family: var(--mono); font-size: 13px; color: var(--fg); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .lab-range { width: 100%; min-height: 32px; accent-color: var(--accent-text); }
+  .lab-range:focus-visible, .lab-check input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+  .lab-seg { justify-content: flex-start; margin: 0; }
+  .lab-check { display: flex; gap: var(--space-xs); align-items: flex-start; min-height: 32px; font-size: 14px; color: var(--fg-soft); cursor: pointer; }
+  .lab-check input { width: 18px; height: 18px; margin: var(--space-3xs) 0 0; flex: none; accent-color: var(--accent-text); }
+  .lab-out { min-width: 0; display: grid; gap: var(--space-xs); align-content: start; padding-top: var(--space-sm); border-top: 2px solid var(--line); }
+  @media (min-width: 900px) { .lab-out { padding: 0 0 0 var(--space-md); border-top: 0; border-left: 2px solid var(--line); } }
+  .lab-head { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.3; color: var(--fg); font-variant-numeric: tabular-nums; }
+  .lab-head.ok { color: var(--good-text); } .lab-head.bad { color: var(--bad-text); }
+  .lab-rows { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-3xs) var(--space-sm); margin: 0; font-size: 14px; }
+  .lab-rows dt { color: var(--muted); min-width: 0; } .lab-rows dd { margin: 0; text-align: right; font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  .lab-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2xs); }
+  .lab-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-3xs) var(--space-xs); font-size: 13.5px; }
+  .lab-bar .w { min-width: 0; overflow-wrap: anywhere; color: var(--fg-soft); }
+  .lab-bar .x { font-family: var(--mono); font-size: 12.5px; color: var(--fg); font-variant-numeric: tabular-nums; }
+  .lab-bar .track { grid-column: 1 / -1; height: 10px; background: var(--panel-2); }
+  .lab-bar .track i { display: block; height: 100%; background: var(--accent-text); transform-origin: left; transform: scaleX(var(--p, 0)); transition: transform 200ms ease-out; }
+  .lab-bar.ok .track i { background: var(--good-text); } .lab-bar.bad .track i { background: var(--red); }
+  .lab-rows:empty, .lab-bars:empty, .lab-checks:empty { display: none; }
+  .lab-checks li { font-family: var(--font-body, inherit); font-size: 14px; }
+  @media (prefers-reduced-motion: reduce) { .lab-bar .track i { transition: none; } }
+  .ai-pre code { font: inherit; color: inherit; background: none; padding: 0; border: 0; border-radius: 0; counter-reset: ln; }
+  .ai-code.is-numbered .ai-pre { padding-left: var(--space-xs); }
+  .ai-code.is-numbered .l::before { counter-increment: ln; content: counter(ln); display: inline-block; width: 3ch; margin-right: var(--space-md);
+    text-align: right; color: var(--code-muted); opacity: 0.7; user-select: none; -webkit-user-select: none; }
+  .ai-pre .t-c { color: var(--code-muted); }
+  .ai-pre .t-s { color: var(--code-str); }
+  .ai-pre .t-n, .ai-pre .t-b { color: var(--code-num); }
+  .ai-pre .t-k { color: var(--code-kw); font-weight: 500; }
+  .ai-pre .t-f { color: var(--code-fn); }
+  .ai-pre .t-d { color: var(--code-kw); }
+  .ai-pre .t-v { color: var(--code-var); }
+  .ai-pre ::selection { background: var(--color-mark); color: var(--color-mark-ink); }
+  @media (max-width: 560px) { .ai-pre { font-size: 12.5px; padding: var(--space-sm); } .ai-code-bar { padding-left: var(--space-sm); } }
+  @media (prefers-reduced-motion: reduce) { .ai-copy { transition: none; } }
+  .ai-step { display: grid; gap: var(--space-sm); min-width: 0; }
+  .ai-step h3, .ai-step .do { margin: 0; }
+  .ai-list { margin: 0; padding-left: var(--space-md); display: grid; gap: var(--space-3xs); }
+  .ai-guide { display: grid; gap: var(--space-md); min-width: 0; }
+  .ai-refs { display: grid; gap: var(--space-sm); min-width: 0; }
+  .ai-cols { display: grid; gap: var(--space-sm); min-width: 0; grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 760px) { .ai-cols { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); } }
+  .ai-col { min-width: 0; padding-top: var(--space-xs); border-top: 2px solid var(--line); }
+  .ai-col h4 { margin: 0 0 var(--space-2xs); }
+
+</style>
+</head>
+<body class="wb">
+<!-- shell:start -->
+<aside class="wb-side" aria-label="Site">
+<a class="wb-mark" href="../index.html" aria-label="See How It Works, home"><span>See How</span><span>It Works</span></a>
+<details class="wb-pages" open data-wb-pages>
+<summary>AI pages</summary>
+<nav aria-label="AI pages">
+<a class="wb-road" href="index.html">AI roadmap</a>
+<details class="wb-g"><summary>Phase 1: LLM foundations</summary><ul>
+<li><a href="llm-fundamentals.html"><span class="t">How LLMs work</span><span class="n">AI1</span></a></li>
+<li><a href="prompting-structured-output.html"><span class="t">Prompting &amp; structured output</span><span class="n">AI2</span></a></li>
+<li><a href="calling-models-in-code.html"><span class="t">Calling models in code</span><span class="n">AI3</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 2: Agents with LangChain</summary><ul>
+<li><a href="tools-function-calling.html"><span class="t">Tools &amp; function calling</span><span class="n">AI4</span></a></li>
+<li><a href="agent-loop.html"><span class="t">The agent loop</span><span class="n">AI5</span></a></li>
+<li><a href="memory.html"><span class="t">Memory</span><span class="n">AI6</span></a></li>
+<li><a href="context-engineering.html"><span class="t">Context engineering</span><span class="n">AI7</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 3: RAG</summary><ul>
+<li><a href="embeddings-vector-stores.html"><span class="t">Embeddings &amp; vector stores</span><span class="n">AI8</span></a></li>
+<li><a href="ingestion-chunking.html"><span class="t">Ingestion &amp; chunking</span><span class="n">AI9</span></a></li>
+<li><a href="basic-rag-chain.html"><span class="t">Basic RAG chain</span><span class="n">AI10</span></a></li>
+<li><a href="advanced-retrieval.html"><span class="t">Advanced retrieval</span><span class="n">AI11</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 4: Orchestration with LangGraph</summary><ul>
+<li><a href="langgraph-basics.html"><span class="t">LangGraph basics</span><span class="n">AI12</span></a></li>
+<li><a href="agent-design-patterns.html"><span class="t">Agent design patterns</span><span class="n">AI13</span></a></li>
+<li><a href="human-in-the-loop.html"><span class="t">Human in the loop</span><span class="n">AI14</span></a></li>
+<li><a href="multi-agent-systems.html"><span class="t">Multi-agent systems</span><span class="n">AI15</span></a></li>
+<li><a href="agentic-rag.html"><span class="t">Agentic RAG</span><span class="n">AI16</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 5: Tools &amp; integration</summary><ul>
+<li><a href="mcp.html"><span class="t">MCP</span><span class="n">AI17</span></a></li>
+<li><a href="ai-in-dotnet.html"><span class="t">AI in .NET</span><span class="n">AI18</span></a></li>
+</ul></details>
+<details class="wb-g" open><summary>Phase 6: Safety, evals &amp; observability</summary><ul>
+<li><a href="guardrails-security.html"><span class="t">Guardrails &amp; security</span><span class="n">AI19</span></a></li>
+<li><a href="evaluation.html"><span class="t">Evaluation</span><span class="n">AI20</span></a></li>
+<li><a href="observability.html" aria-current="page"><span class="t">Observability</span><span class="n">AI21</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 7: Production &amp; AI system design</summary><ul>
+<li><a href="serving-ai-app.html"><span class="t">Serving an AI app</span><span class="n">AI22</span></a></li>
+<li><a href="cost-latency.html"><span class="t">Cost &amp; latency</span><span class="n">AI23</span></a></li>
+<li><a href="deploying-aws.html"><span class="t">Deploying on AWS</span><span class="n">AI24</span></a></li>
+<li><a href="ai-system-design-interview.html"><span class="t">AI system design interview</span><span class="n">AI25</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 8: Build</summary><ul>
+<li><a href="capstone-python.html"><span class="t">Capstone 1 (Python)</span><span class="n">AI26</span></a></li>
+<li><a href="capstone-portfolio.html"><span class="t">Capstone 2 (portfolio)</span><span class="n">AI27</span></a></li>
+</ul></details>
+</nav></details>
+<nav class="wb-subjects" aria-label="Subjects"><h2>Subjects</h2><ul>
+<li><a href="../system-design/index.html">System Design<span class="n">39</span></a></li>
+<li><a href="../aws-cloud-practitioner/index.html">AWS<span class="n">100</span></a></li>
+<li><a href="../python-fundamentals/index.html">Python<span class="n">20</span></a></li>
+<li><a href="index.html">Angular<span class="n">15</span></a></li>
+<li><a href="index.html" aria-current="true">AI<span class="n">27</span></a></li></ul></nav>
+</aside>
+<!-- shell:end -->
+
+<div class="wrap explainer">
+  <div class="topbar">
+    <a class="wordmark" href="../index.html" aria-label="See How It Works, home"><span>See How</span><span>It Works</span></a>
+    <a class="back" href="index.html">Back to AI roadmap</a>
+    <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch theme"></button>
+  </div>
+
+  <header>
+    <p class="crumbs">AI21, Phase 6: Safety, evals &amp; observability, a code guide</p>
+    <h1>Observability</h1>
+    <ul class="lede"><li>When an agent is slow, expensive or wrong, a trace shows which call caused it. Without traces you are guessing.</li><li>A trace is a tree of spans. Each span records one step: its name, when it started, how long it took, its inputs and outputs, and any error.</li><li>You will build a small tracer with a decorator, summarise its records, and see the same ideas in tools such as LangSmith and OpenTelemetry.</li></ul>
+  </header>
+
+  <section aria-labelledby="storyH">
+    <h2 class="stage-title" id="storyH">Walkthrough: One request as a trace</h2>
+    <div class="stage-kind">Use Next ▶ to go one step at a time, or Play all</div>
+    <div class="story" id="story">
+      <div class="scroll ai-story-scroll"><svg class="diagram nf-canvas ai-story-svg" id="storySvg" viewBox="0 0 760 370" role="img" aria-label="One request as a trace"></svg></div>
+    </div>
+  </section>
+
+  <h2 class="part-title">Try it yourself</h2>
+  <p class="sub">Experiment first, then build the piece yourself, step by step.</p>
+  <section class="lab" id="lab" aria-labelledby="labH">
+    <h2 class="stage-title" id="labH">1. Read the latency</h2>
+    <div class="stage-kind">40 real-looking request times in milliseconds, plus a few slow ones where a tool timed out. Percentiles are computed live (nearest rank).</div>
+    <div class="lab-grid">
+      <div class="lab-in"><div class="lab-ctl"><label for="lab-slow"><span>Slow requests (about 9 s each)</span><output id="lab-slow-o" for="lab-slow"></output></label><input class="lab-range" type="range" id="lab-slow" min="0" max="6" step="1" value="2"></div></div>
+      <div class="lab-out" aria-live="polite"><p class="lab-head" id="labHead"></p><dl class="lab-rows" id="labRows"></dl><ul class="lab-bars" id="labBars"></ul><ul class="checks lab-checks" id="labChecks"></ul></div>
+    </div>
+    <p class="hint">A trace per request lets you click the p99 one and see which span, model or tool, ate the time.</p>
+  </section>
+
+  <section aria-labelledby="buildH">
+    <h2 class="stage-title" id="buildH">Build it</h2>
+    <div class="stage-kind">Build <span class="mono">tracing.py</span> in one file, one step at a time. The model call is a fake that reports token counts, so every step runs offline. Swap in your SDK call from AI3 when you have a key.</div>
+    <div class="ai-guide">
+      <article class="card ai-step">
+        <h3>Step 1: A decorator that records each call</h3>
+        <p class="do">Create <span class="mono">tracing.py</span>. The decorator times the call, records the name and status, and writes one JSON line per span. It re-raises errors, so tracing never hides a failure.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">tracing.py</span><span class="ai-code-lang">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="tracing.py code"><code><span class="l"><span class="t-k">import</span> functools</span>
+<span class="l"><span class="t-k">import</span> json</span>
+<span class="l"><span class="t-k">import</span> time</span>
+<span class="l"></span>
+<span class="l">SPANS = []</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">traced</span>(name):</span>
+<span class="l">    <span class="t-k">def</span> <span class="t-f">wrap</span>(fn):</span>
+<span class="l"><span class="t-d">        @functools.wraps</span>(fn)</span>
+<span class="l">        <span class="t-k">def</span> <span class="t-f">inner</span>(*args, **kwargs):</span>
+<span class="l">            span = {<span class="t-s">"name"</span>: name, <span class="t-s">"status"</span>: <span class="t-s">"ok"</span>, <span class="t-s">"error"</span>: <span class="t-b">None</span>}</span>
+<span class="l">            start = time.<span class="t-f">perf_counter</span>()</span>
+<span class="l">            <span class="t-k">try</span>:</span>
+<span class="l">                result = <span class="t-f">fn</span>(*args, **kwargs)</span>
+<span class="l">                <span class="t-k">if</span> <span class="t-b">isinstance</span>(result, <span class="t-b">dict</span>) <span class="t-k">and</span> <span class="t-s">"usage"</span> <span class="t-k">in</span> result:</span>
+<span class="l">                    span[<span class="t-s">"input_tokens"</span>] = result[<span class="t-s">"usage"</span>][<span class="t-s">"input_tokens"</span>]</span>
+<span class="l">                    span[<span class="t-s">"output_tokens"</span>] = result[<span class="t-s">"usage"</span>][<span class="t-s">"output_tokens"</span>]</span>
+<span class="l">                <span class="t-k">return</span> result</span>
+<span class="l">            <span class="t-k">except</span> Exception <span class="t-k">as</span> e:</span>
+<span class="l">                span[<span class="t-s">"status"</span>] = <span class="t-s">"error"</span></span>
+<span class="l">                span[<span class="t-s">"error"</span>] = <span class="t-s">f"{type(e).__name__}: {e}"</span></span>
+<span class="l">                <span class="t-k">raise</span></span>
+<span class="l">            <span class="t-k">finally</span>:</span>
+<span class="l">                span[<span class="t-s">"latency_ms"</span>] = <span class="t-b">round</span>((time.<span class="t-f">perf_counter</span>() - start) * <span class="t-n">1000</span>, <span class="t-n">2</span>)</span>
+<span class="l">                SPANS.<span class="t-f">append</span>(span)</span>
+<span class="l">                <span class="t-b">print</span>(json.<span class="t-f">dumps</span>(span))</span>
+<span class="l">        <span class="t-k">return</span> inner</span>
+<span class="l">    <span class="t-k">return</span> wrap</span>
+<span class="l"></span>
+<span class="l"><span class="t-d">@traced</span>(<span class="t-s">"fake_model"</span>)</span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">fake_model</span>(prompt):</span>
+<span class="l">    time.<span class="t-f">sleep</span>(<span class="t-n">0.05</span>)</span>
+<span class="l">    <span class="t-k">return</span> {<span class="t-s">"text"</span>: <span class="t-s">"Refunds take 5 business days."</span>, <span class="t-s">"usage"</span>: {<span class="t-s">"input_tokens"</span>: <span class="t-n">40</span>, <span class="t-s">"output_tokens"</span>: <span class="t-n">9</span>}}</span>
+<span class="l"></span>
+<span class="l"><span class="t-f">fake_model</span>(<span class="t-s">"how long do refunds take"</span>)</span>
+<span class="l"><span class="t-k">assert</span> SPANS[-<span class="t-n">1</span>][<span class="t-s">"status"</span>] == <span class="t-s">"ok"</span> <span class="t-k">and</span> SPANS[-<span class="t-n">1</span>][<span class="t-s">"input_tokens"</span>] == <span class="t-n">40</span></span>
+<span class="l"><span class="t-b">print</span>(<span class="t-s">"span check passed"</span>)</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> One JSON line with the name, status ok, token counts and a latency of about 50 ms, then <span class="mono">span check passed</span>.</p>
+        <ul class="ai-list"><li>Explain why the <span class="mono">finally</span> block records the span even when the call raises.</li><li>Remove the <span class="mono">raise</span> and run a failing call. Explain what the caller would see, and why that is worse.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 2: Nest spans into a request</h3>
+        <p class="do">Add a parent id, so a tool span and a model span belong to one request. A simple stack is enough for one thread. Real tracers do this with context propagation.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-k">import</span> contextvars</span>
+<span class="l"></span>
+<span class="l">CURRENT_PARENT = contextvars.<span class="t-f">ContextVar</span>(<span class="t-s">"parent"</span>, default=<span class="t-b">None</span>)</span>
+<span class="l">REQUEST_SPANS = []</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">traced_child</span>(name):</span>
+<span class="l">    <span class="t-k">def</span> <span class="t-f">wrap</span>(fn):</span>
+<span class="l"><span class="t-d">        @functools.wraps</span>(fn)</span>
+<span class="l">        <span class="t-k">def</span> <span class="t-f">inner</span>(*args, **kwargs):</span>
+<span class="l">            parent = CURRENT_PARENT.<span class="t-f">get</span>()</span>
+<span class="l">            my_id = <span class="t-b">len</span>(REQUEST_SPANS) + <span class="t-n">1</span></span>
+<span class="l">            token = CURRENT_PARENT.<span class="t-b">set</span>(my_id)</span>
+<span class="l">            start = time.<span class="t-f">perf_counter</span>()</span>
+<span class="l">            span = {<span class="t-s">"id"</span>: my_id, <span class="t-s">"parent"</span>: parent, <span class="t-s">"name"</span>: name, <span class="t-s">"status"</span>: <span class="t-s">"ok"</span>}</span>
+<span class="l">            <span class="t-k">try</span>:</span>
+<span class="l">                <span class="t-k">return</span> <span class="t-f">fn</span>(*args, **kwargs)</span>
+<span class="l">            <span class="t-k">except</span> Exception <span class="t-k">as</span> e:</span>
+<span class="l">                span[<span class="t-s">"status"</span>] = <span class="t-s">"error"</span></span>
+<span class="l">                span[<span class="t-s">"error"</span>] = <span class="t-s">f"{type(e).__name__}: {e}"</span></span>
+<span class="l">                <span class="t-k">raise</span></span>
+<span class="l">            <span class="t-k">finally</span>:</span>
+<span class="l">                span[<span class="t-s">"latency_ms"</span>] = <span class="t-b">round</span>((time.<span class="t-f">perf_counter</span>() - start) * <span class="t-n">1000</span>, <span class="t-n">2</span>)</span>
+<span class="l">                REQUEST_SPANS.<span class="t-f">append</span>(span)</span>
+<span class="l">                CURRENT_PARENT.<span class="t-f">reset</span>(token)</span>
+<span class="l">        <span class="t-k">return</span> inner</span>
+<span class="l">    <span class="t-k">return</span> wrap</span>
+<span class="l"></span>
+<span class="l"><span class="t-d">@traced_child</span>(<span class="t-s">"lookup_order"</span>)</span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">lookup_order</span>(order_id):</span>
+<span class="l">    <span class="t-k">return</span> <span class="t-s">"shipped"</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-d">@traced_child</span>(<span class="t-s">"answer"</span>)</span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">answer</span>(question):</span>
+<span class="l">    status = <span class="t-f">lookup_order</span>(<span class="t-s">"1042"</span>)</span>
+<span class="l">    <span class="t-k">return</span> <span class="t-s">f"Order 1042 is {status}."</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-b">print</span>(<span class="t-f">answer</span>(<span class="t-s">"where is order 1042"</span>))</span>
+<span class="l"><span class="t-b">print</span>([(s[<span class="t-s">"name"</span>], s[<span class="t-s">"parent"</span>]) <span class="t-k">for</span> s <span class="t-k">in</span> REQUEST_SPANS])</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> The answer, then two spans: <span class="mono">lookup_order</span> with parent 1 and <span class="mono">answer</span> with parent None. The child points at its parent.</p>
+        <ul class="ai-list"><li>Call <span class="mono">lookup_order</span> twice from <span class="mono">answer</span>. Confirm both children point at the same parent.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 3: Summarise the traces</h3>
+        <p class="do">Add a summary: total tokens, the slowest span, the number of errors, and percentiles of latency. Percentiles matter more than averages, because one slow call hides in an average.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-k">def</span> <span class="t-f">percentile</span>(values, p):</span>
+<span class="l">    ordered = <span class="t-b">sorted</span>(values)</span>
+<span class="l">    index = <span class="t-b">max</span>(<span class="t-n">0</span>, <span class="t-b">min</span>(<span class="t-b">len</span>(ordered) - <span class="t-n">1</span>, <span class="t-b">round</span>(p / <span class="t-n">100</span> * (<span class="t-b">len</span>(ordered) - <span class="t-n">1</span>))))</span>
+<span class="l">    <span class="t-k">return</span> ordered[index]</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">summarise</span>(spans):</span>
+<span class="l">    latencies = [s[<span class="t-s">"latency_ms"</span>] <span class="t-k">for</span> s <span class="t-k">in</span> spans]</span>
+<span class="l">    <span class="t-k">return</span> {</span>
+<span class="l">        <span class="t-s">"calls"</span>: <span class="t-b">len</span>(spans),</span>
+<span class="l">        <span class="t-s">"errors"</span>: <span class="t-b">sum</span>(<span class="t-n">1</span> <span class="t-k">for</span> s <span class="t-k">in</span> spans <span class="t-k">if</span> s[<span class="t-s">"status"</span>] == <span class="t-s">"error"</span>),</span>
+<span class="l">        <span class="t-s">"input_tokens"</span>: <span class="t-b">sum</span>(s.<span class="t-f">get</span>(<span class="t-s">"input_tokens"</span>, <span class="t-n">0</span>) <span class="t-k">for</span> s <span class="t-k">in</span> spans),</span>
+<span class="l">        <span class="t-s">"output_tokens"</span>: <span class="t-b">sum</span>(s.<span class="t-f">get</span>(<span class="t-s">"output_tokens"</span>, <span class="t-n">0</span>) <span class="t-k">for</span> s <span class="t-k">in</span> spans),</span>
+<span class="l">        <span class="t-s">"p50_ms"</span>: <span class="t-f">percentile</span>(latencies, <span class="t-n">50</span>),</span>
+<span class="l">        <span class="t-s">"p95_ms"</span>: <span class="t-f">percentile</span>(latencies, <span class="t-n">95</span>),</span>
+<span class="l">    }</span>
+<span class="l"></span>
+<span class="l">fake_latencies = [<span class="t-n">100.0</span>] * <span class="t-n">9</span> + [<span class="t-n">2000.0</span>]    <span class="t-c"># one slow call in ten</span></span>
+<span class="l">fake_spans = [{<span class="t-s">"latency_ms"</span>: x, <span class="t-s">"status"</span>: <span class="t-s">"ok"</span>} <span class="t-k">for</span> x <span class="t-k">in</span> fake_latencies]</span>
+<span class="l"><span class="t-b">print</span>(<span class="t-f">summarise</span>(fake_spans))</span>
+<span class="l"><span class="t-k">assert</span> <span class="t-f">summarise</span>(fake_spans)[<span class="t-s">"p50_ms"</span>] == <span class="t-n">100.0</span></span>
+<span class="l"><span class="t-k">assert</span> <span class="t-f">summarise</span>(fake_spans)[<span class="t-s">"p95_ms"</span>] == <span class="t-n">2000.0</span></span>
+<span class="l"><span class="t-b">print</span>(<span class="t-s">"summary checks passed"</span>)</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> A summary where the median is 100 ms and the 95th percentile is 2000 ms, so the slow call shows up. <span class="mono">summary checks passed</span>.</p>
+        <ul class="ai-list"><li>Compute the average of the same list. Explain why it hides the problem the percentile shows.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 4: Turn tokens into cost</h3>
+        <p class="do">Add a cost line per model. Prices are per million tokens, and change over time, so keep them in one table with a date you checked them. The numbers below are placeholders.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l">PRICES = {  <span class="t-c"># USD per million tokens, placeholders: copy from your provider, with the date you checked</span></span>
+<span class="l">    <span class="t-s">"your-model-name"</span>: {<span class="t-s">"input"</span>: <span class="t-n">1.0</span>, <span class="t-s">"output"</span>: <span class="t-n">5.0</span>, <span class="t-s">"checked"</span>: <span class="t-s">"YYYY-MM-DD"</span>},</span>
+<span class="l">}</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">cost_usd</span>(model, input_tokens, output_tokens):</span>
+<span class="l">    p = PRICES[model]</span>
+<span class="l">    <span class="t-k">return</span> (input_tokens * p[<span class="t-s">"input"</span>] + output_tokens * p[<span class="t-s">"output"</span>]) / <span class="t-n">1_000_000</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-k">assert</span> <span class="t-b">round</span>(<span class="t-f">cost_usd</span>(<span class="t-s">"your-model-name"</span>, <span class="t-n">1_000_000</span>, <span class="t-n">0</span>), <span class="t-n">2</span>) == <span class="t-n">1.0</span></span>
+<span class="l"><span class="t-b">print</span>(<span class="t-s">"cost per call:"</span>, <span class="t-b">round</span>(<span class="t-f">cost_usd</span>(<span class="t-s">"your-model-name"</span>, <span class="t-n">40</span>, <span class="t-n">9</span>), <span class="t-n">8</span>))</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> A tiny cost per call, and the assert passes. The price table is the part to keep current.</p>
+        <ul class="ai-list"><li>Find the current price for your model in its provider’s pricing page, and write it in the table with today’s date.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 5: Break it: an error that leaves no record</h3>
+        <p class="do">Change the decorator so it returns None when the call fails, instead of re-raising. Then check the summary. The error count is zero, although a call failed. Put the re-raise back, and explain what the swallowed error would have cost.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-k">def</span> <span class="t-f">swallowing</span>(fn):</span>
+<span class="l"><span class="t-d">    @functools.wraps</span>(fn)</span>
+<span class="l">    <span class="t-k">def</span> <span class="t-f">inner</span>(*args, **kwargs):</span>
+<span class="l">        <span class="t-k">try</span>:</span>
+<span class="l">            <span class="t-k">return</span> <span class="t-f">fn</span>(*args, **kwargs)</span>
+<span class="l">        <span class="t-k">except</span> Exception:</span>
+<span class="l">            <span class="t-k">return</span> <span class="t-b">None</span></span>
+<span class="l">    <span class="t-k">return</span> inner</span>
+<span class="l"></span>
+<span class="l"><span class="t-d">@swallowing</span></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">flaky_model</span>(prompt):</span>
+<span class="l">    <span class="t-k">raise</span> <span class="t-f">TimeoutError</span>(<span class="t-s">"model did not answer"</span>)</span>
+<span class="l"></span>
+<span class="l"><span class="t-b">print</span>(<span class="t-s">"result:"</span>, <span class="t-f">flaky_model</span>(<span class="t-s">"hi"</span>))</span>
+<span class="l"><span class="t-b">print</span>(<span class="t-s">"traced errors:"</span>, <span class="t-b">sum</span>(<span class="t-n">1</span> <span class="t-k">for</span> s <span class="t-k">in</span> SPANS <span class="t-k">if</span> s[<span class="t-s">"status"</span>] == <span class="t-s">"error"</span>))</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> The result is None and the traced error count is 0, although the call failed. The failure is invisible to the trace and to the caller.</p>
+        <ul class="ai-list"><li>Explain which is worse for a user: an error message, or a silent None that becomes an empty answer.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 6: The same ideas in a tracing platform</h3>
+        <p class="do">No code runs here. Tracing platforms record the same spans, but you do not write the decorator yourself. LangChain-based code can send traces to LangSmith when you set its environment variables; check the current LangSmith docs for the exact names. OpenTelemetry is the vendor-neutral option: its GenAI conventions name the same fields you recorded by hand.</p>
+        
+        <p class="note"><b>You should see.</b> You can point to each field from this lesson in the platform trace view: name, parent, latency, tokens, error.</p>
+        <ul class="ai-list"><li>Pick one trace from a real run. Find the slowest span, and say which change would reduce it.</li></ul>
+      </article>
+    </div>
+  </section>
+
+  <section aria-labelledby="doneH">
+    <h2 id="doneH">Done when</h2>
+    <div class="card"><ul class="ai-list"><li>Your decorator records every span, including the failed ones, and re-raises errors.</li><li>You can rebuild a request tree from parent ids.</li><li>You can explain why percentiles beat averages for latency.</li><li>You can say what a silent error costs, and why traces must not hide them.</li></ul></div>
+  </section>
+
+  <section aria-labelledby="cheatH">
+    <h2 id="cheatH">Cheat-sheet</h2>
+    <ul class="cheat">
+      <li><span class="if">The trace is missing the failed calls</span><span class="arrow">→</span><span class="then">The error path does not record the span. Record in a finally block</span></li>
+      <li><span class="if">The latency looks fine but users wait</span><span class="arrow">→</span><span class="then">Use percentiles, and check the slowest spans, not the average</span></li>
+      <li><span class="if">The cost estimate is off</span><span class="arrow">→</span><span class="then">Check the price table date, and whether the model name matches the price row</span></li>
+      <li><span class="if">The trace stores personal data</span><span class="arrow">→</span><span class="then">Redact inputs and outputs before the span is stored (AI19)</span></li>
+      <li><span class="if">Spans from different requests are mixed</span><span class="arrow">→</span><span class="then">Use a request id on every span, and a per-request context</span></li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="refH">
+    <h2 id="refH">Reference</h2>
+    <div class="ai-refs">
+      <div class="card ai-ref"><h3>Spans, and what to record on each one</h3><div class="ai-cols"><div class="ai-col"><h4>Every span</h4><ul><li>Name, start time, duration, parent span</li><li>Status: ok or error, with the error message</li></ul></div><div class="ai-col"><h4>Model spans</h4><ul><li>Model name and version</li><li>Input and output tokens, so cost can be computed</li></ul></div></div><ul><li>Record inputs and outputs carefully: they can contain personal data (AI19). Redact before storing.</li><li>Keep the trace even when the call fails. An error is the most useful record.</li><li>Standard names help. OpenTelemetry defines GenAI attributes for model calls, so one tool can read another’s traces.</li></ul></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="quizH">
+    <h2 id="quizH">Check yourself</h2>
+    <p class="sub">Answer before you open each card.</p>
+    <div class="quiz">
+      <details><summary>Why record a span even when the call fails?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> The failure is the most useful record. A trace without errors hides the calls that caused the problems.</p></div></details>
+      <details><summary>Why use percentiles for latency?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> An average hides a few very slow calls. The 95th percentile shows what the slowest 5 percent of users experience.</p></div></details>
+      <details><summary>What does a parent id give you that a flat log does not?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> The tree of one request: which tool call happened inside which model call, and where the time went.</p></div></details>
+      <details><summary>Why keep prices in a table with a date?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> Prices change. A table with a date tells you when the cost numbers were last checked, so old numbers are not trusted silently.</p></div></details>
+    </div>
+  </section>
+
+  <footer>Sources: OpenTelemetry GenAI semantic conventions; the LangSmith tracing documentation (environment variables are named there, check them before use). The decorator and summaries are a teaching version.</footer>
+</div>
+
+<script>
+  /* ===== Walkthrough: request-path diagram (spec in tools/ai_lessons/diagrams.py) ===== */
+  (function () {
+    const D = {"nodes": {"root": {"x": 110, "y": 170, "icon": "eye", "label": "Root span", "sub": "whole request", "kind": "mgmt"}, "model": {"x": 340, "y": 80, "icon": "cpu", "label": "Model span", "sub": "tokens, latency", "kind": "compute"}, "tool": {"x": 340, "y": 260, "icon": "gear", "label": "Tool span", "sub": "args, result", "kind": "compute"}, "sum": {"x": 580, "y": 170, "icon": "chart", "label": "Summary", "sub": "totals, percentiles", "kind": "storage"}}, "links": [{"a": "root", "b": "model", "label": "", "via": [], "kind": "pub"}, {"a": "root", "b": "tool", "label": "", "via": [], "kind": "pub"}, {"a": "model", "b": "sum", "label": "", "via": [], "kind": "pub"}, {"a": "tool", "b": "sum", "label": "", "via": [], "kind": "pub"}], "steps": [{"title": "Root span", "text": "The whole request, from the user’s question to the answer.", "send": [], "label": "", "tone": "orange", "on": ["root"], "ok": [], "down": [], "hot": [], "badge": {"root": "one trace id"}, "focus": null}, {"title": "Model span", "text": "One model call: model name, tokens in and out, latency.", "send": [["root", "model"]], "label": "", "tone": "orange", "on": ["model"], "ok": [], "down": [], "hot": [], "badge": {"model": "in, out, ms"}, "focus": null}, {"title": "Tool span", "text": "One tool run: name, arguments, result or error.", "send": [["root", "tool"]], "label": "", "tone": "orange", "on": ["tool"], "ok": [], "down": [], "hot": [], "badge": {"tool": "error captured"}, "focus": null}, {"title": "Summary", "text": "Totals per request, and percentiles across requests.", "send": [["model", "sum"], ["tool", "sum"]], "label": "", "tone": "orange", "on": [], "ok": ["sum"], "down": [], "hot": [], "badge": {"sum": "p50, p95, cost"}, "focus": null}]};
+    const svg = Kit.$('storySvg');
+    const net = Kit.net(svg, { nodes: D.nodes, links: D.links });
+    function paint(s) {
+      net.reset();
+      if (s.focus) net.focus(s.focus);
+      s.on.forEach(id => net.state(id, 'on'));
+      s.ok.forEach(id => net.state(id, 'ok'));
+      s.down.forEach(id => net.state(id, 'down'));
+      s.hot.forEach(h => net.link(h[0], h[1], 'hot'));
+      for (const id in s.badge) net.badge(id, s.badge[id]);
+      const ids = s.on.concat(s.ok);                       /* narrow screens scroll sideways: keep the lit tiles in view */
+      const box = svg.parentElement;
+      if (ids.length && box.scrollWidth > box.clientWidth + 4) {
+        const k = svg.clientWidth / svg.viewBox.baseVal.width;
+        const x = ids.reduce((t, id) => t + D.nodes[id].x, 0) / ids.length * k;
+        box.scrollTo({ left: Math.max(0, x - box.clientWidth / 2), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      }
+    }
+    Kit.story({
+      root: Kit.$('story'),
+      show(i) { paint(D.steps[i]); },
+      steps: D.steps.map(s => ({
+        title: s.title, text: s.text,
+        play: s.send.length ? async run => {
+          net.reset();
+          if (s.focus) net.focus(s.focus);
+          for (const r of s.send) await net.send(r, { run, label: s.label, tone: s.tone });
+        } : undefined
+      }))
+    });
+  })();
+  /* ===== Try it: lab (spec in tools/ai_lessons/labs.py) ===== */
+  (function () {
+    const S = {"controls": [{"id": "slow", "type": "range", "step": 1, "unit": ""}], "key": ""};
+    const n = (x, d = 0) => Number(x).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+    const usd = (x, d = 2) => '$' + n(x, d);
+    const esc = s => String(s).replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[ch]);
+    function compute(v) {
+const base = [820, 910, 940, 980, 1010, 1040, 1060, 1090, 1120, 1150, 1170, 1190, 1210, 1240, 1260, 1290, 1310, 1330, 1360, 1380, 1410, 1440, 1470, 1500, 1530, 1570, 1610, 1650, 1700, 1760, 1820, 1890, 1960, 2050, 2150, 2280, 2420, 2600, 2850, 3200];
+const all = base.concat(Array.from({ length: v.slow }, (_, i) => 8800 + i * 150)).sort((a, b) => a - b);
+const p = q => all[Math.ceil(q / 100 * all.length) - 1];
+const mean = all.reduce((s, x) => s + x, 0) / all.length, max = all[all.length - 1];
+return { head: 'p50 ' + n(p(50)) + ' ms, p95 ' + n(p(95)) + ' ms', tone: p(95) > 5000 ? 'bad' : 'ok',
+  bars: [['p50', p(50) / max, n(p(50)) + ' ms'], ['Mean', mean / max, n(mean) + ' ms'], ['p95', p(95) / max, n(p(95)) + ' ms', p(95) > 5000 ? 'bad' : ''], ['p99', p(99) / max, n(p(99)) + ' ms', p(99) > 5000 ? 'bad' : '']],
+  checks: [['info', all.length + ' requests. The median barely moves; p95 and p99 are where slow users live.']] };
+    }
+    const root = Kit.$('lab'), dec = st => (String(st).split('.')[1] || '').length;
+    const store = { get() { try { return JSON.parse(localStorage.getItem(S.key) || 'null'); } catch (e) { return null; } },
+                    set(v) { try { localStorage.setItem(S.key, JSON.stringify(v)); } catch (e) { /* storage blocked */ } } };
+    function read() {
+      const v = {};
+      S.controls.forEach(c => {
+        const el = Kit.$('lab-' + c.id);
+        if (c.type === 'range') { v[c.id] = +el.value; Kit.$('lab-' + c.id + '-o').textContent = n(+el.value, dec(c.step)) + c.unit; }
+        else if (c.type === 'check') v[c.id] = el.checked;
+        else v[c.id] = root.querySelector('[data-seg="' + c.id + '"] [aria-pressed="true"]').dataset.v;
+      });
+      return v;
+    }
+    function draw() {
+      const v = read(), r = compute(v) || {};
+      const head = Kit.$('labHead'); head.textContent = r.head || ''; head.className = 'lab-head ' + (r.tone || '');
+      Kit.$('labRows').innerHTML = (r.rows || []).map(([k, x]) => '<dt>' + esc(k) + '</dt><dd>' + esc(x) + '</dd>').join('');
+      Kit.$('labBars').innerHTML = (r.bars || []).map(([k, f, t, tone]) =>
+        '<li class="lab-bar ' + (tone || '') + '"><span class="w">' + esc(k) + '</span><span class="x">' + esc(t) + '</span><span class="track"><i style="--p:' + Math.max(0, Math.min(1, f || 0)).toFixed(3) + '"></i></span></li>').join('');
+      Kit.$('labChecks').innerHTML = (r.checks || []).map(([tone, t]) => '<li class="' + tone + '">' + esc(t) + '</li>').join('');
+      if (S.key) store.set(v);
+    }
+    if (S.key) {
+      const saved = store.get();
+      if (saved) S.controls.forEach(c => { if (c.type === 'check' && c.id in saved) Kit.$('lab-' + c.id).checked = !!saved[c.id]; });
+    }
+    root.querySelectorAll('.lab-range').forEach(el => el.addEventListener('input', draw));
+    root.querySelectorAll('.lab-check input').forEach(el => el.addEventListener('change', draw));
+    root.querySelectorAll('.lab-seg').forEach(g => g.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      g.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+      draw();
+    }));
+    draw();
+  })();
+
+  document.querySelectorAll('[data-copy]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const code = btn.closest('.ai-code').querySelector('pre');
+      const label = btn.querySelector('span');
+      try { await navigator.clipboard.writeText(code.textContent); label.textContent = 'Copied'; btn.classList.add('is-done'); }
+      catch (e) { label.textContent = 'Select and copy'; }
+      setTimeout(() => { label.textContent = 'Copy'; btn.classList.remove('is-done'); }, 1600);
+    });
+  });
+</script>
+</body>
+</html>

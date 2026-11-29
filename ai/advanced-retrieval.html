@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="../assets/img/logo.svg?v=1" type="image/svg+xml">
+<title>Advanced retrieval</title>
+<meta name="description" content="Improve retrieval: combine keyword and vector search with reciprocal rank fusion, rewrite queries, and return the parent section when a small chunk matches.">
+<link rel="stylesheet" href="../assets/css/theme.css?v=20261122">
+<link rel="stylesheet" href="../assets/css/base.css?v=20261122">
+<link rel="stylesheet" href="../assets/css/explainer.css?v=20261122">
+<script src="../assets/js/theme.js?v=20261122"></script>
+<script src="../assets/js/explainer-kit.js?v=20261122"></script>
+<style>
+  /* Code panel: an editor-style block on the near-black field, in both themes. */
+  :root { --code-panel: var(--color-field); --code-bar: oklch(23.5% 0.011 265); --code-rule: oklch(100% 0 0 / 0.1);
+    --code-ink: oklch(93% 0.006 265); --code-muted: oklch(66% 0.014 265); --code-kw: oklch(76% 0.13 264);
+    --code-str: oklch(87% 0.14 120); --code-num: oklch(81% 0.12 65); --code-fn: oklch(84% 0.09 205); --code-var: oklch(80% 0.1 330); }
+  :root[data-theme="dark"] { --code-panel: oklch(12.5% 0.008 265); --code-bar: oklch(17% 0.01 265); --code-rule: oklch(100% 0 0 / 0.12); }
+  .ai-code { margin: 0; min-width: 0; background: var(--code-panel); color: var(--code-ink); box-shadow: inset 0 0 0 1px var(--code-rule); }
+  .ai-code-bar { display: flex; align-items: center; gap: var(--space-sm); min-height: 44px; padding: 0 var(--space-2xs) 0 var(--space-md);
+    background: var(--code-bar); border-bottom: 1px solid var(--code-rule); font: 500 var(--text-xs)/1.2 var(--font-body); }
+  .ai-code-file { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); font-weight: 500; color: var(--code-ink); }
+  .ai-code-lang { color: var(--code-muted); white-space: nowrap; }
+  .ai-copy { margin-left: auto; display: inline-flex; align-items: center; gap: var(--space-xs); min-height: 36px; padding: 0 var(--space-sm);
+    font: 500 var(--text-xs)/1 var(--font-body); color: var(--code-ink); background: transparent; border: 0; border-radius: 0;
+    box-shadow: inset 0 0 0 1px var(--code-rule); cursor: pointer; transition: box-shadow var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out); }
+  .ai-copy:hover { box-shadow: inset 0 0 0 1px var(--code-muted); }
+  .ai-copy:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+  .ai-copy.is-done { color: var(--code-str); box-shadow: inset 0 0 0 1px var(--code-str); }
+  .ai-pre { margin: 0; padding: var(--space-md) var(--space-md) var(--space-md) var(--space-md); overflow-x: auto; max-width: 100%;
+    font: 400 13.5px/1.7 var(--mono); white-space: pre; tab-size: 4; font-variant-ligatures: none; color: var(--code-ink); background: transparent; }
+  .ai-pre:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+  /* Walkthrough diagram: full width on desktop; on phones it keeps a readable size and scrolls sideways. */
+  .ai-story-svg { display: block; width: 100%; height: auto; }
+  @media (max-width: 560px) { .ai-story-scroll { overflow-x: auto; } .ai-story-svg { min-width: 620px; } }
+  /* Try-it labs (tools/ai_lessons/labs.py): controls on the left, the live result on the right. */
+  .lab-grid { display: grid; gap: var(--space-md); margin-top: var(--space-md); min-width: 0; }
+  @media (min-width: 900px) { .lab-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+  .lab-in { display: grid; gap: var(--space-sm); align-content: start; min-width: 0; }
+  .lab-ctl { min-width: 0; }
+  .lab-ctl label, .lab-lab { display: flex; justify-content: space-between; gap: var(--space-xs); margin: 0 0 var(--space-3xs); font-size: 14px; color: var(--fg-soft); }
+  .lab-ctl output { font-family: var(--mono); font-size: 13px; color: var(--fg); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .lab-range { width: 100%; min-height: 32px; accent-color: var(--accent-text); }
+  .lab-range:focus-visible, .lab-check input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+  .lab-seg { justify-content: flex-start; margin: 0; }
+  .lab-check { display: flex; gap: var(--space-xs); align-items: flex-start; min-height: 32px; font-size: 14px; color: var(--fg-soft); cursor: pointer; }
+  .lab-check input { width: 18px; height: 18px; margin: var(--space-3xs) 0 0; flex: none; accent-color: var(--accent-text); }
+  .lab-out { min-width: 0; display: grid; gap: var(--space-xs); align-content: start; padding-top: var(--space-sm); border-top: 2px solid var(--line); }
+  @media (min-width: 900px) { .lab-out { padding: 0 0 0 var(--space-md); border-top: 0; border-left: 2px solid var(--line); } }
+  .lab-head { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.3; color: var(--fg); font-variant-numeric: tabular-nums; }
+  .lab-head.ok { color: var(--good-text); } .lab-head.bad { color: var(--bad-text); }
+  .lab-rows { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-3xs) var(--space-sm); margin: 0; font-size: 14px; }
+  .lab-rows dt { color: var(--muted); min-width: 0; } .lab-rows dd { margin: 0; text-align: right; font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  .lab-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2xs); }
+  .lab-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-3xs) var(--space-xs); font-size: 13.5px; }
+  .lab-bar .w { min-width: 0; overflow-wrap: anywhere; color: var(--fg-soft); }
+  .lab-bar .x { font-family: var(--mono); font-size: 12.5px; color: var(--fg); font-variant-numeric: tabular-nums; }
+  .lab-bar .track { grid-column: 1 / -1; height: 10px; background: var(--panel-2); }
+  .lab-bar .track i { display: block; height: 100%; background: var(--accent-text); transform-origin: left; transform: scaleX(var(--p, 0)); transition: transform 200ms ease-out; }
+  .lab-bar.ok .track i { background: var(--good-text); } .lab-bar.bad .track i { background: var(--red); }
+  .lab-rows:empty, .lab-bars:empty, .lab-checks:empty { display: none; }
+  .lab-checks li { font-family: var(--font-body, inherit); font-size: 14px; }
+  @media (prefers-reduced-motion: reduce) { .lab-bar .track i { transition: none; } }
+  .ai-pre code { font: inherit; color: inherit; background: none; padding: 0; border: 0; border-radius: 0; counter-reset: ln; }
+  .ai-code.is-numbered .ai-pre { padding-left: var(--space-xs); }
+  .ai-code.is-numbered .l::before { counter-increment: ln; content: counter(ln); display: inline-block; width: 3ch; margin-right: var(--space-md);
+    text-align: right; color: var(--code-muted); opacity: 0.7; user-select: none; -webkit-user-select: none; }
+  .ai-pre .t-c { color: var(--code-muted); }
+  .ai-pre .t-s { color: var(--code-str); }
+  .ai-pre .t-n, .ai-pre .t-b { color: var(--code-num); }
+  .ai-pre .t-k { color: var(--code-kw); font-weight: 500; }
+  .ai-pre .t-f { color: var(--code-fn); }
+  .ai-pre .t-d { color: var(--code-kw); }
+  .ai-pre .t-v { color: var(--code-var); }
+  .ai-pre ::selection { background: var(--color-mark); color: var(--color-mark-ink); }
+  @media (max-width: 560px) { .ai-pre { font-size: 12.5px; padding: var(--space-sm); } .ai-code-bar { padding-left: var(--space-sm); } }
+  @media (prefers-reduced-motion: reduce) { .ai-copy { transition: none; } }
+  .ai-step { display: grid; gap: var(--space-sm); min-width: 0; }
+  .ai-step h3, .ai-step .do { margin: 0; }
+  .ai-list { margin: 0; padding-left: var(--space-md); display: grid; gap: var(--space-3xs); }
+  .ai-guide { display: grid; gap: var(--space-md); min-width: 0; }
+  .ai-refs { display: grid; gap: var(--space-sm); min-width: 0; }
+  .ai-cols { display: grid; gap: var(--space-sm); min-width: 0; grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 760px) { .ai-cols { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); } }
+  .ai-col { min-width: 0; padding-top: var(--space-xs); border-top: 2px solid var(--line); }
+  .ai-col h4 { margin: 0 0 var(--space-2xs); }
+
+</style>
+</head>
+<body class="wb">
+<!-- shell:start -->
+<aside class="wb-side" aria-label="Site">
+<a class="wb-mark" href="../index.html" aria-label="See How It Works, home"><span>See How</span><span>It Works</span></a>
+<details class="wb-pages" open data-wb-pages>
+<summary>AI pages</summary>
+<nav aria-label="AI pages">
+<a class="wb-road" href="index.html">AI roadmap</a>
+<details class="wb-g"><summary>Phase 1: LLM foundations</summary><ul>
+<li><a href="llm-fundamentals.html"><span class="t">How LLMs work</span><span class="n">AI1</span></a></li>
+<li><a href="prompting-structured-output.html"><span class="t">Prompting &amp; structured output</span><span class="n">AI2</span></a></li>
+<li><a href="calling-models-in-code.html"><span class="t">Calling models in code</span><span class="n">AI3</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 2: Agents with LangChain</summary><ul>
+<li><a href="tools-function-calling.html"><span class="t">Tools &amp; function calling</span><span class="n">AI4</span></a></li>
+<li><a href="agent-loop.html"><span class="t">The agent loop</span><span class="n">AI5</span></a></li>
+<li><a href="memory.html"><span class="t">Memory</span><span class="n">AI6</span></a></li>
+<li><a href="context-engineering.html"><span class="t">Context engineering</span><span class="n">AI7</span></a></li>
+</ul></details>
+<details class="wb-g" open><summary>Phase 3: RAG</summary><ul>
+<li><a href="embeddings-vector-stores.html"><span class="t">Embeddings &amp; vector stores</span><span class="n">AI8</span></a></li>
+<li><a href="ingestion-chunking.html"><span class="t">Ingestion &amp; chunking</span><span class="n">AI9</span></a></li>
+<li><a href="basic-rag-chain.html"><span class="t">Basic RAG chain</span><span class="n">AI10</span></a></li>
+<li><a href="advanced-retrieval.html" aria-current="page"><span class="t">Advanced retrieval</span><span class="n">AI11</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 4: Orchestration with LangGraph</summary><ul>
+<li><a href="langgraph-basics.html"><span class="t">LangGraph basics</span><span class="n">AI12</span></a></li>
+<li><a href="agent-design-patterns.html"><span class="t">Agent design patterns</span><span class="n">AI13</span></a></li>
+<li><a href="human-in-the-loop.html"><span class="t">Human in the loop</span><span class="n">AI14</span></a></li>
+<li><a href="multi-agent-systems.html"><span class="t">Multi-agent systems</span><span class="n">AI15</span></a></li>
+<li><a href="agentic-rag.html"><span class="t">Agentic RAG</span><span class="n">AI16</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 5: Tools &amp; integration</summary><ul>
+<li><a href="mcp.html"><span class="t">MCP</span><span class="n">AI17</span></a></li>
+<li><a href="ai-in-dotnet.html"><span class="t">AI in .NET</span><span class="n">AI18</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 6: Safety, evals &amp; observability</summary><ul>
+<li><a href="guardrails-security.html"><span class="t">Guardrails &amp; security</span><span class="n">AI19</span></a></li>
+<li><a href="evaluation.html"><span class="t">Evaluation</span><span class="n">AI20</span></a></li>
+<li><a href="observability.html"><span class="t">Observability</span><span class="n">AI21</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 7: Production &amp; AI system design</summary><ul>
+<li><a href="serving-ai-app.html"><span class="t">Serving an AI app</span><span class="n">AI22</span></a></li>
+<li><a href="cost-latency.html"><span class="t">Cost &amp; latency</span><span class="n">AI23</span></a></li>
+<li><a href="deploying-aws.html"><span class="t">Deploying on AWS</span><span class="n">AI24</span></a></li>
+<li><a href="ai-system-design-interview.html"><span class="t">AI system design interview</span><span class="n">AI25</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 8: Build</summary><ul>
+<li><a href="capstone-python.html"><span class="t">Capstone 1 (Python)</span><span class="n">AI26</span></a></li>
+<li><a href="capstone-portfolio.html"><span class="t">Capstone 2 (portfolio)</span><span class="n">AI27</span></a></li>
+</ul></details>
+</nav></details>
+<nav class="wb-subjects" aria-label="Subjects"><h2>Subjects</h2><ul>
+<li><a href="../system-design/index.html">System Design<span class="n">39</span></a></li>
+<li><a href="../aws-cloud-practitioner/index.html">AWS<span class="n">100</span></a></li>
+<li><a href="../python-fundamentals/index.html">Python<span class="n">20</span></a></li>
+<li><a href="index.html">Angular<span class="n">15</span></a></li>
+<li><a href="index.html" aria-current="true">AI<span class="n">27</span></a></li></ul></nav>
+</aside>
+<!-- shell:end -->
+
+<div class="wrap explainer">
+  <div class="topbar">
+    <a class="wordmark" href="../index.html" aria-label="See How It Works, home"><span>See How</span><span>It Works</span></a>
+    <a class="back" href="index.html">Back to AI roadmap</a>
+    <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch theme"></button>
+  </div>
+
+  <header>
+    <p class="crumbs">AI11, Phase 3: RAG, a code guide</p>
+    <h1>Advanced retrieval</h1>
+    <ul class="lede"><li>Vector search finds meaning but can miss exact words, such as a product code. Keyword search finds exact words but misses paraphrases.</li><li>Hybrid search runs both and merges the two rankings. Many production RAG systems use it.</li><li>You will build the merge, test it on a case where one method alone fails, and add query rewriting and parent retrieval.</li></ul>
+  </header>
+
+  <section aria-labelledby="storyH">
+    <h2 class="stage-title" id="storyH">Walkthrough: Hybrid retrieval, step by step</h2>
+    <div class="stage-kind">Use Next ▶ to go one step at a time, or Play all</div>
+    <div class="story" id="story">
+      <div class="scroll ai-story-scroll"><svg class="diagram nf-canvas ai-story-svg" id="storySvg" viewBox="0 0 760 370" role="img" aria-label="Hybrid retrieval, step by step"></svg></div>
+    </div>
+  </section>
+
+  <h2 class="part-title">Try it yourself</h2>
+  <p class="sub">Experiment first, then build the piece yourself, step by step.</p>
+  <section class="lab" id="lab" aria-labelledby="labH">
+    <h2 class="stage-title" id="labH">1. Fuse two rankings</h2>
+    <div class="stage-kind">Reciprocal rank fusion, computed live: each list gives a document 1 / (k + rank), and the scores add up.</div>
+    <div class="lab-grid">
+      <div class="lab-in"><div class="lab-ctl"><label for="lab-k"><span>k</span><output id="lab-k-o" for="lab-k"></output></label><input class="lab-range" type="range" id="lab-k" min="1" max="100" step="1" value="60"></div><label class="lab-check"><input type="checkbox" id="lab-kw" checked><span>Use the keyword ranking</span></label><label class="lab-check"><input type="checkbox" id="lab-vec" checked><span>Use the vector ranking</span></label></div>
+      <div class="lab-out" aria-live="polite"><p class="lab-head" id="labHead"></p><dl class="lab-rows" id="labRows"></dl><ul class="lab-bars" id="labBars"></ul><ul class="checks lab-checks" id="labChecks"></ul></div>
+    </div>
+    <p class="hint">Turn off the keyword ranking and the exact SKU match drops to fourth: vectors capture meaning, not product codes.</p>
+  </section>
+
+  <section aria-labelledby="buildH">
+    <h2 class="stage-title" id="buildH">Build it</h2>
+    <div class="stage-kind">Build <span class="mono">retrieval.py</span> in one file, one step at a time. Every step is offline. The vectors are hand-written, so you can predict the rankings.</div>
+    <div class="ai-guide">
+      <article class="card ai-step">
+        <h3>Step 1: Keyword ranking</h3>
+        <p class="do">Create <span class="mono">retrieval.py</span>. Rank documents by how many query words they contain. Exact codes like SKU-4471 count as words.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">retrieval.py</span><span class="ai-code-lang">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="retrieval.py code"><code><span class="l"><span class="t-k">import</span> math</span>
+<span class="l"><span class="t-k">import</span> re</span>
+<span class="l"></span>
+<span class="l">DOCS = {</span>
+<span class="l">    <span class="t-s">"d1"</span>: <span class="t-s">"Order SKU-4471 ships from the Lisbon warehouse."</span>,</span>
+<span class="l">    <span class="t-s">"d2"</span>: <span class="t-s">"Returns are processed by our second site in Porto."</span>,</span>
+<span class="l">    <span class="t-s">"d3"</span>: <span class="t-s">"Refunds take 5 business days to reach the original card."</span>,</span>
+<span class="l">}</span>
+<span class="l">VECTORS = {<span class="t-s">"d1"</span>: [<span class="t-n">0.2</span>, <span class="t-n">0.1</span>, <span class="t-n">0.9</span>], <span class="t-s">"d2"</span>: [<span class="t-n">0.9</span>, <span class="t-n">0.1</span>, <span class="t-n">0.1</span>], <span class="t-s">"d3"</span>: [<span class="t-n">0.1</span>, <span class="t-n">0.9</span>, <span class="t-n">0.0</span>]}</span>
+<span class="l"></span>
+<span class="l">STOP = {<span class="t-s">"the"</span>, <span class="t-s">"is"</span>, <span class="t-s">"for"</span>, <span class="t-s">"to"</span>, <span class="t-s">"a"</span>, <span class="t-s">"an"</span>, <span class="t-s">"of"</span>, <span class="t-s">"on"</span>, <span class="t-s">"in"</span>, <span class="t-s">"and"</span>, <span class="t-s">"from"</span>, <span class="t-s">"do"</span>, <span class="t-s">"how"</span>, <span class="t-s">"what"</span>, <span class="t-s">"where"</span>, <span class="t-s">"my"</span>, <span class="t-s">"your"</span>, <span class="t-s">"it"</span>}</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">words</span>(text):</span>
+<span class="l">    <span class="t-k">return</span> {w <span class="t-k">for</span> w <span class="t-k">in</span> re.<span class="t-f">findall</span>(<span class="t-s">r"[a-z0-9-]+"</span>, text.<span class="t-f">lower</span>()) <span class="t-k">if</span> w <span class="t-k">not</span> <span class="t-k">in</span> STOP}</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">keyword_rank</span>(query, docs=DOCS):</span>
+<span class="l">    q = <span class="t-f">words</span>(query)</span>
+<span class="l">    scores = {doc_id: <span class="t-b">len</span>(q &amp; <span class="t-f">words</span>(text)) <span class="t-k">for</span> doc_id, text <span class="t-k">in</span> docs.<span class="t-f">items</span>()}</span>
+<span class="l">    <span class="t-k">return</span> [d <span class="t-k">for</span> d, s <span class="t-k">in</span> <span class="t-b">sorted</span>(scores.<span class="t-f">items</span>(), key=<span class="t-k">lambda</span> kv: kv[<span class="t-n">1</span>], reverse=<span class="t-b">True</span>) <span class="t-k">if</span> s &gt; <span class="t-n">0</span>]</span>
+<span class="l"></span>
+<span class="l">QUERY = <span class="t-s">"where is the Lisbon warehouse for SKU-4471?"</span></span>
+<span class="l"><span class="t-b">print</span>(<span class="t-s">"keyword:"</span>, <span class="t-f">keyword_rank</span>(QUERY))</span>
+<span class="l"><span class="t-k">assert</span> <span class="t-f">keyword_rank</span>(QUERY)[<span class="t-n">0</span>] == <span class="t-s">"d1"</span></span></code></pre></figure>
+        <p class="note"><b>You should see.</b> Only d1 is returned. It shares the SKU, the warehouse and Lisbon with the query. The other two share no words, so they are not returned.</p>
+        <ul class="ai-list"><li>Ask “what is the money back policy?”. Keyword search returns nothing useful. Explain why, in one sentence.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 2: Vector ranking</h3>
+        <p class="do">Add the cosine function from AI8 and rank the same documents by their hand-written vectors. The query vector is the number you choose for meaning.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-k">def</span> <span class="t-f">cosine</span>(a, b):</span>
+<span class="l">    dot = <span class="t-b">sum</span>(x * y <span class="t-k">for</span> x, y <span class="t-k">in</span> <span class="t-b">zip</span>(a, b))</span>
+<span class="l">    <span class="t-k">return</span> dot / (math.<span class="t-f">sqrt</span>(<span class="t-b">sum</span>(x * x <span class="t-k">for</span> x <span class="t-k">in</span> a)) * math.<span class="t-f">sqrt</span>(<span class="t-b">sum</span>(y * y <span class="t-k">for</span> y <span class="t-k">in</span> b)))</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">vector_rank</span>(query_vec, vectors=VECTORS):</span>
+<span class="l">    scores = {doc_id: <span class="t-f">cosine</span>(query_vec, v) <span class="t-k">for</span> doc_id, v <span class="t-k">in</span> vectors.<span class="t-f">items</span>()}</span>
+<span class="l">    <span class="t-k">return</span> <span class="t-b">sorted</span>(scores, key=scores.get, reverse=<span class="t-b">True</span>)</span>
+<span class="l"></span>
+<span class="l">QUERY_VEC = [<span class="t-n">0.85</span>, <span class="t-n">0.05</span>, <span class="t-n">0.2</span>]   <span class="t-c"># "a Lisbon warehouse", by meaning</span></span>
+<span class="l"><span class="t-b">print</span>(<span class="t-s">"vector: "</span>, <span class="t-f">vector_rank</span>(QUERY_VEC))</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> The vector ranking puts d2 first, the Porto returns document, because the query vector you wrote sits closest to it. d1 is second. A ranking is only as good as the vectors you chose.</p>
+        <ul class="ai-list"><li>Set the query vector to match d3 instead. Predict the ranking, then run it.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 3: Fuse the two rankings</h3>
+        <p class="do">Add reciprocal rank fusion. A document that appears high in either list gets a good fused score. Fusion needs no score scaling, because it uses only the ranks.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-k">def</span> <span class="t-f">rrf</span>(rankings, k=<span class="t-n">60</span>):</span>
+<span class="l">    scores = {}</span>
+<span class="l">    <span class="t-k">for</span> ranking <span class="t-k">in</span> rankings:</span>
+<span class="l">        <span class="t-k">for</span> rank, doc_id <span class="t-k">in</span> <span class="t-b">enumerate</span>(ranking, start=<span class="t-n">1</span>):</span>
+<span class="l">            scores[doc_id] = scores.<span class="t-f">get</span>(doc_id, <span class="t-n">0.0</span>) + <span class="t-n">1.0</span> / (k + rank)</span>
+<span class="l">    <span class="t-k">return</span> <span class="t-b">sorted</span>(scores, key=scores.get, reverse=<span class="t-b">True</span>)</span>
+<span class="l"></span>
+<span class="l">fused = <span class="t-f">rrf</span>([<span class="t-f">keyword_rank</span>(QUERY), <span class="t-f">vector_rank</span>(QUERY_VEC)])</span>
+<span class="l"><span class="t-b">print</span>(<span class="t-s">"hybrid: "</span>, fused)</span>
+<span class="l"><span class="t-k">assert</span> fused[<span class="t-n">0</span>] == <span class="t-s">"d1"</span>        <span class="t-c"># strong in both lists, so it wins the fusion</span></span>
+<span class="l"><span class="t-k">assert</span> <span class="t-b">set</span>(fused) == {<span class="t-s">"d1"</span>, <span class="t-s">"d2"</span>, <span class="t-s">"d3"</span>}</span>
+<span class="l"><span class="t-b">print</span>(<span class="t-s">"rrf checks passed"</span>)</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> The hybrid ranking starts with d1: the keyword list has it first, and the vector list has it second. Then d2 and d3. <span class="mono">rrf checks passed</span>.</p>
+        <ul class="ai-list"><li>Change <span class="mono">k</span> to 1 and then to 1000. Explain how the top result changes, or does not, and why.</li><li>Explain why RRF needs no score weights, unlike a weighted sum, and say what k still controls.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 4: Rewrite the query</h3>
+        <p class="do">Add a simple rewriter that produces phrasings of the question. In production a model writes the rewrites; here a small rule does, so the step runs offline. Fuse the results of all phrasings.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l">SYNONYMS = {<span class="t-s">"money back"</span>: [<span class="t-s">"refunds"</span>], <span class="t-s">"refund"</span>: [<span class="t-s">"refunds"</span>], <span class="t-s">"ship"</span>: [<span class="t-s">"shipping"</span>, <span class="t-s">"delivery"</span>]}</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">rewrite</span>(query):</span>
+<span class="l">    variants = [query]</span>
+<span class="l">    lowered = query.<span class="t-f">lower</span>()</span>
+<span class="l">    <span class="t-k">for</span> phrase, alternatives <span class="t-k">in</span> SYNONYMS.<span class="t-f">items</span>():</span>
+<span class="l">        <span class="t-k">if</span> phrase <span class="t-k">in</span> lowered:</span>
+<span class="l">            <span class="t-k">for</span> alt <span class="t-k">in</span> alternatives:</span>
+<span class="l">                variants.<span class="t-f">append</span>(lowered.<span class="t-f">replace</span>(phrase, alt))</span>
+<span class="l">    <span class="t-k">return</span> variants</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">search_with_rewrites</span>(query, query_vec):</span>
+<span class="l">    rankings = []</span>
+<span class="l">    <span class="t-k">for</span> variant <span class="t-k">in</span> <span class="t-f">rewrite</span>(query):</span>
+<span class="l">        rankings.<span class="t-f">append</span>(<span class="t-f">keyword_rank</span>(variant))</span>
+<span class="l">    rankings.<span class="t-f">append</span>(<span class="t-f">vector_rank</span>(query_vec))</span>
+<span class="l">    <span class="t-k">return</span> <span class="t-f">rrf</span>(rankings)</span>
+<span class="l"></span>
+<span class="l"><span class="t-b">print</span>(<span class="t-f">rewrite</span>(<span class="t-s">"money back policy"</span>))</span>
+<span class="l"><span class="t-b">print</span>(<span class="t-s">"rewritten hybrid:"</span>, <span class="t-f">search_with_rewrites</span>(<span class="t-s">"money back policy"</span>, [<span class="t-n">0.1</span>, <span class="t-n">0.9</span>, <span class="t-n">0.0</span>]))</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> The rewrites include “refunds policy”, and the top result is d3, the refund document, which the original words alone would miss.</p>
+        <ul class="ai-list"><li>Remove the vector ranking from <span class="mono">search_with_rewrites</span>, then run it again. The keyword rewrites should still find d3. Explain what the vector step adds.</li><li>Explain why rewrites can make a search worse. Give one example.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 5: Parent retrieval</h3>
+        <p class="do">Store small chunks for matching and their larger parent for the answer. The match is precise; the context the model sees is complete.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l">PARENTS = {</span>
+<span class="l">    <span class="t-s">"sec-returns"</span>: <span class="t-s">"Returns: items can be returned within 30 days. Refunds take 5 business days to reach the original card. Store credit is instant."</span>,</span>
+<span class="l">}</span>
+<span class="l">CHILDREN = {</span>
+<span class="l">    <span class="t-s">"c1"</span>: (<span class="t-s">"Refunds take 5 business days to reach the original card."</span>, <span class="t-s">"sec-returns"</span>),</span>
+<span class="l">    <span class="t-s">"c2"</span>: (<span class="t-s">"Store credit is instant."</span>, <span class="t-s">"sec-returns"</span>),</span>
+<span class="l">}</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">parent_retrieve</span>(query):</span>
+<span class="l">    q = <span class="t-f">words</span>(query)</span>
+<span class="l">    best = <span class="t-b">max</span>(CHILDREN, key=<span class="t-k">lambda</span> c: <span class="t-b">len</span>(q &amp; <span class="t-f">words</span>(CHILDREN[c][<span class="t-n">0</span>])))</span>
+<span class="l">    parent_id = CHILDREN[best][<span class="t-n">1</span>]</span>
+<span class="l">    <span class="t-k">return</span> CHILDREN[best][<span class="t-n">0</span>], PARENTS[parent_id]</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">match</span>, context = <span class="t-f">parent_retrieve</span>(<span class="t-s">"how long do refunds take"</span>)</span>
+<span class="l"><span class="t-b">print</span>(<span class="t-s">"matched:"</span>, <span class="t-k">match</span>)</span>
+<span class="l"><span class="t-b">print</span>(<span class="t-s">"sent to the model:"</span>, context)</span>
+<span class="l"><span class="t-k">assert</span> <span class="t-s">"30 days"</span> <span class="t-k">in</span> context</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> The matched sentence is the refund sentence. The text sent to the model is the whole returns section, including the 30-day rule.</p>
+        <ul class="ai-list"><li>Explain the cost of parent retrieval: what gets bigger, and what the model now reads that it did not before.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 6: Break it: keyword search only</h3>
+        <p class="do">Remove the vector ranking and test the two queries below. Then add it back. Write down which queries needed hybrid search.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l">queries = [</span>
+<span class="l">    <span class="t-s">"where is the Lisbon warehouse for SKU-4471?"</span>,   <span class="t-c"># exact code: keyword helps</span></span>
+<span class="l">    <span class="t-s">"what is the money back policy?"</span>,                <span class="t-c"># paraphrase: vectors help</span></span>
+<span class="l">]</span>
+<span class="l"><span class="t-k">for</span> q <span class="t-k">in</span> queries:</span>
+<span class="l">    <span class="t-b">print</span>(q)</span>
+<span class="l">    <span class="t-b">print</span>(<span class="t-s">"   keyword only:"</span>, <span class="t-f">keyword_rank</span>(q)[:<span class="t-n">2</span>])</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> The first query returns d1 only. The paraphrase returns an empty list, so the refund document is missed. That is the case hybrid search and rewriting exist to cover.</p>
+        <ul class="ai-list"><li>Pick two queries from your own notes: one with an exact name or code, one with a paraphrase. Run both methods on each.</li></ul>
+      </article>
+    </div>
+  </section>
+
+  <section aria-labelledby="doneH">
+    <h2 id="doneH">Done when</h2>
+    <div class="card"><ul class="ai-list"><li>You can explain why keyword and vector search fail on different queries.</li><li>Your fused ranking puts documents that score well in both lists at the top.</li><li>You have seen query rewriting and parent retrieval work, and can name what each costs.</li><li>You can say when re-ranking is worth its extra latency.</li></ul></div>
+  </section>
+
+  <section aria-labelledby="cheatH">
+    <h2 id="cheatH">Cheat-sheet</h2>
+    <ul class="cheat">
+      <li><span class="if">An exact code or name is never found</span><span class="arrow">→</span><span class="then">Add keyword search. Vector search alone blurs rare tokens</span></li>
+      <li><span class="if">Paraphrased questions find nothing</span><span class="arrow">→</span><span class="then">Add vector search, or query rewriting</span></li>
+      <li><span class="if">The right chunk is found but the answer is thin</span><span class="arrow">→</span><span class="then">Use parent retrieval, so the model reads the surrounding section</span></li>
+      <li><span class="if">The top results look right but are in the wrong order</span><span class="arrow">→</span><span class="then">Add a re-ranker over the top 20 to 50 candidates, not the whole collection</span></li>
+      <li><span class="if">Latency doubled after adding rewrites</span><span class="arrow">→</span><span class="then">Each rewrite is another search. Limit the number of rewrites, and run them in parallel</span></li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="refH">
+    <h2 id="refH">Reference</h2>
+    <div class="ai-refs">
+      <div class="card ai-ref"><h3>Why one method is not enough, and what fixes it</h3><div class="ai-cols"><div class="ai-col"><h4>Keyword search</h4><ul><li>Exact: finds SKU-4471, a name or an error code</li><li>Blind to paraphrase: “money back” will not match “refund”</li></ul></div><div class="ai-col"><h4>Vector search</h4><ul><li>Meaning: finds “money back” when the text says “refunds”</li><li>Weak on exact codes and rare names, which embeddings blur</li></ul></div></div><p>Hybrid search keeps both strengths. The hard part is merging two lists whose scores are not comparable, which rank-based fusion solves.</p><ul><li><b>Reciprocal rank fusion</b> scores each document by 1 divided by (60 plus its rank) in each list, then adds the results. It uses ranks, so the scales do not matter.</li><li><b>Query rewriting</b> asks the model, or a rule, for a few phrasings of the question. Each phrasing searches, and the results are fused.</li><li><b>Re-ranking</b> scores the top results again with a stronger model. It is slower, so it runs on a short list only.</li><li><b>Parent retrieval</b> matches a small chunk for precision, then returns its larger parent section for context.</li></ul></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="quizH">
+    <h2 id="quizH">Check yourself</h2>
+    <p class="sub">Answer before you open each card.</p>
+    <div class="quiz">
+      <details><summary>Why does reciprocal rank fusion not need score scaling?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> It uses only each document’s rank in each list. Ranks are comparable across methods even when the raw scores are not.</p></div></details>
+      <details><summary>What does a document that ranks 5th in both lists get, compared with one that ranks 1st in one list only?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> Depends on k. With k at 60, the 5th-in-both document gets two terms of about 1/65 each, so it can beat a single first place. Fusion rewards agreement.</p></div></details>
+      <details><summary>Why is parent retrieval useful even though the small chunk matched?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> The small chunk is precise for matching, but the answer often needs the sentences around it. The parent gives the model that context.</p></div></details>
+      <details><summary>Why is re-ranking applied to a short list only?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> A re-ranker scores each candidate with a model call or a heavier model. Doing that for every document in the collection would be too slow and costly.</p></div></details>
+    </div>
+  </section>
+
+  <footer>Sources: reciprocal rank fusion as published by Cormack and colleagues (k = 60 is the common default); standard hybrid search and parent-document retrieval practice from RAG guides. The query rewriter here is a rule-based teaching stand-in for a model call.</footer>
+</div>
+
+<script>
+  /* ===== Walkthrough: request-path diagram (spec in tools/ai_lessons/diagrams.py) ===== */
+  (function () {
+    const D = {"nodes": {"q": {"x": 60, "y": 170, "icon": "user", "label": "Query", "sub": "SKU-4471 refund", "kind": "user"}, "rw": {"x": 190, "y": 170, "icon": "gear", "label": "Rewrite", "sub": "a few phrasings", "kind": "mgmt"}, "kw": {"x": 350, "y": 80, "icon": "code", "label": "Keyword ranking", "sub": "exact words", "kind": "db"}, "vec": {"x": 350, "y": 260, "icon": "chip", "label": "Vector ranking", "sub": "meaning", "kind": "db"}, "rrf": {"x": 520, "y": 170, "icon": "branch", "label": "Fusion", "sub": "RRF", "kind": "mgmt"}, "parent": {"x": 690, "y": 170, "icon": "layers", "label": "Parent section", "sub": "context around", "kind": "storage"}}, "links": [{"a": "q", "b": "rw", "label": "", "via": [], "kind": "pub"}, {"a": "rw", "b": "kw", "label": "", "via": [], "kind": "pub"}, {"a": "rw", "b": "vec", "label": "", "via": [], "kind": "pub"}, {"a": "kw", "b": "rrf", "label": "", "via": [], "kind": "pub"}, {"a": "vec", "b": "rrf", "label": "", "via": [], "kind": "pub"}, {"a": "rrf", "b": "parent", "label": "", "via": [], "kind": "pub"}], "steps": [{"title": "Keyword ranking", "text": "Score documents by exact shared words, such as SKU-4471.", "send": [["q", "rw", "kw"]], "label": "SKU-4471", "tone": "orange", "on": ["kw"], "ok": [], "down": [], "hot": [], "badge": {"kw": "exact match wins"}, "focus": null}, {"title": "Vector ranking", "text": "Score documents by closeness of meaning (AI8).", "send": [["q", "rw", "vec"]], "label": "meaning", "tone": "orange", "on": ["vec"], "ok": [], "down": [], "hot": [], "badge": {"vec": "similar wording"}, "focus": null}, {"title": "Fuse the rankings", "text": "Reciprocal rank fusion rewards documents that rank high in either list.", "send": [["kw", "rrf"], ["vec", "rrf"]], "label": "", "tone": "orange", "on": ["rrf"], "ok": [], "down": [], "hot": [], "badge": {"rrf": "sum of 1/(k+rank)"}, "focus": null}, {"title": "Rewrite the query", "text": "Try a few phrasings, then fuse all their results.", "send": [["q", "rw"]], "label": "", "tone": "orange", "on": ["rw"], "ok": [], "down": [], "hot": [], "badge": {"rw": "3 queries, fused"}, "focus": null}, {"title": "Return the parent", "text": "Give the model the section around the matched chunk.", "send": [["rrf", "parent"]], "label": "chunk 7", "tone": "orange", "on": [], "ok": ["parent"], "down": [], "hot": [], "badge": {"parent": "whole section"}, "focus": null}]};
+    const svg = Kit.$('storySvg');
+    const net = Kit.net(svg, { nodes: D.nodes, links: D.links });
+    function paint(s) {
+      net.reset();
+      if (s.focus) net.focus(s.focus);
+      s.on.forEach(id => net.state(id, 'on'));
+      s.ok.forEach(id => net.state(id, 'ok'));
+      s.down.forEach(id => net.state(id, 'down'));
+      s.hot.forEach(h => net.link(h[0], h[1], 'hot'));
+      for (const id in s.badge) net.badge(id, s.badge[id]);
+      const ids = s.on.concat(s.ok);                       /* narrow screens scroll sideways: keep the lit tiles in view */
+      const box = svg.parentElement;
+      if (ids.length && box.scrollWidth > box.clientWidth + 4) {
+        const k = svg.clientWidth / svg.viewBox.baseVal.width;
+        const x = ids.reduce((t, id) => t + D.nodes[id].x, 0) / ids.length * k;
+        box.scrollTo({ left: Math.max(0, x - box.clientWidth / 2), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      }
+    }
+    Kit.story({
+      root: Kit.$('story'),
+      show(i) { paint(D.steps[i]); },
+      steps: D.steps.map(s => ({
+        title: s.title, text: s.text,
+        play: s.send.length ? async run => {
+          net.reset();
+          if (s.focus) net.focus(s.focus);
+          for (const r of s.send) await net.send(r, { run, label: s.label, tone: s.tone });
+        } : undefined
+      }))
+    });
+  })();
+  /* ===== Try it: lab (spec in tools/ai_lessons/labs.py) ===== */
+  (function () {
+    const S = {"controls": [{"id": "k", "type": "range", "step": 1, "unit": ""}, {"id": "kw", "type": "check", "step": 1, "unit": ""}, {"id": "vec", "type": "check", "step": 1, "unit": ""}], "key": ""};
+    const n = (x, d = 0) => Number(x).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+    const usd = (x, d = 2) => '$' + n(x, d);
+    const esc = s => String(s).replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[ch]);
+    function compute(v) {
+const docs = [['SKU-4471 refund exception', 1, 4], ['Refund timelines', 2, 3], ['Refund policy overview', 3, 1], ['Returns for damaged items', 4, 2], ['Shipping to Kerala', 5, 5]];
+const sc = docs.map(([t, a, b]) => [t, (v.kw ? 1 / (v.k + a) : 0) + (v.vec ? 1 / (v.k + b) : 0), a, b]).sort((x, y) => y[1] - x[1]);
+const top = sc[0][1] || 1;
+return { head: v.kw || v.vec ? 'Top result: ' + sc[0][0] : 'No ranking selected', tone: v.kw || v.vec ? 'ok' : 'bad',
+  rows: [['Query', 'SKU-4471 refund']],
+  bars: sc.map(([t, s, a, b]) => [t + ' (keyword ' + a + ', vector ' + b + ')', s / top, s.toFixed(4)]),
+  checks: [['info', 'Small k: a first place in either list dominates. Large k: documents ranked well in both lists win.']] };
+    }
+    const root = Kit.$('lab'), dec = st => (String(st).split('.')[1] || '').length;
+    const store = { get() { try { return JSON.parse(localStorage.getItem(S.key) || 'null'); } catch (e) { return null; } },
+                    set(v) { try { localStorage.setItem(S.key, JSON.stringify(v)); } catch (e) { /* storage blocked */ } } };
+    function read() {
+      const v = {};
+      S.controls.forEach(c => {
+        const el = Kit.$('lab-' + c.id);
+        if (c.type === 'range') { v[c.id] = +el.value; Kit.$('lab-' + c.id + '-o').textContent = n(+el.value, dec(c.step)) + c.unit; }
+        else if (c.type === 'check') v[c.id] = el.checked;
+        else v[c.id] = root.querySelector('[data-seg="' + c.id + '"] [aria-pressed="true"]').dataset.v;
+      });
+      return v;
+    }
+    function draw() {
+      const v = read(), r = compute(v) || {};
+      const head = Kit.$('labHead'); head.textContent = r.head || ''; head.className = 'lab-head ' + (r.tone || '');
+      Kit.$('labRows').innerHTML = (r.rows || []).map(([k, x]) => '<dt>' + esc(k) + '</dt><dd>' + esc(x) + '</dd>').join('');
+      Kit.$('labBars').innerHTML = (r.bars || []).map(([k, f, t, tone]) =>
+        '<li class="lab-bar ' + (tone || '') + '"><span class="w">' + esc(k) + '</span><span class="x">' + esc(t) + '</span><span class="track"><i style="--p:' + Math.max(0, Math.min(1, f || 0)).toFixed(3) + '"></i></span></li>').join('');
+      Kit.$('labChecks').innerHTML = (r.checks || []).map(([tone, t]) => '<li class="' + tone + '">' + esc(t) + '</li>').join('');
+      if (S.key) store.set(v);
+    }
+    if (S.key) {
+      const saved = store.get();
+      if (saved) S.controls.forEach(c => { if (c.type === 'check' && c.id in saved) Kit.$('lab-' + c.id).checked = !!saved[c.id]; });
+    }
+    root.querySelectorAll('.lab-range').forEach(el => el.addEventListener('input', draw));
+    root.querySelectorAll('.lab-check input').forEach(el => el.addEventListener('change', draw));
+    root.querySelectorAll('.lab-seg').forEach(g => g.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      g.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+      draw();
+    }));
+    draw();
+  })();
+
+  document.querySelectorAll('[data-copy]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const code = btn.closest('.ai-code').querySelector('pre');
+      const label = btn.querySelector('span');
+      try { await navigator.clipboard.writeText(code.textContent); label.textContent = 'Copied'; btn.classList.add('is-done'); }
+      catch (e) { label.textContent = 'Select and copy'; }
+      setTimeout(() => { label.textContent = 'Copy'; btn.classList.remove('is-done'); }, 1600);
+    });
+  });
+</script>
+</body>
+</html>

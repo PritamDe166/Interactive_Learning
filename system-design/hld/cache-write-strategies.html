@@ -54,6 +54,7 @@
 <li><a href="caching-overview.html"><span class="t">Why caching exists</span><span class="n">H15</span></a></li>
 <li><a href="cache-read-strategies.html"><span class="t">Read strategies</span><span class="n">H16</span></a></li>
 <li><a href="cache-write-strategies.html" aria-current="page"><span class="t">Write strategies &amp; invalidation</span><span class="n">H17</span></a></li>
+<li><a href="cache-invalidation-scopes.html"><span class="t">Cache invalidation across servers &amp; services</span><span class="n">H17</span></a></li>
 <li><a href="cache-eviction.html"><span class="t">Eviction policies</span><span class="n">H18</span></a></li>
 <li><a href="distributed-caching.html"><span class="t">Distributed caching</span><span class="n">H19</span></a></li>
 <li><a href="redis-cluster-explained.html"><span class="t">Redis from zero: keys, nodes, slots, replicas</span><span class="n">H19</span></a></li>
@@ -88,11 +89,11 @@
 </ul></details>
 </nav></details>
 <nav class="wb-subjects" aria-label="Subjects"><h2>Subjects</h2><ul>
-<li><a href="../index.html" aria-current="true">System Design<span class="n">38</span></a></li>
+<li><a href="../index.html" aria-current="true">System Design<span class="n">39</span></a></li>
 <li><a href="../../aws-cloud-practitioner/index.html">AWS<span class="n">100</span></a></li>
 <li><a href="../../python-fundamentals/index.html">Python<span class="n">20</span></a></li>
 <li><a href="../../angular/index.html">Angular<span class="n">15</span></a></li>
-<li><span class="soon">AI<span class="n">Soon</span></span></li></ul></nav>
+<li><a href="../../ai/index.html">AI<span class="n">0</span></a></li></ul></nav>
 </aside>
 <!-- shell:end -->
 <div class="wrap explainer">
@@ -121,6 +122,7 @@
     <h2 class="sec-h"><span class="sec-n">1</span>Learn it step by step</h2>
     <p class="sec-sub">Changing a price from ₹499 to ₹449. Press <b>Next ▶</b> to go one step at a time, or <b>Play all</b> to watch the whole story.</p>
     <div class="story" id="story"></div>
+    <div class="note"><b>One key is one copy.</b> Private in-memory copies on other servers, and other services' caches, need their own invalidation: <a href="cache-invalidation-scopes.html">Cache invalidation across servers and services</a> (Pub/Sub, change events, transactional outbox).</div>
   </section>
 
   <section id="compare" data-nav="Compare">
@@ -153,7 +155,8 @@
       <li><span class="if">Written a lot, read rarely</span><span class="arrow">→</span><span class="then">Write-around</span></li>
       <li><span class="if">Using cache-aside and data changes</span><span class="arrow">→</span><span class="then">Update DB, then DEL the key</span></li>
       <li><span class="if">"Can the cache still go stale?"</span><span class="arrow">→</span><span class="then">Yes, rarely: keep a TTL as a safety net</span></li>
-      <li><span class="if">Strict freshness across services</span><span class="arrow">→</span>Publish change events (outbox pattern or CDC, change data capture) that tell each service to delete its cached key</li>
+      <li><span class="if">Strict freshness across services</span><span class="arrow">→</span><span class="then"><a href="cache-invalidation-scopes.html">Publish change events (outbox pattern or CDC)</a> that tell each service to delete its cached key</span></li>
+      <li><span class="if">Several servers keep L1 copies</span><span class="arrow">→</span><span class="then"><a href="cache-invalidation-scopes.html">Pub/Sub invalidation</a> to every instance, plus a short L1 TTL</span></li>
     </ul>
     <h3 class="sec-h3">Reference</h3>
     <div class="card scroll">
@@ -190,6 +193,10 @@
         <div class="ans"><p><b>Publish an event</b> (using the outbox pattern or CDC, change data capture). Each service reads the event and deletes its key. Keep a TTL as a safety net.</p></div></details>
       <details><summary>What is a "delayed double delete"?<span class="go">Show answer</span></summary>
         <div class="ans"><p><b>Delete, then delete again after a short delay</b> (longer than a typical read). It removes a stale value a slow reader may have written in between.</p></div></details>
+      <details><summary>Three instances share one Redis key. Do you need Pub/Sub?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>No.</b> Deleting the shared key is enough. Broadcast only matters when each instance keeps its own L1 copy.</p></div></details>
+      <details><summary>Why publish through an outbox instead of publishing right after <code>SaveChangesAsync</code>?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>A crash between the commit and the publish loses the event.</b> Writing the outbox row in the same transaction makes the event as durable as the change. Consumers still must handle duplicates.</p></div></details>
     </div>
   </section>
 

@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="../assets/img/logo.svg?v=1" type="image/svg+xml">
+<title>Basic RAG chain</title>
+<meta name="description" content="Build the basic RAG chain: retrieve the relevant chunks, build a prompt that forces citations, call the model, and check the citations it returns.">
+<link rel="stylesheet" href="../assets/css/theme.css?v=20261122">
+<link rel="stylesheet" href="../assets/css/base.css?v=20261122">
+<link rel="stylesheet" href="../assets/css/explainer.css?v=20261122">
+<script src="../assets/js/theme.js?v=20261122"></script>
+<script src="../assets/js/explainer-kit.js?v=20261122"></script>
+<style>
+  /* Code panel: an editor-style block on the near-black field, in both themes. */
+  :root { --code-panel: var(--color-field); --code-bar: oklch(23.5% 0.011 265); --code-rule: oklch(100% 0 0 / 0.1);
+    --code-ink: oklch(93% 0.006 265); --code-muted: oklch(66% 0.014 265); --code-kw: oklch(76% 0.13 264);
+    --code-str: oklch(87% 0.14 120); --code-num: oklch(81% 0.12 65); --code-fn: oklch(84% 0.09 205); --code-var: oklch(80% 0.1 330); }
+  :root[data-theme="dark"] { --code-panel: oklch(12.5% 0.008 265); --code-bar: oklch(17% 0.01 265); --code-rule: oklch(100% 0 0 / 0.12); }
+  .ai-code { margin: 0; min-width: 0; background: var(--code-panel); color: var(--code-ink); box-shadow: inset 0 0 0 1px var(--code-rule); }
+  .ai-code-bar { display: flex; align-items: center; gap: var(--space-sm); min-height: 44px; padding: 0 var(--space-2xs) 0 var(--space-md);
+    background: var(--code-bar); border-bottom: 1px solid var(--code-rule); font: 500 var(--text-xs)/1.2 var(--font-body); }
+  .ai-code-file { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); font-weight: 500; color: var(--code-ink); }
+  .ai-code-lang { color: var(--code-muted); white-space: nowrap; }
+  .ai-copy { margin-left: auto; display: inline-flex; align-items: center; gap: var(--space-xs); min-height: 36px; padding: 0 var(--space-sm);
+    font: 500 var(--text-xs)/1 var(--font-body); color: var(--code-ink); background: transparent; border: 0; border-radius: 0;
+    box-shadow: inset 0 0 0 1px var(--code-rule); cursor: pointer; transition: box-shadow var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out); }
+  .ai-copy:hover { box-shadow: inset 0 0 0 1px var(--code-muted); }
+  .ai-copy:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+  .ai-copy.is-done { color: var(--code-str); box-shadow: inset 0 0 0 1px var(--code-str); }
+  .ai-pre { margin: 0; padding: var(--space-md) var(--space-md) var(--space-md) var(--space-md); overflow-x: auto; max-width: 100%;
+    font: 400 13.5px/1.7 var(--mono); white-space: pre; tab-size: 4; font-variant-ligatures: none; color: var(--code-ink); background: transparent; }
+  .ai-pre:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+  /* Walkthrough diagram: full width on desktop; on phones it keeps a readable size and scrolls sideways. */
+  .ai-story-svg { display: block; width: 100%; height: auto; }
+  @media (max-width: 560px) { .ai-story-scroll { overflow-x: auto; } .ai-story-svg { min-width: 620px; } }
+  /* Try-it labs (tools/ai_lessons/labs.py): controls on the left, the live result on the right. */
+  .lab-grid { display: grid; gap: var(--space-md); margin-top: var(--space-md); min-width: 0; }
+  @media (min-width: 900px) { .lab-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+  .lab-in { display: grid; gap: var(--space-sm); align-content: start; min-width: 0; }
+  .lab-ctl { min-width: 0; }
+  .lab-ctl label, .lab-lab { display: flex; justify-content: space-between; gap: var(--space-xs); margin: 0 0 var(--space-3xs); font-size: 14px; color: var(--fg-soft); }
+  .lab-ctl output { font-family: var(--mono); font-size: 13px; color: var(--fg); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .lab-range { width: 100%; min-height: 32px; accent-color: var(--accent-text); }
+  .lab-range:focus-visible, .lab-check input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+  .lab-seg { justify-content: flex-start; margin: 0; }
+  .lab-check { display: flex; gap: var(--space-xs); align-items: flex-start; min-height: 32px; font-size: 14px; color: var(--fg-soft); cursor: pointer; }
+  .lab-check input { width: 18px; height: 18px; margin: var(--space-3xs) 0 0; flex: none; accent-color: var(--accent-text); }
+  .lab-out { min-width: 0; display: grid; gap: var(--space-xs); align-content: start; padding-top: var(--space-sm); border-top: 2px solid var(--line); }
+  @media (min-width: 900px) { .lab-out { padding: 0 0 0 var(--space-md); border-top: 0; border-left: 2px solid var(--line); } }
+  .lab-head { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.3; color: var(--fg); font-variant-numeric: tabular-nums; }
+  .lab-head.ok { color: var(--good-text); } .lab-head.bad { color: var(--bad-text); }
+  .lab-rows { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-3xs) var(--space-sm); margin: 0; font-size: 14px; }
+  .lab-rows dt { color: var(--muted); min-width: 0; } .lab-rows dd { margin: 0; text-align: right; font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  .lab-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2xs); }
+  .lab-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-3xs) var(--space-xs); font-size: 13.5px; }
+  .lab-bar .w { min-width: 0; overflow-wrap: anywhere; color: var(--fg-soft); }
+  .lab-bar .x { font-family: var(--mono); font-size: 12.5px; color: var(--fg); font-variant-numeric: tabular-nums; }
+  .lab-bar .track { grid-column: 1 / -1; height: 10px; background: var(--panel-2); }
+  .lab-bar .track i { display: block; height: 100%; background: var(--accent-text); transform-origin: left; transform: scaleX(var(--p, 0)); transition: transform 200ms ease-out; }
+  .lab-bar.ok .track i { background: var(--good-text); } .lab-bar.bad .track i { background: var(--red); }
+  .lab-rows:empty, .lab-bars:empty, .lab-checks:empty { display: none; }
+  .lab-checks li { font-family: var(--font-body, inherit); font-size: 14px; }
+  @media (prefers-reduced-motion: reduce) { .lab-bar .track i { transition: none; } }
+  .ai-pre code { font: inherit; color: inherit; background: none; padding: 0; border: 0; border-radius: 0; counter-reset: ln; }
+  .ai-code.is-numbered .ai-pre { padding-left: var(--space-xs); }
+  .ai-code.is-numbered .l::before { counter-increment: ln; content: counter(ln); display: inline-block; width: 3ch; margin-right: var(--space-md);
+    text-align: right; color: var(--code-muted); opacity: 0.7; user-select: none; -webkit-user-select: none; }
+  .ai-pre .t-c { color: var(--code-muted); }
+  .ai-pre .t-s { color: var(--code-str); }
+  .ai-pre .t-n, .ai-pre .t-b { color: var(--code-num); }
+  .ai-pre .t-k { color: var(--code-kw); font-weight: 500; }
+  .ai-pre .t-f { color: var(--code-fn); }
+  .ai-pre .t-d { color: var(--code-kw); }
+  .ai-pre .t-v { color: var(--code-var); }
+  .ai-pre ::selection { background: var(--color-mark); color: var(--color-mark-ink); }
+  @media (max-width: 560px) { .ai-pre { font-size: 12.5px; padding: var(--space-sm); } .ai-code-bar { padding-left: var(--space-sm); } }
+  @media (prefers-reduced-motion: reduce) { .ai-copy { transition: none; } }
+  .ai-step { display: grid; gap: var(--space-sm); min-width: 0; }
+  .ai-step h3, .ai-step .do { margin: 0; }
+  .ai-list { margin: 0; padding-left: var(--space-md); display: grid; gap: var(--space-3xs); }
+  .ai-guide { display: grid; gap: var(--space-md); min-width: 0; }
+  .ai-refs { display: grid; gap: var(--space-sm); min-width: 0; }
+  .ai-cols { display: grid; gap: var(--space-sm); min-width: 0; grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 760px) { .ai-cols { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); } }
+  .ai-col { min-width: 0; padding-top: var(--space-xs); border-top: 2px solid var(--line); }
+  .ai-col h4 { margin: 0 0 var(--space-2xs); }
+
+</style>
+</head>
+<body class="wb">
+<!-- shell:start -->
+<aside class="wb-side" aria-label="Site">
+<a class="wb-mark" href="../index.html" aria-label="See How It Works, home"><span>See How</span><span>It Works</span></a>
+<details class="wb-pages" open data-wb-pages>
+<summary>AI pages</summary>
+<nav aria-label="AI pages">
+<a class="wb-road" href="index.html">AI roadmap</a>
+<details class="wb-g"><summary>Phase 1: LLM foundations</summary><ul>
+<li><a href="llm-fundamentals.html"><span class="t">How LLMs work</span><span class="n">AI1</span></a></li>
+<li><a href="prompting-structured-output.html"><span class="t">Prompting &amp; structured output</span><span class="n">AI2</span></a></li>
+<li><a href="calling-models-in-code.html"><span class="t">Calling models in code</span><span class="n">AI3</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 2: Agents with LangChain</summary><ul>
+<li><a href="tools-function-calling.html"><span class="t">Tools &amp; function calling</span><span class="n">AI4</span></a></li>
+<li><a href="agent-loop.html"><span class="t">The agent loop</span><span class="n">AI5</span></a></li>
+<li><a href="memory.html"><span class="t">Memory</span><span class="n">AI6</span></a></li>
+<li><a href="context-engineering.html"><span class="t">Context engineering</span><span class="n">AI7</span></a></li>
+</ul></details>
+<details class="wb-g" open><summary>Phase 3: RAG</summary><ul>
+<li><a href="embeddings-vector-stores.html"><span class="t">Embeddings &amp; vector stores</span><span class="n">AI8</span></a></li>
+<li><a href="ingestion-chunking.html"><span class="t">Ingestion &amp; chunking</span><span class="n">AI9</span></a></li>
+<li><a href="basic-rag-chain.html" aria-current="page"><span class="t">Basic RAG chain</span><span class="n">AI10</span></a></li>
+<li><a href="advanced-retrieval.html"><span class="t">Advanced retrieval</span><span class="n">AI11</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 4: Orchestration with LangGraph</summary><ul>
+<li><a href="langgraph-basics.html"><span class="t">LangGraph basics</span><span class="n">AI12</span></a></li>
+<li><a href="agent-design-patterns.html"><span class="t">Agent design patterns</span><span class="n">AI13</span></a></li>
+<li><a href="human-in-the-loop.html"><span class="t">Human in the loop</span><span class="n">AI14</span></a></li>
+<li><a href="multi-agent-systems.html"><span class="t">Multi-agent systems</span><span class="n">AI15</span></a></li>
+<li><a href="agentic-rag.html"><span class="t">Agentic RAG</span><span class="n">AI16</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 5: Tools &amp; integration</summary><ul>
+<li><a href="mcp.html"><span class="t">MCP</span><span class="n">AI17</span></a></li>
+<li><a href="ai-in-dotnet.html"><span class="t">AI in .NET</span><span class="n">AI18</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 6: Safety, evals &amp; observability</summary><ul>
+<li><a href="guardrails-security.html"><span class="t">Guardrails &amp; security</span><span class="n">AI19</span></a></li>
+<li><a href="evaluation.html"><span class="t">Evaluation</span><span class="n">AI20</span></a></li>
+<li><a href="observability.html"><span class="t">Observability</span><span class="n">AI21</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 7: Production &amp; AI system design</summary><ul>
+<li><a href="serving-ai-app.html"><span class="t">Serving an AI app</span><span class="n">AI22</span></a></li>
+<li><a href="cost-latency.html"><span class="t">Cost &amp; latency</span><span class="n">AI23</span></a></li>
+<li><a href="deploying-aws.html"><span class="t">Deploying on AWS</span><span class="n">AI24</span></a></li>
+<li><a href="ai-system-design-interview.html"><span class="t">AI system design interview</span><span class="n">AI25</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 8: Build</summary><ul>
+<li><a href="capstone-python.html"><span class="t">Capstone 1 (Python)</span><span class="n">AI26</span></a></li>
+<li><a href="capstone-portfolio.html"><span class="t">Capstone 2 (portfolio)</span><span class="n">AI27</span></a></li>
+</ul></details>
+</nav></details>
+<nav class="wb-subjects" aria-label="Subjects"><h2>Subjects</h2><ul>
+<li><a href="../system-design/index.html">System Design<span class="n">39</span></a></li>
+<li><a href="../aws-cloud-practitioner/index.html">AWS<span class="n">100</span></a></li>
+<li><a href="../python-fundamentals/index.html">Python<span class="n">20</span></a></li>
+<li><a href="index.html">Angular<span class="n">15</span></a></li>
+<li><a href="index.html" aria-current="true">AI<span class="n">27</span></a></li></ul></nav>
+</aside>
+<!-- shell:end -->
+
+<div class="wrap explainer">
+  <div class="topbar">
+    <a class="wordmark" href="../index.html" aria-label="See How It Works, home"><span>See How</span><span>It Works</span></a>
+    <a class="back" href="index.html">Back to AI roadmap</a>
+    <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch theme"></button>
+  </div>
+
+  <header>
+    <p class="crumbs">AI10, Phase 3: RAG, a code guide</p>
+    <h1>Basic RAG chain</h1>
+    <ul class="lede"><li>RAG has three core steps, in order: find the relevant text, put it in the prompt with clear rules, and let the model answer from it.</li><li>The model is only as good as what you retrieved. A prompt that says “answer from the sources” does not make the sources right.</li><li>You will build the chain offline first, with a simple retriever, then swap in the model and embeddings from AI3 and AI8.</li></ul>
+  </header>
+
+  <section aria-labelledby="storyH">
+    <h2 class="stage-title" id="storyH">Walkthrough: The basic RAG chain</h2>
+    <div class="stage-kind">Use Next ▶ to go one step at a time, or Play all</div>
+    <div class="story" id="story">
+      <div class="scroll ai-story-scroll"><svg class="diagram nf-canvas ai-story-svg" id="storySvg" viewBox="0 0 760 370" role="img" aria-label="The basic RAG chain"></svg></div>
+    </div>
+  </section>
+
+  <h2 class="part-title">Try it yourself</h2>
+  <p class="sub">Experiment first, then build the piece yourself, step by step.</p>
+  <section class="lab" id="lab" aria-labelledby="labH">
+    <h2 class="stage-title" id="labH">1. Ground the answer</h2>
+    <div class="stage-kind">Simulated replies that show what each rule changes. The sources hold the refund policy, not the shipping one.</div>
+    <div class="lab-grid">
+      <div class="lab-in"><div class="lab-ctl"><span class="lab-lab" id="lab-q-l">Question</span><div class="controls lab-seg" role="group" aria-labelledby="lab-q-l" data-seg="q"><button class="btn" type="button" data-v="in" aria-pressed="true">How long do refunds take?</button><button class="btn" type="button" data-v="part" aria-pressed="false">Refund time, and do you ship abroad?</button><button class="btn" type="button" data-v="none" aria-pressed="false">Do you ship abroad?</button></div></div><label class="lab-check"><input type="checkbox" id="lab-only" checked><span>Rule: answer only from the sources, or say you can’t</span></label><label class="lab-check"><input type="checkbox" id="lab-cite" checked><span>Rule: cite a source number for each claim</span></label><label class="lab-check"><input type="checkbox" id="lab-check" checked><span>Code: reject citations that were not in the sources</span></label></div>
+      <div class="lab-out" aria-live="polite"><p class="lab-head" id="labHead"></p><dl class="lab-rows" id="labRows"></dl><ul class="lab-bars" id="labBars"></ul><ul class="checks lab-checks" id="labChecks"></ul></div>
+    </div>
+    <p class="hint">The prompt rules make a grounded answer likely; the check in code makes a bad citation visible. You want both.</p>
+  </section>
+
+  <section aria-labelledby="buildH">
+    <h2 class="stage-title" id="buildH">Build it</h2>
+    <div class="stage-kind">Build <span class="mono">rag_chain.py</span>, one step at a time. Steps 1 to 5 run offline with a keyword retriever and a fake model. Step 6 swaps in a real model, which needs an API key.</div>
+    <div class="ai-guide">
+      <article class="card ai-step">
+        <h3>Step 1: A retriever that finds the right chunk</h3>
+        <p class="do">Create <span class="mono">rag_chain.py</span>. The retriever scores each chunk by the words it shares with the question, ignoring common words. Real systems use embeddings (AI8), but the chain logic is the same.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">rag_chain.py</span><span class="ai-code-lang">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="rag_chain.py code"><code><span class="l"><span class="t-k">import</span> re</span>
+<span class="l"></span>
+<span class="l">CHUNKS = [</span>
+<span class="l">    {<span class="t-s">"text"</span>: <span class="t-s">"Refunds take 5 business days to reach the original card."</span>, <span class="t-s">"source"</span>: <span class="t-s">"policy.md"</span>},</span>
+<span class="l">    {<span class="t-s">"text"</span>: <span class="t-s">"Shipping is free on orders over 50 dollars."</span>, <span class="t-s">"source"</span>: <span class="t-s">"shipping.md"</span>},</span>
+<span class="l">    {<span class="t-s">"text"</span>: <span class="t-s">"Reset your password from the login page."</span>, <span class="t-s">"source"</span>: <span class="t-s">"account.md"</span>},</span>
+<span class="l">]</span>
+<span class="l">STOP = {<span class="t-s">"the"</span>, <span class="t-s">"a"</span>, <span class="t-s">"an"</span>, <span class="t-s">"is"</span>, <span class="t-s">"to"</span>, <span class="t-s">"of"</span>, <span class="t-s">"on"</span>, <span class="t-s">"over"</span>, <span class="t-s">"do"</span>, <span class="t-s">"how"</span>, <span class="t-s">"my"</span>, <span class="t-s">"your"</span>, <span class="t-s">"from"</span>, <span class="t-s">"what"</span>}</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">words</span>(text):</span>
+<span class="l">    <span class="t-k">return</span> {w <span class="t-k">for</span> w <span class="t-k">in</span> re.<span class="t-f">findall</span>(<span class="t-s">r"[a-z0-9]+"</span>, text.<span class="t-f">lower</span>()) <span class="t-k">if</span> w <span class="t-k">not</span> <span class="t-k">in</span> STOP}</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">retrieve</span>(question, chunks=CHUNKS, k=<span class="t-n">2</span>):</span>
+<span class="l">    q = <span class="t-f">words</span>(question)</span>
+<span class="l">    scored = [(<span class="t-b">len</span>(q &amp; <span class="t-f">words</span>(c[<span class="t-s">"text"</span>])), c) <span class="t-k">for</span> c <span class="t-k">in</span> chunks]</span>
+<span class="l">    scored = [(score, c) <span class="t-k">for</span> score, c <span class="t-k">in</span> scored <span class="t-k">if</span> score &gt; <span class="t-n">0</span>]</span>
+<span class="l">    scored.<span class="t-f">sort</span>(key=<span class="t-k">lambda</span> pair: pair[<span class="t-n">0</span>], reverse=<span class="t-b">True</span>)</span>
+<span class="l">    <span class="t-k">return</span> [c <span class="t-k">for</span> _, c <span class="t-k">in</span> scored[:k]]</span>
+<span class="l"></span>
+<span class="l"><span class="t-c"># self-checks</span></span>
+<span class="l"><span class="t-k">assert</span> <span class="t-f">retrieve</span>(<span class="t-s">"how long do refunds take"</span>)[<span class="t-n">0</span>][<span class="t-s">"source"</span>] == <span class="t-s">"policy.md"</span></span>
+<span class="l"><span class="t-k">assert</span> <span class="t-f">retrieve</span>(<span class="t-s">"what is the weather in Lisbon"</span>) == []</span>
+<span class="l"><span class="t-b">print</span>(<span class="t-s">"retriever checks passed"</span>)</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> <span class="mono">retriever checks passed</span>. A refund question finds the refund policy first; an unrelated question finds nothing.</p>
+        <ul class="ai-list"><li>Ask “is shipping free?” and confirm the shipping chunk is first. Then ask a question that shares no words with any chunk, and confirm you get nothing back.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 2: A prompt that forces citations</h3>
+        <p class="do">Add <span class="mono">build_prompt</span>. Each source gets a number. The rules tell the model to cite those numbers and to say when the answer is missing.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-k">def</span> <span class="t-f">build_prompt</span>(question, sources):</span>
+<span class="l">    lines = [<span class="t-s">f"[{i}] ({c['source']}) {c['text']}"</span> <span class="t-k">for</span> i, c <span class="t-k">in</span> <span class="t-b">enumerate</span>(sources, <span class="t-n">1</span>)]</span>
+<span class="l">    rules = (<span class="t-s">"Answer only from the numbered sources. Cite the source number in square brackets "</span></span>
+<span class="l">             <span class="t-s">"after each fact, like [1]. If the sources do not contain the answer, say: "</span></span>
+<span class="l">             <span class="t-s">"I could not find that in the sources."</span>)</span>
+<span class="l">    <span class="t-k">return</span> rules + <span class="t-s">"\n\nSources:\n"</span> + <span class="t-s">"\n"</span>.<span class="t-f">join</span>(lines) + <span class="t-s">"\n\nQuestion: "</span> + question</span>
+<span class="l"></span>
+<span class="l">sources = <span class="t-f">retrieve</span>(<span class="t-s">"how long do refunds take"</span>)</span>
+<span class="l"><span class="t-b">print</span>(<span class="t-f">build_prompt</span>(<span class="t-s">"how long do refunds take"</span>, sources))</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> The rules, then <span class="mono">[1] (policy.md) Refunds take 5 business days to reach the original card.</span>, then the question.</p>
+        <ul class="ai-list"><li>Read the prompt as the model would. Find the sentence that tells it what to do when the answer is missing.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 3: Check the citations in code</h3>
+        <p class="do">Add <span class="mono">check_citations</span>. It finds every [n] in the answer and checks it against the number of sources. It also requires either a citation or the “could not find” phrase.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-k">def</span> <span class="t-f">check_citations</span>(answer, n_sources):</span>
+<span class="l">    cited = {<span class="t-b">int</span>(x) <span class="t-k">for</span> x <span class="t-k">in</span> re.<span class="t-f">findall</span>(<span class="t-s">r"\[(\d+)\]"</span>, answer)}</span>
+<span class="l">    problems = []</span>
+<span class="l">    <span class="t-k">if</span> <span class="t-k">not</span> cited <span class="t-k">and</span> <span class="t-s">"could not find"</span> <span class="t-k">not</span> <span class="t-k">in</span> answer.<span class="t-f">lower</span>():</span>
+<span class="l">        problems.<span class="t-f">append</span>(<span class="t-s">"no citation and no 'could not find'"</span>)</span>
+<span class="l">    invented = <span class="t-b">sorted</span>(c <span class="t-k">for</span> c <span class="t-k">in</span> cited <span class="t-k">if</span> c &lt; <span class="t-n">1</span> <span class="t-k">or</span> c &gt; n_sources)</span>
+<span class="l">    <span class="t-k">if</span> invented:</span>
+<span class="l">        problems.<span class="t-f">append</span>(<span class="t-s">f"invented citation numbers: {invented}"</span>)</span>
+<span class="l">    <span class="t-k">return</span> problems</span>
+<span class="l"></span>
+<span class="l"><span class="t-c"># self-checks</span></span>
+<span class="l"><span class="t-k">assert</span> <span class="t-f">check_citations</span>(<span class="t-s">"Refunds take 5 days [1]."</span>, <span class="t-n">2</span>) == []</span>
+<span class="l"><span class="t-k">assert</span> <span class="t-f">check_citations</span>(<span class="t-s">"Refunds take 5 days [7]."</span>, <span class="t-n">2</span>) == [<span class="t-s">"invented citation numbers: [7]"</span>]</span>
+<span class="l"><span class="t-k">assert</span> <span class="t-f">check_citations</span>(<span class="t-s">"Maybe it is 5 days."</span>, <span class="t-n">2</span>) == [<span class="t-s">"no citation and no 'could not find'"</span>]</span>
+<span class="l"><span class="t-b">print</span>(<span class="t-s">"citation checks passed"</span>)</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> <span class="mono">citation checks passed</span>. The checker catches a bad number and an answer with no citation.</p>
+        <ul class="ai-list"><li>Write an answer that cites [1] and [2] when there is only one source. Confirm the checker reports it.</li><li>Explain what the checker cannot catch: a claim that is cited correctly but is wrong.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 4: The chain, with a fake model</h3>
+        <p class="do">Add <span class="mono">answer_question</span>. It retrieves, builds the prompt, calls the model, checks the citations, and returns the answer with its sources. The model is a parameter, so you can test offline.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-k">def</span> <span class="t-f">fake_model</span>(prompt):</span>
+<span class="l">    <span class="t-k">if</span> <span class="t-s">"refunds"</span> <span class="t-k">in</span> prompt.<span class="t-f">lower</span>() <span class="t-k">and</span> <span class="t-s">"[1]"</span> <span class="t-k">in</span> prompt:</span>
+<span class="l">        <span class="t-k">return</span> <span class="t-s">"Refunds take 5 business days [1]."</span></span>
+<span class="l">    <span class="t-k">return</span> <span class="t-s">"I could not find that in the sources."</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">answer_question</span>(question, model=fake_model):</span>
+<span class="l">    sources = <span class="t-f">retrieve</span>(question)</span>
+<span class="l">    <span class="t-k">if</span> <span class="t-k">not</span> sources:</span>
+<span class="l">        <span class="t-k">return</span> <span class="t-s">"I could not find that in the sources."</span>, []</span>
+<span class="l">    answer = <span class="t-f">model</span>(<span class="t-f">build_prompt</span>(question, sources))</span>
+<span class="l">    problems = <span class="t-f">check_citations</span>(answer, <span class="t-b">len</span>(sources))</span>
+<span class="l">    <span class="t-k">if</span> problems:</span>
+<span class="l">        <span class="t-k">raise</span> <span class="t-f">ValueError</span>(<span class="t-s">"; "</span>.<span class="t-f">join</span>(problems))</span>
+<span class="l">    <span class="t-k">return</span> answer, [s[<span class="t-s">"source"</span>] <span class="t-k">for</span> s <span class="t-k">in</span> sources]</span>
+<span class="l"></span>
+<span class="l"><span class="t-b">print</span>(<span class="t-f">answer_question</span>(<span class="t-s">"how long do refunds take"</span>))</span>
+<span class="l"><span class="t-b">print</span>(<span class="t-f">answer_question</span>(<span class="t-s">"what is the weather in Lisbon"</span>))</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> The refund answer, with the sources list <span class="mono">["policy.md"]</span>, then the “could not find” message with an empty list.</p>
+        <ul class="ai-list"><li>Change the fake model to return an answer with no citation, and run again. The chain should raise an error, not return the answer.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 5: Break it: a wrong fact with a valid citation</h3>
+        <p class="do">Make the fake model cite a real source but state the wrong number. The citation check passes, because the citation is valid. Note what this shows.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-k">try</span>:</span>
+<span class="l">    answer, cites = <span class="t-f">answer_question</span>(</span>
+<span class="l">        <span class="t-s">"how long do refunds take"</span>,</span>
+<span class="l">        model=<span class="t-k">lambda</span> p: <span class="t-s">"Refunds take 10 days [1]."</span>,</span>
+<span class="l">    )</span>
+<span class="l">    <span class="t-b">print</span>(<span class="t-s">"passed the citation check:"</span>, answer, cites)</span>
+<span class="l">    <span class="t-b">print</span>(<span class="t-s">"the checks cannot see this: the source says 5 business days"</span>)</span>
+<span class="l"><span class="t-k">except</span> ValueError <span class="t-k">as</span> e:</span>
+<span class="l">    <span class="t-b">print</span>(<span class="t-s">"caught:"</span>, e)</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> The wrong answer passes the check, and the last line says so. The checker is not a fact checker.</p>
+        <ul class="ai-list"><li>Write one sentence that says what would catch this: a test with known questions and expected answers. AI20 builds that.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 6: Swap in a real model</h3>
+        <p class="do">Replace the fake model with the SDK call from AI3. The prompt is the same. Install the SDK and set your key first, then run the same questions again.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-k">from</span> anthropic <span class="t-k">import</span> Anthropic</span>
+<span class="l"></span>
+<span class="l">client = <span class="t-f">Anthropic</span>()  <span class="t-c"># reads ANTHROPIC_API_KEY from the environment</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">claude_model</span>(prompt):</span>
+<span class="l">    reply = client.messages.<span class="t-f">create</span>(</span>
+<span class="l">        model=<span class="t-s">"your-model-name"</span>,</span>
+<span class="l">        max_tokens=<span class="t-n">300</span>,</span>
+<span class="l">        messages=[{<span class="t-s">"role"</span>: <span class="t-s">"user"</span>, <span class="t-s">"content"</span>: prompt}],</span>
+<span class="l">    )</span>
+<span class="l">    <span class="t-k">return</span> reply.content[<span class="t-n">0</span>].text</span>
+<span class="l"></span>
+<span class="l"><span class="t-b">print</span>(<span class="t-f">answer_question</span>(<span class="t-s">"how long do refunds take"</span>, model=claude_model))</span>
+<span class="l"><span class="t-b">print</span>(<span class="t-f">answer_question</span>(<span class="t-s">"what is the weather in Lisbon"</span>, model=claude_model))</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> Answers in the same format, with citations that match the sources. The off-topic question returns the “could not find” message without calling the model, because retrieval found nothing.</p>
+        <ul class="ai-list"><li>Count how many times the model was called for the off-topic question. It should be zero. Explain why that saves money.</li><li>Ask a question whose answer needs two sources. Confirm the answer cites both.</li></ul>
+      </article>
+    </div>
+  </section>
+
+  <section aria-labelledby="doneH">
+    <h2 id="doneH">Done when</h2>
+    <div class="card"><ul class="ai-list"><li>Your chain retrieves, builds a numbered prompt, calls the model, and checks the citations.</li><li>You can name the four RAG failure modes, and say which layer fixes each one.</li><li>You know the limit of the citation check: it does not check facts.</li><li>You have run the same questions with a fake model and with a real one.</li></ul></div>
+  </section>
+
+  <section aria-labelledby="cheatH">
+    <h2 id="cheatH">Cheat-sheet</h2>
+    <ul class="cheat">
+      <li><span class="if">The answer is “could not find” for a question the document answers</span><span class="arrow">→</span><span class="then">Retrieval missed it. Check the retrieved chunks first, then chunking (AI9) or retrieval (AI11)</span></li>
+      <li><span class="if">The answer cites a number that does not exist</span><span class="arrow">→</span><span class="then">The citation check should reject it. Check the prompt lists the sources it refers to</span></li>
+      <li><span class="if">The answer is fluent and cited, but wrong</span><span class="arrow">→</span><span class="then">The citation check cannot see that. Add evaluation with known answers (AI20)</span></li>
+      <li><span class="if">Every question calls the model, even off-topic ones</span><span class="arrow">→</span><span class="then">Add the empty-retrieval shortcut from step 4</span></li>
+      <li><span class="if">The model ignores the rules</span><span class="arrow">→</span><span class="then">Put the rules first and keep them short. Test the prompt on questions it should refuse</span></li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="refH">
+    <h2 id="refH">Reference</h2>
+    <div class="ai-refs">
+      <div class="card ai-ref"><h3>Why cite, and what citations cannot prove</h3><p>A citation turns a claim into something a reader can check. It also lets your code catch one failure mode: an answer that cites a source number that does not exist.</p><ul><li>A citation is a claim about where a fact came from. It is not proof the fact is true.</li><li>Ask for citations in the prompt, then check them in code. Do not trust the prompt alone.</li><li>Keep the sources short and numbered, so a citation is easy to check by eye.</li></ul></div>
+      <div class="card ai-ref"><h3>Four ways RAG fails</h3><div class="ai-cols"><div class="ai-col"><h4>Wrong chunk</h4><ul><li>The right answer exists, but retrieval missed it</li><li>Fix at retrieval (AI11) or chunking (AI9)</li></ul></div><div class="ai-col"><h4>Missing context</h4><ul><li>The chunk has the fact, but not the sentence that qualifies it</li><li>Fix with overlap or a larger chunk</li></ul></div><div class="ai-col"><h4>Hallucination</h4><ul><li>The model adds a fact the sources do not contain</li><li>Reduce it with rules that keep answers to the sources. Detect it with evals (AI20)</li></ul></div><div class="ai-col"><h4>Invented citation</h4><ul><li>The answer cites [7] when there are two sources</li><li>Fix in code: check every number against the sources</li></ul></div></div></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="quizH">
+    <h2 id="quizH">Check yourself</h2>
+    <p class="sub">Answer before you open each card.</p>
+    <div class="quiz">
+      <details><summary>Why check citations in code if the prompt already asks for them?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> A prompt is a request. Code can verify that every cited number points at a real source, and reject the answer if it does not.</p></div></details>
+      <details><summary>An answer cites [1] correctly but states a wrong number. Which check catches it?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> None of the checks in this lesson. Only tests against known answers catch wrong facts, which is what evaluation (AI20) is for.</p></div></details>
+      <details><summary>What should the chain do when retrieval finds nothing?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> Say it could not find the answer, without calling the model. That is cheaper, and it avoids a made-up answer.</p></div></details>
+      <details><summary>Why number the sources in the prompt?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> Numbers give the model something short to cite, and give your code something to check the citation against.</p></div></details>
+    </div>
+  </section>
+
+  <footer>Sources: the standard retrieve-then-generate pattern described in RAG guides, and the citation practice used in grounded question answering. The keyword retriever is a teaching stand-in for the embedding search in AI8.</footer>
+</div>
+
+<script>
+  /* ===== Walkthrough: request-path diagram (spec in tools/ai_lessons/diagrams.py) ===== */
+  (function () {
+    const D = {"nodes": {"user": {"x": 60, "y": 170, "icon": "user", "label": "Question", "sub": "", "kind": "user"}, "retr": {"x": 210, "y": 80, "icon": "db", "label": "Retriever", "sub": "top chunks", "kind": "db"}, "prompt": {"x": 370, "y": 170, "icon": "doc", "label": "Prompt", "sub": "numbered sources", "kind": "storage"}, "model": {"x": 530, "y": 80, "icon": "cpu", "label": "Model", "sub": "answers with [n]", "kind": "compute"}, "check": {"x": 530, "y": 260, "icon": "shield", "label": "Citation check", "sub": "only given sources", "kind": "sec"}, "answer": {"x": 700, "y": 170, "icon": "doc", "label": "Answer", "sub": "with sources", "kind": "compute"}}, "links": [{"a": "user", "b": "retr", "label": "", "via": [], "kind": "pub"}, {"a": "retr", "b": "prompt", "label": "", "via": [], "kind": "pub"}, {"a": "user", "b": "prompt", "label": "", "via": [], "kind": "pub"}, {"a": "prompt", "b": "model", "label": "", "via": [], "kind": "pub"}, {"a": "model", "b": "check", "label": "", "via": [], "kind": "pub"}, {"a": "check", "b": "answer", "label": "", "via": [], "kind": "pub"}], "steps": [{"title": "Retrieve", "text": "Find the chunks that share the question’s meaning or words.", "send": [["user", "retr"]], "label": "refund time?", "tone": "orange", "on": ["retr"], "ok": [], "down": [], "hot": [], "badge": {"retr": "3 chunks"}, "focus": null}, {"title": "Build the prompt", "text": "Number the sources and state the rules, including \"say I do not know\".", "send": [["retr", "prompt"]], "label": "", "tone": "orange", "on": ["prompt"], "ok": [], "down": [], "hot": [], "badge": {"prompt": "[1] [2] [3] + rules"}, "focus": null}, {"title": "Call the model", "text": "It answers from the numbered sources, with citations.", "send": [["prompt", "model"]], "label": "", "tone": "orange", "on": ["model"], "ok": [], "down": [], "hot": [], "badge": {"model": "“5 days [2]”"}, "focus": null}, {"title": "Check the citations", "text": "Every citation must point at a source that was actually given.", "send": [["model", "check"]], "label": "", "tone": "orange", "on": ["check"], "ok": [], "down": [], "hot": [], "badge": {"check": "[2] was given"}, "focus": null}, {"title": "Return the answer", "text": "With its sources, so the user can verify it.", "send": [["check", "answer"]], "label": "answer + [2]", "tone": "orange", "on": [], "ok": ["answer"], "down": [], "hot": [], "badge": {}, "focus": null}]};
+    const svg = Kit.$('storySvg');
+    const net = Kit.net(svg, { nodes: D.nodes, links: D.links });
+    function paint(s) {
+      net.reset();
+      if (s.focus) net.focus(s.focus);
+      s.on.forEach(id => net.state(id, 'on'));
+      s.ok.forEach(id => net.state(id, 'ok'));
+      s.down.forEach(id => net.state(id, 'down'));
+      s.hot.forEach(h => net.link(h[0], h[1], 'hot'));
+      for (const id in s.badge) net.badge(id, s.badge[id]);
+      const ids = s.on.concat(s.ok);                       /* narrow screens scroll sideways: keep the lit tiles in view */
+      const box = svg.parentElement;
+      if (ids.length && box.scrollWidth > box.clientWidth + 4) {
+        const k = svg.clientWidth / svg.viewBox.baseVal.width;
+        const x = ids.reduce((t, id) => t + D.nodes[id].x, 0) / ids.length * k;
+        box.scrollTo({ left: Math.max(0, x - box.clientWidth / 2), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      }
+    }
+    Kit.story({
+      root: Kit.$('story'),
+      show(i) { paint(D.steps[i]); },
+      steps: D.steps.map(s => ({
+        title: s.title, text: s.text,
+        play: s.send.length ? async run => {
+          net.reset();
+          if (s.focus) net.focus(s.focus);
+          for (const r of s.send) await net.send(r, { run, label: s.label, tone: s.tone });
+        } : undefined
+      }))
+    });
+  })();
+  /* ===== Try it: lab (spec in tools/ai_lessons/labs.py) ===== */
+  (function () {
+    const S = {"controls": [{"id": "q", "type": "seg", "step": 1, "unit": ""}, {"id": "only", "type": "check", "step": 1, "unit": ""}, {"id": "cite", "type": "check", "step": 1, "unit": ""}, {"id": "check", "type": "check", "step": 1, "unit": ""}], "key": ""};
+    const n = (x, d = 0) => Number(x).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+    const usd = (x, d = 2) => '$' + n(x, d);
+    const esc = s => String(s).replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[ch]);
+    function compute(v) {
+const c = [];
+const refund = 'Refunds take 5 working days' + (v.cite ? ' [2].' : '.');
+if (v.q === 'in') c.push(['ok', 'Model: “' + refund + '”']);
+if (v.q === 'part') {
+  c.push(['ok', 'Model: “' + refund + '”']);
+  c.push(v.only ? ['ok', 'Model: “The documents don’t say whether you ship abroad.”'] : ['bad', 'Model: “Yes, we ship worldwide.” Sounds sure, and nothing backs it.']);
+}
+if (v.q === 'none') c.push(v.only ? ['ok', 'Model: “I can’t find that in the documents.”'] : ['bad', 'Model: “Yes, we ship to most countries.” A guess from general knowledge.']);
+if (!v.cite && v.q !== 'none') c.push(['bad', 'No citations: a reader can’t check where the answer came from.']);
+if (v.cite && v.q !== 'none') c.push(v.check ? ['ok', 'Citation check: [2] was among the sources given'] : ['info', 'Not checked: a made-up [7] would pass as well.']);
+const bad = c.some(x => x[0] === 'bad');
+return { head: bad ? 'Answer can’t be trusted as is' : 'Grounded answer', tone: bad ? 'bad' : 'ok', checks: c };
+    }
+    const root = Kit.$('lab'), dec = st => (String(st).split('.')[1] || '').length;
+    const store = { get() { try { return JSON.parse(localStorage.getItem(S.key) || 'null'); } catch (e) { return null; } },
+                    set(v) { try { localStorage.setItem(S.key, JSON.stringify(v)); } catch (e) { /* storage blocked */ } } };
+    function read() {
+      const v = {};
+      S.controls.forEach(c => {
+        const el = Kit.$('lab-' + c.id);
+        if (c.type === 'range') { v[c.id] = +el.value; Kit.$('lab-' + c.id + '-o').textContent = n(+el.value, dec(c.step)) + c.unit; }
+        else if (c.type === 'check') v[c.id] = el.checked;
+        else v[c.id] = root.querySelector('[data-seg="' + c.id + '"] [aria-pressed="true"]').dataset.v;
+      });
+      return v;
+    }
+    function draw() {
+      const v = read(), r = compute(v) || {};
+      const head = Kit.$('labHead'); head.textContent = r.head || ''; head.className = 'lab-head ' + (r.tone || '');
+      Kit.$('labRows').innerHTML = (r.rows || []).map(([k, x]) => '<dt>' + esc(k) + '</dt><dd>' + esc(x) + '</dd>').join('');
+      Kit.$('labBars').innerHTML = (r.bars || []).map(([k, f, t, tone]) =>
+        '<li class="lab-bar ' + (tone || '') + '"><span class="w">' + esc(k) + '</span><span class="x">' + esc(t) + '</span><span class="track"><i style="--p:' + Math.max(0, Math.min(1, f || 0)).toFixed(3) + '"></i></span></li>').join('');
+      Kit.$('labChecks').innerHTML = (r.checks || []).map(([tone, t]) => '<li class="' + tone + '">' + esc(t) + '</li>').join('');
+      if (S.key) store.set(v);
+    }
+    if (S.key) {
+      const saved = store.get();
+      if (saved) S.controls.forEach(c => { if (c.type === 'check' && c.id in saved) Kit.$('lab-' + c.id).checked = !!saved[c.id]; });
+    }
+    root.querySelectorAll('.lab-range').forEach(el => el.addEventListener('input', draw));
+    root.querySelectorAll('.lab-check input').forEach(el => el.addEventListener('change', draw));
+    root.querySelectorAll('.lab-seg').forEach(g => g.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      g.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+      draw();
+    }));
+    draw();
+  })();
+
+  document.querySelectorAll('[data-copy]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const code = btn.closest('.ai-code').querySelector('pre');
+      const label = btn.querySelector('span');
+      try { await navigator.clipboard.writeText(code.textContent); label.textContent = 'Copied'; btn.classList.add('is-done'); }
+      catch (e) { label.textContent = 'Select and copy'; }
+      setTimeout(() => { label.textContent = 'Copy'; btn.classList.remove('is-done'); }, 1600);
+    });
+  });
+</script>
+</body>
+</html>

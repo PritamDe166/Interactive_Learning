@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="../assets/img/logo.svg?v=1" type="image/svg+xml">
+<title>AI system design interview</title>
+<meta name="description" content="Answer an AI system design question in order: requirements, data, retrieval, evaluation, guardrails, cost, and the trade-offs you chose. Practise with a timer, a rubric and a capacity estimate.">
+<link rel="stylesheet" href="../assets/css/theme.css?v=20261122">
+<link rel="stylesheet" href="../assets/css/base.css?v=20261122">
+<link rel="stylesheet" href="../assets/css/explainer.css?v=20261122">
+<script src="../assets/js/theme.js?v=20261122"></script>
+<script src="../assets/js/explainer-kit.js?v=20261122"></script>
+<style>
+  /* Code panel: an editor-style block on the near-black field, in both themes. */
+  :root { --code-panel: var(--color-field); --code-bar: oklch(23.5% 0.011 265); --code-rule: oklch(100% 0 0 / 0.1);
+    --code-ink: oklch(93% 0.006 265); --code-muted: oklch(66% 0.014 265); --code-kw: oklch(76% 0.13 264);
+    --code-str: oklch(87% 0.14 120); --code-num: oklch(81% 0.12 65); --code-fn: oklch(84% 0.09 205); --code-var: oklch(80% 0.1 330); }
+  :root[data-theme="dark"] { --code-panel: oklch(12.5% 0.008 265); --code-bar: oklch(17% 0.01 265); --code-rule: oklch(100% 0 0 / 0.12); }
+  .ai-code { margin: 0; min-width: 0; background: var(--code-panel); color: var(--code-ink); box-shadow: inset 0 0 0 1px var(--code-rule); }
+  .ai-code-bar { display: flex; align-items: center; gap: var(--space-sm); min-height: 44px; padding: 0 var(--space-2xs) 0 var(--space-md);
+    background: var(--code-bar); border-bottom: 1px solid var(--code-rule); font: 500 var(--text-xs)/1.2 var(--font-body); }
+  .ai-code-file { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); font-weight: 500; color: var(--code-ink); }
+  .ai-code-lang { color: var(--code-muted); white-space: nowrap; }
+  .ai-copy { margin-left: auto; display: inline-flex; align-items: center; gap: var(--space-xs); min-height: 36px; padding: 0 var(--space-sm);
+    font: 500 var(--text-xs)/1 var(--font-body); color: var(--code-ink); background: transparent; border: 0; border-radius: 0;
+    box-shadow: inset 0 0 0 1px var(--code-rule); cursor: pointer; transition: box-shadow var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out); }
+  .ai-copy:hover { box-shadow: inset 0 0 0 1px var(--code-muted); }
+  .ai-copy:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+  .ai-copy.is-done { color: var(--code-str); box-shadow: inset 0 0 0 1px var(--code-str); }
+  .ai-pre { margin: 0; padding: var(--space-md) var(--space-md) var(--space-md) var(--space-md); overflow-x: auto; max-width: 100%;
+    font: 400 13.5px/1.7 var(--mono); white-space: pre; tab-size: 4; font-variant-ligatures: none; color: var(--code-ink); background: transparent; }
+  .ai-pre:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+  /* Walkthrough diagram: full width on desktop; on phones it keeps a readable size and scrolls sideways. */
+  .ai-story-svg { display: block; width: 100%; height: auto; }
+  @media (max-width: 560px) { .ai-story-scroll { overflow-x: auto; } .ai-story-svg { min-width: 620px; } }
+  /* Try-it labs (tools/ai_lessons/labs.py): controls on the left, the live result on the right. */
+  .lab-grid { display: grid; gap: var(--space-md); margin-top: var(--space-md); min-width: 0; }
+  @media (min-width: 900px) { .lab-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+  .lab-in { display: grid; gap: var(--space-sm); align-content: start; min-width: 0; }
+  .lab-ctl { min-width: 0; }
+  .lab-ctl label, .lab-lab { display: flex; justify-content: space-between; gap: var(--space-xs); margin: 0 0 var(--space-3xs); font-size: 14px; color: var(--fg-soft); }
+  .lab-ctl output { font-family: var(--mono); font-size: 13px; color: var(--fg); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .lab-range { width: 100%; min-height: 32px; accent-color: var(--accent-text); }
+  .lab-range:focus-visible, .lab-check input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+  .lab-seg { justify-content: flex-start; margin: 0; }
+  .lab-check { display: flex; gap: var(--space-xs); align-items: flex-start; min-height: 32px; font-size: 14px; color: var(--fg-soft); cursor: pointer; }
+  .lab-check input { width: 18px; height: 18px; margin: var(--space-3xs) 0 0; flex: none; accent-color: var(--accent-text); }
+  .lab-out { min-width: 0; display: grid; gap: var(--space-xs); align-content: start; padding-top: var(--space-sm); border-top: 2px solid var(--line); }
+  @media (min-width: 900px) { .lab-out { padding: 0 0 0 var(--space-md); border-top: 0; border-left: 2px solid var(--line); } }
+  .lab-head { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.3; color: var(--fg); font-variant-numeric: tabular-nums; }
+  .lab-head.ok { color: var(--good-text); } .lab-head.bad { color: var(--bad-text); }
+  .lab-rows { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-3xs) var(--space-sm); margin: 0; font-size: 14px; }
+  .lab-rows dt { color: var(--muted); min-width: 0; } .lab-rows dd { margin: 0; text-align: right; font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  .lab-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2xs); }
+  .lab-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-3xs) var(--space-xs); font-size: 13.5px; }
+  .lab-bar .w { min-width: 0; overflow-wrap: anywhere; color: var(--fg-soft); }
+  .lab-bar .x { font-family: var(--mono); font-size: 12.5px; color: var(--fg); font-variant-numeric: tabular-nums; }
+  .lab-bar .track { grid-column: 1 / -1; height: 10px; background: var(--panel-2); }
+  .lab-bar .track i { display: block; height: 100%; background: var(--accent-text); transform-origin: left; transform: scaleX(var(--p, 0)); transition: transform 200ms ease-out; }
+  .lab-bar.ok .track i { background: var(--good-text); } .lab-bar.bad .track i { background: var(--red); }
+  .lab-rows:empty, .lab-bars:empty, .lab-checks:empty { display: none; }
+  .lab-checks li { font-family: var(--font-body, inherit); font-size: 14px; }
+  @media (prefers-reduced-motion: reduce) { .lab-bar .track i { transition: none; } }
+  .ai-pre code { font: inherit; color: inherit; background: none; padding: 0; border: 0; border-radius: 0; counter-reset: ln; }
+  .ai-code.is-numbered .ai-pre { padding-left: var(--space-xs); }
+  .ai-code.is-numbered .l::before { counter-increment: ln; content: counter(ln); display: inline-block; width: 3ch; margin-right: var(--space-md);
+    text-align: right; color: var(--code-muted); opacity: 0.7; user-select: none; -webkit-user-select: none; }
+  .ai-pre .t-c { color: var(--code-muted); }
+  .ai-pre .t-s { color: var(--code-str); }
+  .ai-pre .t-n, .ai-pre .t-b { color: var(--code-num); }
+  .ai-pre .t-k { color: var(--code-kw); font-weight: 500; }
+  .ai-pre .t-f { color: var(--code-fn); }
+  .ai-pre .t-d { color: var(--code-kw); }
+  .ai-pre .t-v { color: var(--code-var); }
+  .ai-pre ::selection { background: var(--color-mark); color: var(--color-mark-ink); }
+  @media (max-width: 560px) { .ai-pre { font-size: 12.5px; padding: var(--space-sm); } .ai-code-bar { padding-left: var(--space-sm); } }
+  @media (prefers-reduced-motion: reduce) { .ai-copy { transition: none; } }
+  .ai-step { display: grid; gap: var(--space-sm); min-width: 0; }
+  .ai-step h3, .ai-step .do { margin: 0; }
+  .ai-list { margin: 0; padding-left: var(--space-md); display: grid; gap: var(--space-3xs); }
+  .ai-guide { display: grid; gap: var(--space-md); min-width: 0; }
+  .ai-refs { display: grid; gap: var(--space-sm); min-width: 0; }
+  .ai-cols { display: grid; gap: var(--space-sm); min-width: 0; grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 760px) { .ai-cols { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); } }
+  .ai-col { min-width: 0; padding-top: var(--space-xs); border-top: 2px solid var(--line); }
+  .ai-col h4 { margin: 0 0 var(--space-2xs); }
+
+</style>
+</head>
+<body class="wb">
+<!-- shell:start -->
+<aside class="wb-side" aria-label="Site">
+<a class="wb-mark" href="../index.html" aria-label="See How It Works, home"><span>See How</span><span>It Works</span></a>
+<details class="wb-pages" open data-wb-pages>
+<summary>AI pages</summary>
+<nav aria-label="AI pages">
+<a class="wb-road" href="index.html">AI roadmap</a>
+<details class="wb-g"><summary>Phase 1: LLM foundations</summary><ul>
+<li><a href="llm-fundamentals.html"><span class="t">How LLMs work</span><span class="n">AI1</span></a></li>
+<li><a href="prompting-structured-output.html"><span class="t">Prompting &amp; structured output</span><span class="n">AI2</span></a></li>
+<li><a href="calling-models-in-code.html"><span class="t">Calling models in code</span><span class="n">AI3</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 2: Agents with LangChain</summary><ul>
+<li><a href="tools-function-calling.html"><span class="t">Tools &amp; function calling</span><span class="n">AI4</span></a></li>
+<li><a href="agent-loop.html"><span class="t">The agent loop</span><span class="n">AI5</span></a></li>
+<li><a href="memory.html"><span class="t">Memory</span><span class="n">AI6</span></a></li>
+<li><a href="context-engineering.html"><span class="t">Context engineering</span><span class="n">AI7</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 3: RAG</summary><ul>
+<li><a href="embeddings-vector-stores.html"><span class="t">Embeddings &amp; vector stores</span><span class="n">AI8</span></a></li>
+<li><a href="ingestion-chunking.html"><span class="t">Ingestion &amp; chunking</span><span class="n">AI9</span></a></li>
+<li><a href="basic-rag-chain.html"><span class="t">Basic RAG chain</span><span class="n">AI10</span></a></li>
+<li><a href="advanced-retrieval.html"><span class="t">Advanced retrieval</span><span class="n">AI11</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 4: Orchestration with LangGraph</summary><ul>
+<li><a href="langgraph-basics.html"><span class="t">LangGraph basics</span><span class="n">AI12</span></a></li>
+<li><a href="agent-design-patterns.html"><span class="t">Agent design patterns</span><span class="n">AI13</span></a></li>
+<li><a href="human-in-the-loop.html"><span class="t">Human in the loop</span><span class="n">AI14</span></a></li>
+<li><a href="multi-agent-systems.html"><span class="t">Multi-agent systems</span><span class="n">AI15</span></a></li>
+<li><a href="agentic-rag.html"><span class="t">Agentic RAG</span><span class="n">AI16</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 5: Tools &amp; integration</summary><ul>
+<li><a href="mcp.html"><span class="t">MCP</span><span class="n">AI17</span></a></li>
+<li><a href="ai-in-dotnet.html"><span class="t">AI in .NET</span><span class="n">AI18</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 6: Safety, evals &amp; observability</summary><ul>
+<li><a href="guardrails-security.html"><span class="t">Guardrails &amp; security</span><span class="n">AI19</span></a></li>
+<li><a href="evaluation.html"><span class="t">Evaluation</span><span class="n">AI20</span></a></li>
+<li><a href="observability.html"><span class="t">Observability</span><span class="n">AI21</span></a></li>
+</ul></details>
+<details class="wb-g" open><summary>Phase 7: Production &amp; AI system design</summary><ul>
+<li><a href="serving-ai-app.html"><span class="t">Serving an AI app</span><span class="n">AI22</span></a></li>
+<li><a href="cost-latency.html"><span class="t">Cost &amp; latency</span><span class="n">AI23</span></a></li>
+<li><a href="deploying-aws.html"><span class="t">Deploying on AWS</span><span class="n">AI24</span></a></li>
+<li><a href="ai-system-design-interview.html" aria-current="page"><span class="t">AI system design interview</span><span class="n">AI25</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 8: Build</summary><ul>
+<li><a href="capstone-python.html"><span class="t">Capstone 1 (Python)</span><span class="n">AI26</span></a></li>
+<li><a href="capstone-portfolio.html"><span class="t">Capstone 2 (portfolio)</span><span class="n">AI27</span></a></li>
+</ul></details>
+</nav></details>
+<nav class="wb-subjects" aria-label="Subjects"><h2>Subjects</h2><ul>
+<li><a href="../system-design/index.html">System Design<span class="n">39</span></a></li>
+<li><a href="../aws-cloud-practitioner/index.html">AWS<span class="n">100</span></a></li>
+<li><a href="../python-fundamentals/index.html">Python<span class="n">20</span></a></li>
+<li><a href="index.html">Angular<span class="n">15</span></a></li>
+<li><a href="index.html" aria-current="true">AI<span class="n">27</span></a></li></ul></nav>
+</aside>
+<!-- shell:end -->
+
+<div class="wrap explainer">
+  <div class="topbar">
+    <a class="wordmark" href="../index.html" aria-label="See How It Works, home"><span>See How</span><span>It Works</span></a>
+    <a class="back" href="index.html">Back to AI roadmap</a>
+    <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch theme"></button>
+  </div>
+
+  <header>
+    <p class="crumbs">AI25, Phase 7: Production &amp; AI system design, a code guide</p>
+    <h1>AI system design interview</h1>
+    <ul class="lede"><li>AI design questions are judged on structure. A strong answer names the requirement first, then the parts, then how you would know it works.</li><li>The model is one box in the design. Most of the real decisions are data, retrieval, evaluation, guardrails and cost.</li><li>You will practise one question, “design a RAG support bot”, in order, with a capacity estimate you can check with code.</li></ul>
+  </header>
+
+  <section aria-labelledby="storyH">
+    <h2 class="stage-title" id="storyH">Walkthrough: The order of a strong answer</h2>
+    <div class="stage-kind">Use Next ▶ to go one step at a time, or Play all</div>
+    <div class="story" id="story">
+      <div class="scroll ai-story-scroll"><svg class="diagram nf-canvas ai-story-svg" id="storySvg" viewBox="0 0 760 370" role="img" aria-label="The order of a strong answer"></svg></div>
+    </div>
+  </section>
+
+  <h2 class="part-title">Try it yourself</h2>
+  <p class="sub">Experiment first, then build the piece yourself, step by step.</p>
+  <section class="lab" id="lab" aria-labelledby="labH">
+    <h2 class="stage-title" id="labH">1. Estimate the load</h2>
+    <div class="stage-kind">The arithmetic you do out loud in the interview. Every number below follows from your inputs.</div>
+    <div class="lab-grid">
+      <div class="lab-in"><div class="lab-ctl"><label for="lab-users"><span>Daily users</span><output id="lab-users-o" for="lab-users"></output></label><input class="lab-range" type="range" id="lab-users" min="1000" max="500000" step="1000" value="50000"></div><div class="lab-ctl"><label for="lab-qpu"><span>Questions per user per day</span><output id="lab-qpu-o" for="lab-qpu"></output></label><input class="lab-range" type="range" id="lab-qpu" min="1" max="20" step="1" value="4"></div><div class="lab-ctl"><label for="lab-tin"><span>Input tokens per request</span><output id="lab-tin-o" for="lab-tin"></output></label><input class="lab-range" type="range" id="lab-tin" min="500" max="10000" step="250" value="3000"></div><div class="lab-ctl"><label for="lab-tout"><span>Output tokens per request</span><output id="lab-tout-o" for="lab-tout"></output></label><input class="lab-range" type="range" id="lab-tout" min="100" max="2000" step="50" value="400"></div><div class="lab-ctl"><label for="lab-peak"><span>Peak hour vs average</span><output id="lab-peak-o" for="lab-peak"></output></label><input class="lab-range" type="range" id="lab-peak" min="1" max="10" step="0.5" value="3"></div></div>
+      <div class="lab-out" aria-live="polite"><p class="lab-head" id="labHead"></p><dl class="lab-rows" id="labRows"></dl><ul class="lab-bars" id="labBars"></ul><ul class="checks lab-checks" id="labChecks"></ul></div>
+    </div>
+    <p class="hint">Say the assumptions first, then the numbers. The interviewer cares more about the reasoning than the exact figure.</p>
+  </section>
+
+  <section aria-labelledby="buildH">
+    <h2 class="stage-title" id="buildH">Build it</h2>
+    <div class="stage-kind">Practise with <span class="mono">capacity.py</span>. The estimate is the part you can check with code. Then write the design in the six sections above, on one page, under a timer of 35 minutes. No API key is needed.</div>
+    <div class="ai-guide">
+      <article class="card ai-step">
+        <h3>Step 1: Requirements, in numbers</h3>
+        <p class="do">Write the requirements before any component. Users, questions per day, the answer time you need, the cost you can bear, and the failures you must never allow (for example, an answer that quotes a policy that no longer exists). These numbers drive every later decision.</p>
+        
+        <p class="note"><b>You should see.</b> A short list: 20,000 users, 3 questions per user per day, answers under 5 seconds, and a rule that answers must cite a current source or say they cannot find one.</p>
+        <ul class="ai-list"><li>Write three questions you would ask the interviewer before designing. Say what each answer would change.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 2: Estimate the daily load and cost</h3>
+        <p class="do">Create <span class="mono">capacity.py</span>. It turns the requirements into a daily number of model calls, tokens and cost. Put every assumption in a named constant, so the interviewer can change one and see the result. The prices are placeholders: use your provider’s current prices.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">capacity.py</span><span class="ai-code-lang">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="capacity.py code"><code><span class="l">USERS = <span class="t-n">20_000</span></span>
+<span class="l">QUESTIONS_PER_USER = <span class="t-n">3</span></span>
+<span class="l">INPUT_TOKENS = <span class="t-n">3_000</span>        <span class="t-c"># prompt, retrieved chunks, history</span></span>
+<span class="l">OUTPUT_TOKENS = <span class="t-n">300</span></span>
+<span class="l">PRICE_IN, PRICE_OUT = <span class="t-n">3.0</span>, <span class="t-n">15.0</span>   <span class="t-c"># USD per million tokens, placeholders</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">daily_cost</span>(users, per_user, tin, tout, p_in, p_out):</span>
+<span class="l">    calls = users * per_user</span>
+<span class="l">    <span class="t-k">return</span> calls, calls * (tin * p_in + tout * p_out) / <span class="t-n">1_000_000</span></span>
+<span class="l"></span>
+<span class="l">calls, cost = <span class="t-f">daily_cost</span>(USERS, QUESTIONS_PER_USER, INPUT_TOKENS, OUTPUT_TOKENS, PRICE_IN, PRICE_OUT)</span>
+<span class="l"><span class="t-b">print</span>(<span class="t-s">f"{calls:,} calls per day, about ${cost:,.2f} per day"</span>)</span>
+<span class="l"><span class="t-k">assert</span> calls == <span class="t-n">60_000</span></span>
+<span class="l"><span class="t-c"># a cache that answers 30 percent of questions for free cuts the model bill by the same share</span></span>
+<span class="l"><span class="t-b">print</span>(<span class="t-s">f"with a 30% cache: about ${cost * 0.7:,.2f} per day"</span>)</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> <span class="mono">60,000 calls per day</span>, then a cost line in dollars, then the cost with a 30 percent cache, which is 70 percent of the first number.</p>
+        <ul class="ai-list"><li>Change the input tokens to 10,000 and predict the new cost before you run it. Then run it.</li><li>Say which assumption you would check first in a real interview, and why.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 3: Draw the six sections</h3>
+        <p class="do">Write the design on one page under the six headings from the flow above. Each heading gets at most a short paragraph or a list. Put the data pipeline and the retrieval path in one diagram, with the evaluation loop beside it.</p>
+        
+        <p class="note"><b>You should see.</b> A page with six headings, each filled, and one diagram that shows where data enters, where it is searched, and where answers are checked.</p>
+        <ul class="ai-list"><li>Check the page against the requirements from step 1. Every requirement should map to a section. Mark any that do not.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 4: Practise the trade-offs out loud</h3>
+        <p class="do">Pick three decisions from your design and say, out loud, what you chose, what you gave up, and what would make you change it. Examples: a small model for most traffic, a vector store that is simple to run, a grader that is a rule before it is a model.</p>
+        
+        <p class="note"><b>You should see.</b> Three short statements, each with a what, a gave-up and a change-if. Interviewers listen for the second part most.</p>
+        <ul class="ai-list"><li>Record yourself for two minutes on one trade-off. Listen back: did you name a cost?</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 5: Score yourself with a rubric</h3>
+        <p class="do">Score your design from 0 to 2 on each line: clarified requirements; ordered design; retrieval and grounding; evaluation plan; guardrails; cost estimate; failure handling; trade-offs named. Then fix the lowest two.</p>
+        
+        <p class="note"><b>You should see.</b> A total out of 16, and two named weaknesses with a fix for each.</p>
+        <ul class="ai-list"><li>Repeat the exercise on a different question: “design a summariser for long meeting notes”. Notice which sections change and which stay the same.</li></ul>
+      </article>
+    </div>
+  </section>
+
+  <section aria-labelledby="doneH">
+    <h2 id="doneH">Done when</h2>
+    <div class="card"><ul class="ai-list"><li>You clarify requirements in numbers before you design.</li><li>Your capacity estimate changes when one assumption changes, and you can say why.</li><li>Your design has an evaluation plan and a failure plan, not only components.</li><li>You can name three trade-offs, each with what you gave up.</li></ul></div>
+  </section>
+
+  <section aria-labelledby="cheatH">
+    <h2 id="cheatH">Cheat-sheet</h2>
+    <ul class="cheat">
+      <li><span class="if">The interviewer asks about scale and you have no numbers</span><span class="arrow">→</span><span class="then">Make assumptions out loud, label them, and show how the answer changes</span></li>
+      <li><span class="if">The design is only boxes</span><span class="arrow">→</span><span class="then">Add data, evaluation, guardrails and cost. A model box alone is not a design</span></li>
+      <li><span class="if">You go straight to the model</span><span class="arrow">→</span><span class="then">Ask whether a rule, a search or a cache could answer most requests first</span></li>
+      <li><span class="if">You skip failure</span><span class="arrow">→</span><span class="then">Name the failures: provider down, index stale, bad answer. Say what the user sees for each</span></li>
+      <li><span class="if">The trade-offs are vague</span><span class="arrow">→</span><span class="then">Attach a number to each: a cost, a latency, or an accuracy you measured</span></li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="refH">
+    <h2 id="refH">Reference</h2>
+    <div class="ai-refs">
+      <div class="card ai-ref"><h3>What the interviewer is checking</h3><div class="ai-cols"><div class="ai-col"><h4>Structure</h4><ul><li>You clarify before you design</li><li>You go in order, and say which step you are on</li></ul></div><div class="ai-col"><h4>Judgement</h4><ul><li>You name trade-offs, with numbers where you can</li><li>You know when not to use a model at all</li></ul></div><div class="ai-col"><h4>Operations</h4><ul><li>You say how you would measure, alert and roll back</li><li>You plan for failure: a provider down, a bad index</li></ul></div></div><ul><li>Ask three questions before you draw anything: the users and volume, the source of truth, and the cost of a wrong answer.</li><li>A design with no evaluation plan is incomplete. Say how you would know it works.</li></ul></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="quizH">
+    <h2 id="quizH">Check yourself</h2>
+    <p class="sub">Answer before you open each card.</p>
+    <div class="quiz">
+      <details><summary>What should you do before drawing a design?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> Clarify the requirements in numbers: users, volume, latency, cost and the failures that must not happen.</p></div></details>
+      <details><summary>Why keep assumptions as named constants?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> So the interviewer can change one and see the effect. It shows the design responds to the numbers, not to a guess.</p></div></details>
+      <details><summary>Why is an evaluation plan part of the design?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> Without it you cannot tell whether the system works, or whether a change made it worse. It is a component, not an afterthought.</p></div></details>
+      <details><summary>What do interviewers listen for in a trade-off?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> What you gave up and what would change your mind. Naming only the benefit sounds like a sales pitch.</p></div></details>
+    </div>
+  </section>
+
+  <footer>Sources: general AI system design practice (requirements, retrieval, evaluation, cost). The capacity numbers are assumptions for practice. Use the current prices from your provider when you estimate a real system.</footer>
+</div>
+
+<script>
+  /* ===== Walkthrough: request-path diagram (spec in tools/ai_lessons/diagrams.py) ===== */
+  (function () {
+    const D = {"nodes": {"req": {"x": 110, "y": 80, "icon": "doc", "label": "Requirements", "sub": "who, good, never", "kind": "storage"}, "data": {"x": 380, "y": 80, "icon": "folder", "label": "Data", "sub": "sources, freshness", "kind": "storage"}, "retr": {"x": 650, "y": 80, "icon": "db", "label": "Retrieval + answer", "sub": "search, grade, cite", "kind": "db"}, "eval": {"x": 650, "y": 260, "icon": "shield", "label": "Evals + guardrails", "sub": "measure, block", "kind": "sec"}, "ops": {"x": 380, "y": 260, "icon": "dollar", "label": "Cost, latency, ops", "sub": "capacity, routing", "kind": "mgmt"}, "trade": {"x": 110, "y": 260, "icon": "branch", "label": "Trade-offs", "sub": "what you gave up", "kind": "plain"}}, "links": [{"a": "req", "b": "data", "label": "", "via": [], "kind": "pub"}, {"a": "data", "b": "retr", "label": "", "via": [], "kind": "pub"}, {"a": "retr", "b": "eval", "label": "", "via": [], "kind": "pub"}, {"a": "eval", "b": "ops", "label": "", "via": [], "kind": "pub"}, {"a": "ops", "b": "trade", "label": "", "via": [], "kind": "pub"}], "steps": [{"title": "Requirements", "text": "Who asks, what counts as good, what must never happen.", "send": [], "label": "", "tone": "orange", "on": ["req"], "ok": [], "down": [], "hot": [], "badge": {"req": "first 5 minutes"}, "focus": null}, {"title": "Data", "text": "Sources, freshness, ingestion pipeline (AI9).", "send": [["req", "data"]], "label": "", "tone": "orange", "on": ["data"], "ok": [], "down": [], "hot": [], "badge": {}, "focus": null}, {"title": "Retrieval and answer", "text": "Search, grading, citations (AI10, AI11, AI16).", "send": [["data", "retr"]], "label": "", "tone": "orange", "on": ["retr"], "ok": [], "down": [], "hot": [], "badge": {}, "focus": null}, {"title": "Evaluation and guardrails", "text": "How you measure quality and block harm (AI19, AI20).", "send": [["retr", "eval"]], "label": "", "tone": "orange", "on": ["eval"], "ok": [], "down": [], "hot": [], "badge": {}, "focus": null}, {"title": "Cost, latency, operations", "text": "Capacity, routing, caching, monitoring (AI21, AI23).", "send": [["eval", "ops"]], "label": "", "tone": "orange", "on": ["ops"], "ok": [], "down": [], "hot": [], "badge": {}, "focus": null}, {"title": "Trade-offs", "text": "What you chose, what you gave up, and what you would change first.", "send": [["ops", "trade"]], "label": "", "tone": "orange", "on": [], "ok": ["trade"], "down": [], "hot": [], "badge": {"trade": "close with these"}, "focus": null}]};
+    const svg = Kit.$('storySvg');
+    const net = Kit.net(svg, { nodes: D.nodes, links: D.links });
+    function paint(s) {
+      net.reset();
+      if (s.focus) net.focus(s.focus);
+      s.on.forEach(id => net.state(id, 'on'));
+      s.ok.forEach(id => net.state(id, 'ok'));
+      s.down.forEach(id => net.state(id, 'down'));
+      s.hot.forEach(h => net.link(h[0], h[1], 'hot'));
+      for (const id in s.badge) net.badge(id, s.badge[id]);
+      const ids = s.on.concat(s.ok);                       /* narrow screens scroll sideways: keep the lit tiles in view */
+      const box = svg.parentElement;
+      if (ids.length && box.scrollWidth > box.clientWidth + 4) {
+        const k = svg.clientWidth / svg.viewBox.baseVal.width;
+        const x = ids.reduce((t, id) => t + D.nodes[id].x, 0) / ids.length * k;
+        box.scrollTo({ left: Math.max(0, x - box.clientWidth / 2), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      }
+    }
+    Kit.story({
+      root: Kit.$('story'),
+      show(i) { paint(D.steps[i]); },
+      steps: D.steps.map(s => ({
+        title: s.title, text: s.text,
+        play: s.send.length ? async run => {
+          net.reset();
+          if (s.focus) net.focus(s.focus);
+          for (const r of s.send) await net.send(r, { run, label: s.label, tone: s.tone });
+        } : undefined
+      }))
+    });
+  })();
+  /* ===== Try it: lab (spec in tools/ai_lessons/labs.py) ===== */
+  (function () {
+    const S = {"controls": [{"id": "users", "type": "range", "step": 1000, "unit": ""}, {"id": "qpu", "type": "range", "step": 1, "unit": ""}, {"id": "tin", "type": "range", "step": 250, "unit": ""}, {"id": "tout", "type": "range", "step": 50, "unit": ""}, {"id": "peak", "type": "range", "step": 0.5, "unit": "×"}], "key": ""};
+    const n = (x, d = 0) => Number(x).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+    const usd = (x, d = 2) => '$' + n(x, d);
+    const esc = s => String(s).replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[ch]);
+    function compute(v) {
+const day = v.users * v.qpu, avg = day / 86400, peak = avg * v.peak;
+const tpm = peak * 60 * (v.tin + v.tout);
+return { head: n(peak, 1) + ' requests a second at peak',
+  rows: [['Requests a day', n(day)], ['Average per second', n(avg, 2)], ['Peak per second', n(peak, 1)],
+         ['Tokens a day', n(day * (v.tin + v.tout))], ['Tokens a minute at peak', n(tpm)]],
+  checks: [['info', 'Compare tokens a minute with your provider’s rate limit. Input dominates here, so retrieval size drives cost.']] };
+    }
+    const root = Kit.$('lab'), dec = st => (String(st).split('.')[1] || '').length;
+    const store = { get() { try { return JSON.parse(localStorage.getItem(S.key) || 'null'); } catch (e) { return null; } },
+                    set(v) { try { localStorage.setItem(S.key, JSON.stringify(v)); } catch (e) { /* storage blocked */ } } };
+    function read() {
+      const v = {};
+      S.controls.forEach(c => {
+        const el = Kit.$('lab-' + c.id);
+        if (c.type === 'range') { v[c.id] = +el.value; Kit.$('lab-' + c.id + '-o').textContent = n(+el.value, dec(c.step)) + c.unit; }
+        else if (c.type === 'check') v[c.id] = el.checked;
+        else v[c.id] = root.querySelector('[data-seg="' + c.id + '"] [aria-pressed="true"]').dataset.v;
+      });
+      return v;
+    }
+    function draw() {
+      const v = read(), r = compute(v) || {};
+      const head = Kit.$('labHead'); head.textContent = r.head || ''; head.className = 'lab-head ' + (r.tone || '');
+      Kit.$('labRows').innerHTML = (r.rows || []).map(([k, x]) => '<dt>' + esc(k) + '</dt><dd>' + esc(x) + '</dd>').join('');
+      Kit.$('labBars').innerHTML = (r.bars || []).map(([k, f, t, tone]) =>
+        '<li class="lab-bar ' + (tone || '') + '"><span class="w">' + esc(k) + '</span><span class="x">' + esc(t) + '</span><span class="track"><i style="--p:' + Math.max(0, Math.min(1, f || 0)).toFixed(3) + '"></i></span></li>').join('');
+      Kit.$('labChecks').innerHTML = (r.checks || []).map(([tone, t]) => '<li class="' + tone + '">' + esc(t) + '</li>').join('');
+      if (S.key) store.set(v);
+    }
+    if (S.key) {
+      const saved = store.get();
+      if (saved) S.controls.forEach(c => { if (c.type === 'check' && c.id in saved) Kit.$('lab-' + c.id).checked = !!saved[c.id]; });
+    }
+    root.querySelectorAll('.lab-range').forEach(el => el.addEventListener('input', draw));
+    root.querySelectorAll('.lab-check input').forEach(el => el.addEventListener('change', draw));
+    root.querySelectorAll('.lab-seg').forEach(g => g.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      g.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+      draw();
+    }));
+    draw();
+  })();
+
+  document.querySelectorAll('[data-copy]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const code = btn.closest('.ai-code').querySelector('pre');
+      const label = btn.querySelector('span');
+      try { await navigator.clipboard.writeText(code.textContent); label.textContent = 'Copied'; btn.classList.add('is-done'); }
+      catch (e) { label.textContent = 'Select and copy'; }
+      setTimeout(() => { label.textContent = 'Copy'; btn.classList.remove('is-done'); }, 1600);
+    });
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,614 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="../../assets/img/logo.svg?v=1" type="image/svg+xml">
+<title>Cache Invalidation Across Servers and Services</title>
+<meta name="description" content="H17 deep dive: update the database, then delete the key. Across servers with Redis Pub/Sub, across services with change events and the transactional outbox, animated, plus labs for stale L1 copies and dual-write crashes.">
+<link rel="stylesheet" href="../../assets/css/theme.css?v=20261122">
+<link rel="stylesheet" href="../../assets/css/base.css?v=20261122">
+<link rel="stylesheet" href="../../assets/css/explainer.css?v=20261122">
+<script src="../../assets/js/theme.js?v=20261122"></script>
+<script src="../../assets/js/explainer-kit.js?v=20261122"></script>
+<script src="../sd-series.js"></script>
+<style>
+  /* page-local: prefix ci- */
+  .ci-svg.diagram { display: block; width: 100%; height: auto; min-width: 0; }
+  .ci-svg .ci-gone { display: none; }
+  @media (max-width: 560px) { .ci-scroll { overflow-x: auto; } .ci-svg.diagram { min-width: 640px; } }
+  .ci-controls { display: flex; flex-wrap: wrap; gap: var(--space-sm) var(--space-md); align-items: center; margin-top: var(--space-sm); }
+  .ci-check { display: inline-flex; gap: var(--space-xs); align-items: center; min-height: 36px; font-size: 14px; color: var(--fg-soft); cursor: pointer; }
+  .ci-check input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent-text); }
+  .ci-check:has(input:disabled) { color: var(--faint); cursor: not-allowed; }
+  .ci-range { display: inline-grid; grid-template-columns: auto auto; gap: var(--space-3xs) var(--space-xs); font-size: 14px; color: var(--fg-soft); min-width: 220px; }
+  .ci-range output { font-family: var(--mono); font-size: 13px; color: var(--fg); text-align: right; }
+  .ci-range input { grid-column: 1 / -1; width: 100%; accent-color: var(--accent-text); }
+  .ci-range:has(input:disabled) { color: var(--faint); }
+  .ci-check input:focus-visible, .ci-range input:focus-visible { outline: 2px solid var(--color-focus, var(--accent-text)); outline-offset: 2px; }
+  .ci-inst { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-xs); margin-top: var(--space-sm); }
+  @media (max-width: 560px) { .ci-inst { grid-template-columns: minmax(0, 1fr); } }
+  .ci-card { background: var(--panel); padding: var(--space-sm); border-top: 3px solid var(--good-text); min-width: 0; }
+  .ci-card.bad { border-top-color: var(--red); }
+  .ci-n { font-size: 13px; color: var(--muted); }
+  .ci-v { font: 600 20px var(--display); color: var(--fg); margin: var(--space-3xs) 0; }
+  .ci-card.bad .ci-v { color: var(--bad-text); } .ci-card.ok .ci-v { color: var(--good-text); }
+  .ci-why { font-size: 14px; color: var(--fg-soft); }
+  .ci-win { font-family: var(--mono); font-size: 12.5px; color: var(--bad-text); margin-top: var(--space-2xs); }
+  .ci-verdict { margin: var(--space-sm) 0 0; padding: var(--space-xs) var(--space-sm); background: var(--panel); font-size: 15px; border-left: 3px solid var(--line); }
+  .ci-verdict.ok { border-left-color: var(--good-text); } .ci-verdict.bad { border-left-color: var(--red); } .ci-verdict.warn { border-left-color: var(--yellow); }
+  .ci-dw { display: grid; gap: var(--space-sm); margin-top: var(--space-sm); }
+  @media (min-width: 860px) { .ci-dw { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); } }
+  .ci-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2xs); }
+  .ci-steps li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: var(--space-xs); align-items: start; background: var(--panel); padding: var(--space-xs) var(--space-sm); font-size: 14px; border-left: 3px solid var(--line); }
+  .ci-steps li.ok { border-left-color: var(--good-text); } .ci-steps li.bad { border-left-color: var(--red); color: var(--bad-text); }
+  .ci-i { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+  .ci-state { display: grid; gap: var(--space-2xs); align-content: start; }
+  .ci-cell { background: var(--panel); padding: var(--space-xs) var(--space-sm); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-sm); align-items: baseline; }
+  .ci-k { font-size: 13px; color: var(--muted); } .ci-cell .ci-v { font-size: 15px; margin: 0; overflow-wrap: anywhere; text-align: right; }
+  .ci-code { display: grid; gap: var(--space-sm); margin-top: var(--space-sm); }
+  @media (min-width: 1000px) { .ci-code { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+  .ci-code figure { margin: 0; min-width: 0; }
+  .ci-code figcaption { font-size: 13px; color: var(--muted); margin-bottom: var(--space-2xs); }
+  .ci-code .codeblock { min-height: 0; font-variant-ligatures: none; }
+</style>
+</head>
+<body data-anim="continuous" class="wb">
+<!-- shell:start -->
+<aside class="wb-side" aria-label="Site">
+<a class="wb-mark" href="../../index.html" aria-label="See How It Works, home"><span>See How</span><span>It Works</span></a>
+<details class="wb-pages" open data-wb-pages>
+<summary>System Design pages</summary>
+<nav aria-label="System Design pages">
+<h2 class="wb-track">HLD</h2>
+<a class="wb-road" href="index.html">HLD roadmap</a>
+<details class="wb-g"><summary>Week 1: Networking</summary><ul>
+<li><a href="client-server-dns.html"><span class="t">Client-server &amp; DNS</span><span class="n">H1</span></a></li>
+<li><a href="http.html"><span class="t">HTTP</span><span class="n">H2</span></a></li>
+<li><a href="tcp-udp.html"><span class="t">TCP &amp; UDP</span><span class="n">H3</span></a></li>
+<li><a href="https-tls.html"><span class="t">HTTPS &amp; TLS</span><span class="n">H4</span></a></li>
+<li><a href="latency-throughput.html"><span class="t">Latency &amp; throughput</span><span class="n">H5</span></a></li>
+<li><a href="availability-slos.html"><span class="t">Availability, SLOs &amp; recovery</span><span class="n">H6</span></a></li>
+<li><a href="week-1-review.html"><span class="t">Review: journey of a request</span><span class="n">H7</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Week 2: Scaling</summary><ul>
+<li><a href="scaling.html"><span class="t">Vertical vs horizontal scaling</span><span class="n">H8</span></a></li>
+<li><a href="stateless.html"><span class="t">Stateless applications</span><span class="n">H9</span></a></li>
+<li><a href="proxy-lb-gateway.html"><span class="t">Reverse proxy, API gateway &amp; load balancers</span><span class="n">H10–12</span></a></li>
+<li><a href="load-balancing-algorithms.html"><span class="t">Load-balancing algorithms</span><span class="n">H13</span></a></li>
+<li><a href="scale-web-app.html"><span class="t">Design: scale a web app to millions</span><span class="n">H14</span></a></li>
+</ul></details>
+<details class="wb-g" open><summary>Week 3: Caching</summary><ul>
+<li><a href="caching-overview.html"><span class="t">Why caching exists</span><span class="n">H15</span></a></li>
+<li><a href="cache-read-strategies.html"><span class="t">Read strategies</span><span class="n">H16</span></a></li>
+<li><a href="cache-write-strategies.html"><span class="t">Write strategies &amp; invalidation</span><span class="n">H17</span></a></li>
+<li><a href="cache-invalidation-scopes.html" aria-current="page"><span class="t">Cache invalidation across servers &amp; services</span><span class="n">H17</span></a></li>
+<li><a href="cache-eviction.html"><span class="t">Eviction policies</span><span class="n">H18</span></a></li>
+<li><a href="distributed-caching.html"><span class="t">Distributed caching</span><span class="n">H19</span></a></li>
+<li><a href="redis-cluster-explained.html"><span class="t">Redis from zero: keys, nodes, slots, replicas</span><span class="n">H19</span></a></li>
+<li><a href="redis-hash-slots.html"><span class="t">How a key becomes a hash slot (CRC16)</span><span class="n">H19</span></a></li>
+<li><a href="cache-failure-modes.html"><span class="t">Caching failure modes</span><span class="n">H20</span></a></li>
+<li><a href="cdn-http-caching.html"><span class="t">CDN &amp; HTTP caching</span><span class="n">H21</span></a></li>
+<li><a href="caching-in-practice.html"><span class="t">Caching in practice: the interview playbook</span></a></li>
+<li><a href="caching-patterns-atlas.html"><span class="t">All caching patterns at a glance</span></a></li>
+</ul></details>
+<h2 class="wb-track">LLD</h2>
+<a class="wb-road" href="../lld/index.html">LLD roadmap</a>
+<details class="wb-g"><summary>Phase 1: Foundations</summary><ul>
+<li><a href="../lld/oop-pillars.html"><span class="t">OOP pillars in C#</span><span class="n">L1</span></a></li>
+<li><a href="../lld/relationships.html"><span class="t">Class relationships</span><span class="n">L2</span></a></li>
+<li><a href="../lld/uml.html"><span class="t">UML: class &amp; sequence diagrams</span><span class="n">L3</span></a></li>
+<li><a href="../lld/design-principles.html"><span class="t">Design principles: DRY, KISS, YAGNI &amp; more</span><span class="n">L4</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 2: SOLID</summary><ul>
+<li><a href="../lld/solid.html"><span class="t">SOLID overview</span><span class="n">L6</span></a></li>
+<li><a href="../lld/solid-srp.html"><span class="t">S: Single responsibility</span><span class="n">L7</span></a></li>
+<li><a href="../lld/solid-ocp.html"><span class="t">O: Open-closed</span><span class="n">L8</span></a></li>
+<li><a href="../lld/solid-lsp.html"><span class="t">L: Liskov substitution</span><span class="n">L9</span></a></li>
+<li><a href="../lld/solid-isp.html"><span class="t">I: Interface segregation</span><span class="n">L10</span></a></li>
+<li><a href="../lld/solid-dip.html"><span class="t">D: Dependency inversion</span><span class="n">L11</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 3: Creational patterns</summary><ul>
+<li><a href="../lld/singleton.html"><span class="t">Singleton</span><span class="n">L12</span></a></li>
+<li><a href="../lld/factory-method.html"><span class="t">Simple factory &amp; factory method</span><span class="n">L13</span></a></li>
+<li><a href="../lld/abstract-factory.html"><span class="t">Abstract factory</span><span class="n">L14</span></a></li>
+<li><a href="../lld/builder.html"><span class="t">Builder</span><span class="n">L15</span></a></li>
+<li><a href="../lld/prototype.html"><span class="t">Prototype</span><span class="n">L16</span></a></li>
+</ul></details>
+</nav></details>
+<nav class="wb-subjects" aria-label="Subjects"><h2>Subjects</h2><ul>
+<li><a href="../index.html" aria-current="true">System Design<span class="n">39</span></a></li>
+<li><a href="../../aws-cloud-practitioner/index.html">AWS<span class="n">100</span></a></li>
+<li><a href="../../python-fundamentals/index.html">Python<span class="n">20</span></a></li>
+<li><a href="../../angular/index.html">Angular<span class="n">15</span></a></li>
+<li><a href="../../ai/index.html">AI<span class="n">0</span></a></li></ul></nav>
+</aside>
+<!-- shell:end -->
+<div class="wrap explainer">
+  <div class="topbar">
+    <a class="wordmark" href="../../index.html" aria-label="See How It Works, home"><span>See How</span><span>It Works</span></a>
+<a class="back" href="index.html">HLD roadmap</a>
+    <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch theme"></button>
+  </div>
+
+  <header>
+    <p class="crumbs">Week 3 / H17 deep dive / Caching &amp; CDN</p>
+    <h1>Cache Invalidation Across Servers and Services</h1>
+    <ul class="lede">
+      <li>The base rule: <b>update the database, then delete the cache key</b>. That is enough when every server reads one shared Redis.</li>
+      <li><b>Across servers</b>: when each instance also keeps a private in-memory copy (L1), broadcast the delete with <b>Pub/Sub</b>.</li>
+      <li><b>Across services</b>: other services keep their own copies, so publish a <b>change event</b> and let each service decide what to do.</li>
+      <li>Saving the change and publishing the event are two separate writes. The <b>transactional outbox</b> records the event in the same database transaction, so a crash cannot lose it.</li>
+    </ul>
+  </header>
+
+  <nav id="series"></nav>
+  <nav id="pageNav"></nav>
+
+  <section id="learn" data-nav="Learn">
+    <h2 class="sec-h"><span class="sec-n">1</span>Learn it step by step</h2>
+    <p class="sec-sub">One running example: patient 101 moves from <b>MG Road</b> to <b>Park Street</b>. Watch which copies of the address go stale, and what clears each one. Press <b>Next ▶</b> for one step at a time, or <b>Play all</b>.</p>
+
+    <h3 class="sec-h3">Walkthrough 1: replicas of one service</h3>
+    <div class="story" id="srvStory">
+      <div class="scroll ci-scroll"><svg class="diagram nf-canvas ci-svg" id="srvSvg" viewBox="0 0 760 440" role="img" aria-label="Clients reach a load balancer in front of three Patient Service instances. Each instance has a private L1 cache in front of a shared Redis cache and the patients database. A Pub/Sub channel connects the three instances."></svg></div>
+    </div>
+
+    <h3 class="sec-h3">Walkthrough 2: independent services and the outbox</h3>
+    <div class="story" id="svcStory">
+      <div class="scroll ci-scroll"><svg class="diagram nf-canvas ci-svg" id="svcSvg" viewBox="0 0 760 420" role="img" aria-label="Patient Service writes to its database, which holds the patient table and an outbox table. An outbox relay reads pending events and publishes them to a broker, which delivers them to the Appointment, Billing and Notification services."></svg></div>
+    </div>
+
+    <h3 class="sec-h3">Walkthrough 3: both together</h3>
+    <div class="story" id="bothStory">
+      <div class="scroll ci-scroll"><svg class="diagram nf-canvas ci-svg" id="bothSvg" viewBox="0 0 760 400" role="img" aria-label="An event travels from Patient Service through the outbox and broker to one Appointment Service instance, which deletes the Appointment Redis key and broadcasts an invalidation to the other Appointment instances."></svg></div>
+    </div>
+  </section>
+
+  <section id="compare" data-nav="Compare">
+    <h2 class="sec-h"><span class="sec-n">2</span>Compare the two scopes</h2>
+    <div class="card scroll">
+      <table>
+        <thead><tr><th></th><th>Across servers</th><th>Across services</th></tr></thead>
+        <tbody>
+          <tr><td>Who</td><td>Instances (replicas) of one service</td><td>Independent services, each with its own data</td></tr>
+          <tr><td>What goes stale</td><td>Each instance's private L1 copy</td><td>Other services' caches and read models</td></tr>
+          <tr><td>Message</td><td><code>CacheInvalidated</code> with a cache key</td><td><code>PatientAddressUpdated</code>: a business fact</td></tr>
+          <tr><td>Typical transport</td><td>Redis Pub/Sub</td><td>A durable broker (Kafka, RabbitMQ), fed by an outbox</td></tr>
+          <tr><td>Receiver does</td><td>Deletes its local key</td><td>Decides: delete a key, update a projection, or ignore</td></tr>
+          <tr><td>If a message is lost</td><td>Stale until the L1 TTL ends: often acceptable</td><td>Stale with no end date: usually not acceptable</td></tr>
+          <tr><td>Shared contract</td><td>The cache key format</td><td>The event schema</td></tr>
+          <tr><td>Consistency</td><td>Eventual</td><td>Eventual</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="note"><b>Pub/Sub and change events are not alternatives.</b> Pub/Sub is <i>how</i> a message is distributed: one publisher, many subscribers. A change event is <i>what</i> the message says. A business event is usually sent through a publish/subscribe broker; the difference is that it needs durable delivery, retries and replay, which Redis Pub/Sub does not give.</div>
+  </section>
+
+  <section id="try" data-nav="Try it">
+    <h2 class="sec-h"><span class="sec-n">3</span>Try it yourself</h2>
+
+    <h3 class="sec-h3">Lab 1: who still serves the old address?</h3>
+    <ol class="howto"><li><span>Pick how the servers cache</span></li><li><span>Predict what B and C return after A saves Park Street</span></li><li><span>Break the connection to C and watch the stale window</span></li></ol>
+    <div class="ci-controls">
+      <div class="seg" id="l1Seg" role="group" aria-label="Cache setup"><button type="button" data-v="shared" aria-pressed="true">Shared Redis only</button><button type="button" data-v="l1" aria-pressed="false">L1 + Redis, no broadcast</button><button type="button" data-v="pubsub" aria-pressed="false">L1 + Redis + Pub/Sub</button></div>
+      <label class="ci-check"><input type="checkbox" id="l1Off"> C is disconnected when A publishes</label>
+      <label class="ci-check"><input type="checkbox" id="l1Clear"> Instances clear L1 when they reconnect</label>
+      <label class="ci-range" for="l1Ttl"><span>L1 time to live</span><output id="l1TtlOut" for="l1Ttl"></output><input type="range" id="l1Ttl" min="5" max="300" step="5" value="60"></label>
+    </div>
+    <div class="ci-inst" id="l1Inst" aria-live="polite"></div>
+    <p class="ci-verdict" id="l1Verdict"></p>
+
+    <h3 class="sec-h3">Lab 2: crash the write</h3>
+    <ol class="howto"><li><span>Pick the order of the two writes</span></li><li><span>Pick what goes wrong</span></li><li><span>Read what each system ends up holding</span></li></ol>
+    <div class="ci-controls">
+      <div class="seg" id="dwMode" role="group" aria-label="How the service writes"><button type="button" data-v="after" aria-pressed="true">Commit, then publish</button><button type="button" data-v="before" aria-pressed="false">Publish, then commit</button><button type="button" data-v="outbox" aria-pressed="false">Transactional outbox</button></div>
+      <div class="seg" id="dwFail" role="group" aria-label="What goes wrong"><button type="button" data-v="none" aria-pressed="true">Nothing</button><button type="button" data-v="crash" aria-pressed="false">Crash between the two steps</button><button type="button" data-v="rollback" aria-pressed="false">Transaction rolls back</button><button type="button" data-v="dup" aria-pressed="false">Event sent twice</button></div>
+      <label class="ci-check"><input type="checkbox" id="dwDedupe" checked> Consumers skip event IDs they have already handled</label>
+    </div>
+    <div class="ci-dw">
+      <ol class="ci-steps" id="dwSteps" aria-live="polite"></ol>
+      <div class="ci-state" id="dwState"></div>
+    </div>
+    <p class="ci-verdict" id="dwVerdict"></p>
+  </section>
+
+  <section id="revise" data-nav="Revise">
+    <h2 class="sec-h"><span class="sec-n">4</span>Revise in two minutes</h2>
+    <h3 class="sec-h3">Cheat-sheet</h3>
+    <ul class="cheat">
+      <li><span class="if">Several instances, one shared Redis, no local copies</span><span class="arrow">→</span><span class="then">Commit, then delete the key. No broadcast.</span></li>
+      <li><span class="if">Each instance keeps an L1 copy</span><span class="arrow">→</span><span class="then">Pub/Sub invalidation to every instance + short L1 TTL</span></li>
+      <li><span class="if">A subscriber was offline</span><span class="arrow">→</span><span class="then">It missed the message: clear L1 on reconnect, rely on TTL</span></li>
+      <li><span class="if">Another service caches your data</span><span class="arrow">→</span><span class="then">Publish a change event; the consumer owns its reaction</span></li>
+      <li><span class="if">Commit, then publish, in two steps</span><span class="arrow">→</span><span class="then">Dual-write risk: use a transactional outbox</span></li>
+      <li><span class="if">Relay may publish twice</span><span class="arrow">→</span><span class="then">Idempotent consumers: event ID or version check</span></li>
+      <li><span class="if">Data must never be stale</span><span class="arrow">→</span><span class="then">Don't cache it; read the source of truth</span></li>
+    </ul>
+
+    <h3 class="sec-h3">In .NET terms</h3>
+    <div class="card scroll">
+      <table>
+        <thead><tr><th>You've used</th><th>Where it sits</th><th>What invalidation needs</th></tr></thead>
+        <tbody>
+          <tr><td><code>IMemoryCache</code></td><td>L1, one per instance</td><td>A broadcast to every instance, or a short expiry.</td></tr>
+          <tr><td><code>IDistributedCache</code> on Redis</td><td>Shared L2</td><td><code>RemoveAsync(key)</code> after the commit is enough.</td></tr>
+          <tr><td><code>HybridCache</code> (.NET 9+)</td><td>L1 + L2</td><td><code>RemoveAsync</code> clears this instance's L1 and Redis, not other instances' L1. There is no built-in backplane: keep the local expiry short or add a Pub/Sub backplane (FusionCache has one).</td></tr>
+          <tr><td>StackExchange.Redis <code>GetSubscriber()</code></td><td>Pub/Sub</td><td><code>PublishAsync</code> on write; <code>SubscribeAsync</code> on every instance removes the key from L1.</td></tr>
+          <tr><td>An <code>Outbox</code> table in the same <code>DbContext</code></td><td>Transactional outbox</td><td>One <code>SaveChangesAsync</code> saves the change and the event together. MassTransit's EF Core outbox does this for you.</td></tr>
+          <tr><td>A <code>BackgroundService</code> that polls the outbox</td><td>Relay</td><td>Publish, wait for the broker's acknowledgement, then mark the row sent. Change data capture (for example Debezium) is the other way to relay.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 class="sec-h3">Reference</h3>
+    <div class="ci-code">
+      <figure><figcaption>Across servers: publish on write, subscribe on every instance (C#, StackExchange.Redis, sketch)</figcaption>
+<pre class="codeblock"><span class="k">await</span> db.SaveChangesAsync();             <span class="c">// 1. commit</span>
+<span class="k">await</span> redisCache.RemoveAsync(key);      <span class="c">// 2. shared L2</span>
+memoryCache.Remove(key);                 <span class="c">// 3. own L1</span>
+<span class="k">await</span> subscriber.PublishAsync(          <span class="c">// 4. other L1s</span>
+    channel, key);
+
+<span class="c">// at startup, on every instance:</span>
+<span class="k">await</span> subscriber.SubscribeAsync(channel,
+    (_, msg) =&gt; memoryCache.Remove(msg.ToString()));</pre></figure>
+      <figure><figcaption>Across services: the change and the event in one transaction (SQL, simplified)</figcaption>
+<pre class="codeblock"><span class="k">BEGIN</span>;
+<span class="k">UPDATE</span> patient <span class="k">SET</span> address = <span class="s">'40 Park Street'</span>, version = 12
+ <span class="k">WHERE</span> tenant_id = 5001 <span class="k">AND</span> id = 101;
+<span class="k">INSERT INTO</span> outbox (event_id, event_type, payload)
+<span class="k">VALUES</span> (<span class="s">'evt-1001'</span>, <span class="s">'PatientAddressUpdated'</span>,
+        <span class="s">'{"tenantId":5001,"patientId":101,"version":12}'</span>);
+<span class="k">COMMIT</span>;   <span class="c">-- both rows, or neither</span></pre></figure>
+    </div>
+    <div class="note"><b>Neither pattern gives strong consistency.</b> A reader can load the old row just before the commit and put it into the cache just after the delete. A read replica can lag. Events arrive later than the commit. Use TTLs, version checks when filling the cache, and for data that must always be current, skip the cache.</div>
+    <div class="note"><b>A TTL limits one entry's life, not the staleness.</b> If a stale value keeps being re-read from a lagging replica and cached again, it can stay stale across several TTLs.</div>
+    <div class="note"><b>Keep events small.</b> Send IDs and a version, not the patient's full record. Consumers that need more can read it from the owning service, and less personal data travels through the broker.</div>
+    <div class="note"><b>Ordering.</b> Kafka keeps order within one partition, so partition events by patient ID. Consumers should still ignore an event whose version is older than the one they hold.</div>
+    <div class="note">Related pages: <a href="cache-write-strategies.html">write strategies and why you delete the key (H17)</a>, <a href="distributed-caching.html">L1 + L2 and HybridCache (H19)</a>, <a href="cache-read-strategies.html">TTL and cache-aside (H16)</a>, <a href="cache-failure-modes.html">stale-data races (H20)</a>, <a href="caching-in-practice.html">the caching interview playbook</a>.</div>
+  </section>
+
+  <section id="test" data-nav="Test">
+    <h2 class="sec-h"><span class="sec-n">5</span>Test yourself</h2>
+    <h3 class="sec-h3">Which mechanism fits?</h3>
+    <div id="drill"></div>
+    <h3 class="sec-h3">Explain it out loud</h3>
+    <p class="sub">Answer before you open each card.</p>
+    <div class="quiz">
+      <details><summary>Three API instances share one Redis and keep nothing in memory. Do you need Pub/Sub?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>No.</b> Deleting the shared key after the commit is enough: every instance misses on its next read. Broadcast matters only when instances hold private copies.</p></div></details>
+      <details><summary>Is Pub/Sub different from a change event?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>They answer different questions.</b> Pub/Sub is a delivery model (one to many). A change event is the content: a fact about what changed. Business events usually travel over a durable publish/subscribe broker.</p></div></details>
+      <details><summary>Why not just publish right after <code>SaveChangesAsync</code>?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>A crash between the two loses the event</b>: the database has the new address and no consumer ever hears about it. An in-memory retry dies with the process. The outbox saves the event in the same transaction.</p></div></details>
+      <details><summary>Does the outbox replace Kafka?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>No.</b> The outbox records the event atomically with the change. A relay then publishes it to the broker, which stores and delivers it.</p></div></details>
+      <details><summary>Does the outbox give exactly-once delivery?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>No, at-least-once.</b> The relay can publish and crash before marking the row sent, so it publishes again. Deleting a key twice is harmless; projection updates need an event-ID or version check.</p></div></details>
+      <details><summary>Instance C was disconnected from Redis for 20 seconds during a write. What does it serve?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Its stale L1 copy</b>, until that entry's TTL ends. Redis Pub/Sub does not replay missed messages. Clear L1 on reconnect, keep L1 TTLs short, and use a durable stream if a miss is unacceptable.</p></div></details>
+    </div>
+  </section>
+
+  <nav id="prevnext"></nav>
+
+  <footer>Sources: study notes "Cache invalidation across servers vs services: Pub/Sub, change events &amp; outbox"; Redis documentation (Pub/Sub delivery semantics, client-side caching); microservices.io, Transactional outbox; AWS Prescriptive Guidance, Transactional outbox pattern; Microsoft Learn, HybridCache. Addresses, IDs and timings are illustrative; the code is a sketch, not a full implementation.</footer>
+</div>
+
+<script>
+(function () {
+  const $ = id => document.getElementById(id);
+  const OLD = 'MG Rd', NEW = 'Park St';
+
+  /* ---------- a walkthrough on a Kit.net diagram ----------
+     Each step: { title, text, tip, end: state, play: [actions] }
+     state  : { on, ok, down, hide (nodes), hideLinks, hot, cut, badge: { id: [text, 'ok'|'bad'|''] }, focus }
+     actions: { send: [route], label, tone } moves a dot; { set: state } paints more of the state (no reset). */
+  function walk(rootId, svgId, spec, base, steps) {
+    const svg = $(svgId), net = Kit.net(svg, spec);
+    function paint(st, reset) {
+      if (reset) {
+        net.reset();
+        for (const id in net.nodes) net.nodes[id].g.classList.remove('ci-gone');
+        (base.hideLinks || []).forEach(([a, b]) => net.link(a, b, 'hide'));
+      }
+      if (!st) return;
+      if (st.focus) net.focus(st.focus);
+      (st.hide || []).forEach(id => { net.nodes[id].g.classList.add('ci-gone'); (spec.links || []).forEach(l => { if (l.a === id || l.b === id) net.link(l.a, l.b, 'hide'); }); });
+      (st.showLinks || []).forEach(([a, b]) => net.link(a, b, ''));
+      (st.hideLinks || []).forEach(([a, b]) => net.link(a, b, 'hide'));
+      (st.on || []).forEach(id => net.state(id, 'on'));
+      (st.ok || []).forEach(id => net.state(id, 'ok'));
+      (st.down || []).forEach(id => net.state(id, 'down'));
+      (st.dim || []).forEach(id => net.state(id, 'dim'));
+      (st.hot || []).forEach(([a, b]) => net.link(a, b, 'hot'));
+      (st.cut || []).forEach(([a, b]) => net.link(a, b, 'cut'));
+      for (const id in (st.badge || {})) { const v = st.badge[id]; v ? net.badge(id, v[0], v[1] || '') : net.badge(id); }
+    }
+    Kit.story({
+      root: $(rootId), tipLabel: 'Interview tip',
+      show(i) { paint(steps[i].end, true); },
+      steps: steps.map(s => ({
+        title: s.title, text: s.text, tip: s.tip,
+        play: s.play ? async run => {
+          paint(s.start || null, true);
+          for (const a of s.play) {
+            if (a.set) paint(a.set, false);
+            if (a.send) await net.send(a.send, { run, label: a.label, tone: a.tone });
+            if (a.wait) await Kit.sleep(a.wait, run);
+          }
+        } : undefined
+      }))
+    });
+    return net;
+  }
+  const B = (t, c) => [t, c];
+
+  /* ================= walkthrough 1: replicas ================= */
+  const L1s = ['l1a', 'l1b', 'l1c'];
+  const direct = [['a', 'redis'], ['b', 'redis'], ['c', 'redis']];
+  const l1Links = [['a', 'l1a'], ['b', 'l1b'], ['c', 'l1c'], ['l1a', 'redis'], ['l1b', 'redis'], ['l1c', 'redis']];
+  const allOld = { l1a: B(OLD), l1b: B(OLD), l1c: B(OLD), redis: B(OLD), db: B(OLD) };
+  walk('srvStory', 'srvSvg', {
+    nodes: {
+      cl: { x: 52, y: 210, icon: 'users', label: 'Clients', kind: 'user' },
+      lb: { x: 160, y: 210, icon: 'lb', label: 'Load balancer', kind: 'net' },
+      a: { x: 300, y: 90, icon: 'server', label: 'Instance A', sub: 'Patient Service', kind: 'compute' },
+      b: { x: 300, y: 210, icon: 'server', label: 'Instance B', sub: 'Patient Service', kind: 'compute' },
+      c: { x: 300, y: 330, icon: 'server', label: 'Instance C', sub: 'Patient Service', kind: 'compute' },
+      l1a: { x: 430, y: 90, icon: 'ram', label: 'L1 of A', sub: 'in memory', kind: 'storage' },
+      l1b: { x: 430, y: 210, icon: 'ram', label: 'L1 of B', sub: 'in memory', kind: 'storage' },
+      l1c: { x: 430, y: 330, icon: 'ram', label: 'L1 of C', sub: 'in memory', kind: 'storage' },
+      redis: { x: 575, y: 210, icon: 'ram', label: 'Redis (L2)', sub: 'shared', kind: 'storage' },
+      db: { x: 700, y: 210, icon: 'db', label: 'Patients DB', sub: 'source of truth', kind: 'db' },
+      ch: { x: 160, y: 365, icon: 'pipe', label: 'Pub/Sub channel', sub: 'patient-cache', kind: 'net' }
+    },
+    links: [
+      { a: 'cl', b: 'lb' }, { a: 'lb', b: 'a' }, { a: 'lb', b: 'b' }, { a: 'lb', b: 'c' },
+      ...l1Links.map(([a, b]) => ({ a, b })),
+      ...direct.map(([a, b]) => ({ a, b, kind: 'dash' })),
+      { a: 'redis', b: 'db', label: 'on a miss' },
+      { a: 'a', b: 'db', via: [[300, 28], [700, 28]], kind: 'dash', label: 'write', at: [500, 20] },
+      { a: 'a', b: 'ch', kind: 'dash' }, { a: 'b', b: 'ch', kind: 'dash' }, { a: 'c', b: 'ch', kind: 'dash' }
+    ]
+  }, { hideLinks: direct }, [
+    { title: 'One service, three servers',
+      text: 'Patient Service is <b>one service</b>. A, B and C are three running <b>instances</b> of it behind a load balancer. They run the same code and use the same database.',
+      tip: 'Three containers of Patient Service are three instances, not three microservices.',
+      end: { on: ['a', 'b', 'c'], hide: [...L1s, 'ch'] },
+      play: [{ set: { hide: [...L1s, 'ch'] } }, { send: ['cl', 'lb', 'a'], label: 'request' }, { send: ['cl', 'lb', 'c'], label: 'request' }, { set: { on: ['a', 'b', 'c'] } }] },
+    { title: 'Shared Redis only: one delete is enough',
+      text: 'A saves Park Street and commits. A deletes <code>patient:101</code> from Redis. The next read lands on B, misses Redis and loads the new row.',
+      tip: 'No broadcast is needed when nothing else holds a copy.',
+      start: { hide: [...L1s, 'ch'], showLinks: direct, badge: { redis: B(OLD), db: B(OLD) } },
+      end: { hide: [...L1s, 'ch'], showLinks: direct, badge: { db: B(NEW, 'ok'), redis: B(NEW, 'ok') }, ok: ['b'] },
+      play: [{ send: ['cl', 'lb', 'a'], label: 'PUT address' }, { send: ['a', 'db'], label: 'COMMIT' }, { set: { badge: { db: B(NEW, 'ok') } } },
+        { send: ['a', 'redis'], label: 'DEL', tone: 'red' }, { set: { badge: { redis: B('deleted') } } },
+        { send: ['cl', 'lb', 'b', 'redis'], label: 'GET: miss', tone: 'cyan' }, { send: ['redis', 'db'], tone: 'cyan' }, { send: ['db', 'redis', 'b'], label: NEW, tone: 'green' }] },
+    { title: 'Add a private L1 to each instance',
+      text: 'Now each instance also keeps the address in its <b>own memory</b> (L1) in front of Redis. A read that hits L1 never asks Redis.',
+      end: { badge: allOld },
+      play: [{ set: { badge: allOld } }, { send: ['cl', 'lb', 'b', 'l1b'], label: 'GET: L1 hit', tone: 'cyan' }, { send: ['l1b', 'b'], label: OLD, tone: 'green' }] },
+    { title: 'A writes: B and C are now stale',
+      text: 'A commits Park Street, deletes the Redis key and drops its own L1 entry. <b>B and C still hold MG Road</b> in memory and keep serving it.',
+      tip: 'Deleting the shared key does not touch copies that live inside other processes.',
+      start: { badge: allOld },
+      end: { badge: { db: B(NEW, 'ok'), redis: B('deleted'), l1a: B('dropped'), l1b: B(OLD, 'bad'), l1c: B(OLD, 'bad') } },
+      play: [{ send: ['cl', 'lb', 'a'], label: 'PUT address' }, { send: ['a', 'db'], label: 'COMMIT' }, { set: { badge: { db: B(NEW, 'ok') } } },
+        { send: ['a', 'l1a', 'redis'], label: 'DEL', tone: 'red' }, { set: { badge: { l1a: B('dropped'), redis: B('deleted') } } },
+        { send: ['cl', 'lb', 'b', 'l1b'], label: 'GET', tone: 'cyan' }, { send: ['l1b', 'b'], label: OLD, tone: 'red' }, { set: { badge: { l1b: B(OLD, 'bad'), l1c: B(OLD, 'bad') } } }] },
+    { title: 'A publishes: every instance drops its L1',
+      text: 'A publishes <code>CacheInvalidated patient:101</code> on a Pub/Sub channel. Every subscribed instance receives it and deletes its own L1 entry.',
+      tip: 'The message says “discard your copy”, not “here is the new value”. Deleting a key that is already gone is harmless, so duplicates are safe.',
+      start: { badge: { db: B(NEW, 'ok'), redis: B('deleted'), l1a: B('dropped'), l1b: B(OLD, 'bad'), l1c: B(OLD, 'bad') } },
+      end: { badge: { db: B(NEW, 'ok'), redis: B('deleted'), l1a: B('dropped'), l1b: B('dropped'), l1c: B('dropped') }, hot: [['a', 'ch'], ['b', 'ch'], ['c', 'ch']] },
+      play: [{ send: ['a', 'ch'], label: 'PUBLISH', tone: 'yellow' }, { send: ['ch', 'b'], tone: 'yellow' }, { set: { badge: { l1b: B('dropped') } } }, { send: ['ch', 'c'], tone: 'yellow' }, { set: { badge: { l1c: B('dropped') } } }] },
+    { title: 'The next read refills both levels',
+      text: 'A GET on B misses L1 and misses Redis. B reads Park Street from the database and stores it in Redis and in its L1.',
+      start: { badge: { db: B(NEW, 'ok'), redis: B('deleted'), l1a: B('dropped'), l1b: B('dropped'), l1c: B('dropped') } },
+      end: { badge: { db: B(NEW, 'ok'), redis: B(NEW, 'ok'), l1a: B('dropped'), l1b: B(NEW, 'ok'), l1c: B('dropped') }, ok: ['b'] },
+      play: [{ send: ['cl', 'lb', 'b', 'l1b', 'redis', 'db'], label: 'GET: miss, miss', tone: 'cyan' }, { send: ['db', 'redis', 'l1b', 'b'], label: NEW, tone: 'green' }] },
+    { title: 'A disconnected subscriber misses the message',
+      text: 'Redis Pub/Sub is <b>at-most-once</b>. If C is disconnected when A publishes, C never gets the message, and reconnecting does not replay it. C serves MG Road until its L1 entry expires.',
+      start: { badge: { db: B(NEW, 'ok'), redis: B('deleted'), l1a: B('dropped'), l1b: B(OLD, 'bad'), l1c: B(OLD, 'bad') }, cut: [['c', 'ch']] },
+      end: { badge: { db: B(NEW, 'ok'), redis: B('deleted'), l1a: B('dropped'), l1b: B('dropped'), l1c: B(OLD + ' until TTL', 'bad'), ch: B('C missed it', 'bad') }, cut: [['c', 'ch']] },
+      play: [{ send: ['a', 'ch'], label: 'PUBLISH', tone: 'yellow' }, { send: ['ch', 'b'], tone: 'yellow' }, { set: { badge: { l1b: B('dropped'), ch: B('C missed it', 'bad') } } }] },
+    { title: 'Limit the damage',
+      text: 'Keep L1 TTLs short, so a missed message means seconds of staleness. Clear L1 when the subscriber reconnects. Watch subscriber health. If a miss is never acceptable, use a durable stream that each instance reads at its own position.',
+      tip: 'A single work queue is not a broadcast: each message would reach only one instance, and every instance holds its own copy.',
+      start: { badge: { db: B(NEW, 'ok'), l1c: B(OLD, 'bad') }, cut: [['c', 'ch']] },
+      end: { badge: { db: B(NEW, 'ok'), l1c: B('cleared', 'ok'), c: B('reconnected', 'ok') }, ok: ['c'] },
+      play: [{ wait: 500 }, { set: { cut: [], badge: { c: B('reconnected', 'ok') } } }, { send: ['c', 'l1c'], label: 'clear L1', tone: 'green' }, { set: { badge: { l1c: B('cleared', 'ok') } } }] }
+  ]);
+
+  /* ================= walkthrough 2: services + outbox ================= */
+  const consumers = ['ap', 'bi', 'no'];
+  const ob = [['db', 'relay'], ['relay', 'broker']];
+  walk('svcStory', 'svcSvg', {
+    nodes: {
+      ps: { x: 70, y: 200, icon: 'server', label: 'Patient Service', sub: 'owns patients', kind: 'compute' },
+      db: { x: 215, y: 200, icon: 'db', label: 'Patients DB', sub: 'patient + outbox', kind: 'db' },
+      relay: { x: 360, y: 200, icon: 'gear', label: 'Outbox relay', sub: 'poll or CDC', kind: 'mgmt' },
+      broker: { x: 505, y: 200, icon: 'layers', label: 'Broker', sub: 'Kafka or RabbitMQ', kind: 'net' },
+      ap: { x: 680, y: 80, icon: 'server', label: 'Appointment', sub: 'patient summary cache', kind: 'compute' },
+      bi: { x: 680, y: 200, icon: 'server', label: 'Billing', sub: 'address projection', kind: 'compute' },
+      no: { x: 680, y: 320, icon: 'server', label: 'Notification', sub: 'may not care', kind: 'compute' }
+    },
+    links: [
+      { a: 'ps', b: 'db' }, { a: 'db', b: 'relay', label: 'pending rows' }, { a: 'relay', b: 'broker', label: 'publish' },
+      { a: 'broker', b: 'ap' }, { a: 'broker', b: 'bi' }, { a: 'broker', b: 'no' },
+      { a: 'ps', b: 'broker', via: [[70, 372], [505, 372]], kind: 'dash', label: 'publish directly', at: [288, 364] }
+    ]
+  }, {}, [
+    { title: 'Each service owns its own copy',
+      text: 'Patient Service owns the patient record. Appointment keeps a patient summary in its cache; Billing keeps the address in its own table. Patient Service does not know their cache keys and must not write to their databases.',
+      end: { on: ['ps'], badge: { ap: B(OLD), bi: B(OLD), db: B(OLD) }, dim: ['relay'] } },
+    { title: 'Dual write: crash after the commit',
+      text: 'Without an outbox, the service commits and then publishes in a second step. If it crashes in between, the database says Park Street and <b>no consumer ever hears</b> about it.',
+      tip: 'A retry kept in memory dies with the process. Nothing is left to retry.',
+      start: { dim: ['relay'], hideLinks: ob, badge: { ap: B(OLD), bi: B(OLD), db: B(OLD) } },
+      end: { dim: ['relay'], hideLinks: ob, down: ['ps'], cut: [['ps', 'broker']], badge: { db: B(NEW, 'ok'), ps: B('crashed', 'bad'), ap: B(OLD + ' forever', 'bad'), bi: B(OLD + ' forever', 'bad') } },
+      play: [{ send: ['ps', 'db'], label: 'COMMIT' }, { set: { badge: { db: B(NEW, 'ok') } } }, { wait: 400 }, { set: { down: ['ps'], cut: [['ps', 'broker']], badge: { ps: B('crashed', 'bad') } } }] },
+    { title: 'Dual write: publish first, then roll back',
+      text: 'Publishing first is no better. The event goes out, then the transaction fails and rolls back. Consumers now act on a change that <b>never happened</b>.',
+      start: { dim: ['relay'], hideLinks: ob, badge: { ap: B(OLD), bi: B(OLD), db: B(OLD) } },
+      end: { dim: ['relay'], hideLinks: ob, badge: { db: B('rolled back', 'bad'), ap: B(NEW + '?', 'bad'), bi: B(NEW + '?', 'bad') } },
+      play: [{ send: ['ps', 'broker'], label: 'PatientAddressUpdated' }, { send: ['broker', 'ap'] }, { send: ['broker', 'bi'] }, { set: { badge: { ap: B(NEW + '?', 'bad'), bi: B(NEW + '?', 'bad') } } },
+        { send: ['ps', 'db'], label: 'COMMIT fails', tone: 'red' }, { set: { badge: { db: B('rolled back', 'bad') } } }] },
+    { title: 'Outbox: the event commits with the change',
+      text: 'In <b>one transaction</b>, update the patient row and insert an outbox row describing the event. Both are saved, or neither is.',
+      tip: 'The outbox turns two writes to two systems into one write to one database.',
+      start: { hideLinks: [['ps', 'broker']], badge: { ap: B(OLD), bi: B(OLD), db: B(OLD) } },
+      end: { hideLinks: [['ps', 'broker']], badge: { db: B('row + evt-1001', 'ok'), ap: B(OLD), bi: B(OLD) } },
+      play: [{ send: ['ps', 'db'], label: 'UPDATE + INSERT, COMMIT' }, { set: { badge: { db: B('row + evt-1001', 'ok') } } }] },
+    { title: 'A crash now loses nothing',
+      text: 'Even if Patient Service crashes right after the commit, the event is <b>already saved</b>. The relay, running separately, finds the pending row and publishes it.',
+      start: { hideLinks: [['ps', 'broker']], badge: { db: B('row + evt-1001', 'ok'), ap: B(OLD), bi: B(OLD) } },
+      end: { hideLinks: [['ps', 'broker']], down: ['ps'], badge: { ps: B('crashed', 'bad'), db: B('evt-1001 sent', 'ok'), broker: B('evt-1001', 'ok'), ap: B(OLD), bi: B(OLD) } },
+      play: [{ set: { down: ['ps'], badge: { ps: B('crashed', 'bad') } } }, { send: ['db', 'relay'], label: 'read pending', tone: 'cyan' }, { send: ['relay', 'broker'], label: 'evt-1001' }, { send: ['broker', 'relay'], label: 'ack', tone: 'green' }, { set: { badge: { db: B('evt-1001 sent', 'ok'), broker: B('evt-1001', 'ok') } } }] },
+    { title: 'Each consumer decides its own reaction',
+      text: 'The broker gives every interested service its own copy of the event. Appointment deletes its summary key. Billing updates its projection. Notification may ignore it. A new consumer can subscribe without changing Patient Service.',
+      tip: 'In Kafka, each service is its own consumer group. In RabbitMQ, each service has its own queue bound to the exchange.',
+      start: { hideLinks: [['ps', 'broker']], badge: { broker: B('evt-1001', 'ok'), ap: B(OLD), bi: B(OLD) } },
+      end: { hideLinks: [['ps', 'broker']], ok: consumers, badge: { ap: B('key deleted', 'ok'), bi: B(NEW, 'ok'), no: B('ignored') } },
+      play: [{ send: ['broker', 'ap'], tone: 'yellow' }, { set: { badge: { ap: B('key deleted', 'ok') } } }, { send: ['broker', 'bi'], tone: 'yellow' }, { set: { badge: { bi: B(NEW, 'ok') } } }, { send: ['broker', 'no'], tone: 'yellow' }, { set: { badge: { no: B('ignored') } } }] },
+    { title: 'Duplicates happen: consumers must be idempotent',
+      text: 'If the relay publishes and crashes before marking the row sent, it publishes the same event again. Delivery is <b>at-least-once</b>. Deleting a key twice is harmless; a projection must skip event IDs it has seen and never apply an older version over a newer one.',
+      start: { hideLinks: [['ps', 'broker']], ok: consumers, badge: { ap: B('key deleted', 'ok'), bi: B(NEW, 'ok') } },
+      end: { hideLinks: [['ps', 'broker']], badge: { relay: B('crashed before mark', 'bad'), ap: B('delete again: harmless'), bi: B('evt-1001 seen: skip', 'ok') } },
+      play: [{ set: { badge: { relay: B('crashed before mark', 'bad') } } }, { send: ['db', 'relay', 'broker'], label: 'evt-1001 again', tone: 'red' }, { send: ['broker', 'ap'], tone: 'red' }, { send: ['broker', 'bi'], tone: 'red' }, { set: { badge: { ap: B('delete again: harmless'), bi: B('evt-1001 seen: skip', 'ok') } } }] }
+  ]);
+
+  /* ================= walkthrough 3: both together ================= */
+  walk('bothStory', 'bothSvg', {
+    zones: [{ id: 'appt', x: 390, y: 16, w: 362, h: 376, label: 'Appointment Service', kind: 'onprem' }],
+    nodes: {
+      ps: { x: 60, y: 190, icon: 'server', label: 'Patient Service', kind: 'compute' },
+      ob: { x: 175, y: 190, icon: 'db', label: 'DB + outbox', kind: 'db' },
+      br: { x: 290, y: 190, icon: 'layers', label: 'Broker', kind: 'net' },
+      ax: { x: 460, y: 90, icon: 'server', label: 'Instance A', sub: 'got the event', kind: 'compute' },
+      bx: { x: 460, y: 210, icon: 'server', label: 'Instance B', kind: 'compute' },
+      cx: { x: 460, y: 330, icon: 'server', label: 'Instance C', kind: 'compute' },
+      la: { x: 575, y: 90, icon: 'ram', label: 'L1', kind: 'storage' },
+      lb: { x: 575, y: 210, icon: 'ram', label: 'L1', kind: 'storage' },
+      lc: { x: 575, y: 330, icon: 'ram', label: 'L1', kind: 'storage' },
+      red: { x: 690, y: 210, icon: 'ram', label: 'Redis', sub: 'Appointment’s', kind: 'storage' },
+      ch: { x: 290, y: 330, icon: 'pipe', label: 'Pub/Sub', kind: 'net' }
+    },
+    links: [
+      { a: 'ps', b: 'ob' }, { a: 'ob', b: 'br' }, { a: 'br', b: 'ax', label: 'one per group', at: [375, 130] },
+      { a: 'ax', b: 'la' }, { a: 'bx', b: 'lb' }, { a: 'cx', b: 'lc' },
+      { a: 'la', b: 'red' }, { a: 'lb', b: 'red' }, { a: 'lc', b: 'red' },
+      { a: 'ax', b: 'ch', kind: 'dash' }, { a: 'ch', b: 'bx', kind: 'dash' }, { a: 'ch', b: 'cx', kind: 'dash' }
+    ]
+  }, {}, [
+    { title: 'The event reaches one Appointment instance',
+      text: 'Appointment Service runs three instances in <b>one consumer group</b>, so the event is handed to just one of them: A. That is right for work, but every instance holds its own L1 copy.',
+      start: { badge: { la: B(OLD), lb: B(OLD), lc: B(OLD), red: B(OLD) } },
+      end: { on: ['ax'], badge: { la: B(OLD), lb: B(OLD), lc: B(OLD), red: B(OLD) } },
+      play: [{ send: ['ps', 'ob', 'br'], label: 'evt-1001' }, { send: ['br', 'ax'], label: 'PatientAddressUpdated', tone: 'yellow' }] },
+    { title: 'A deletes the shared key and its own L1',
+      text: 'The consumer deletes Appointment’s Redis key for the summary and its own L1 entry. B and C still hold the old summary.',
+      start: { on: ['ax'], badge: { la: B(OLD), lb: B(OLD), lc: B(OLD), red: B(OLD) } },
+      end: { on: ['ax'], badge: { la: B('dropped'), lb: B(OLD, 'bad'), lc: B(OLD, 'bad'), red: B('deleted') } },
+      play: [{ send: ['ax', 'la', 'red'], label: 'DEL summary:101', tone: 'red' }, { set: { badge: { la: B('dropped'), red: B('deleted'), lb: B(OLD, 'bad'), lc: B(OLD, 'bad') } } }] },
+    { title: 'A broadcasts inside its own service',
+      text: 'A publishes a cache invalidation on Appointment’s own Pub/Sub channel. B and C drop their L1 entries.',
+      start: { on: ['ax'], badge: { la: B('dropped'), lb: B(OLD, 'bad'), lc: B(OLD, 'bad'), red: B('deleted') } },
+      end: { ok: ['ax', 'bx', 'cx'], badge: { la: B('dropped'), lb: B('dropped'), lc: B('dropped'), red: B('deleted') } },
+      play: [{ send: ['ax', 'ch'], label: 'PUBLISH', tone: 'yellow' }, { send: ['ch', 'bx', 'lb'], tone: 'yellow' }, { send: ['ch', 'cx', 'lc'], tone: 'yellow' }, { set: { badge: { lb: B('dropped'), lc: B('dropped') } } }] },
+    { title: 'Durable across services, light inside one',
+      text: 'The <b>durable event</b> crosses the business boundary, where a lost message would mean stale data with no end. The <b>light broadcast</b> crosses instance boundaries, where a short L1 TTL caps the damage of a miss.',
+      tip: 'If missing even that broadcast is unacceptable, the inner step needs a durable mechanism too.',
+      end: { ok: ['ax', 'bx', 'cx'], hot: [['ob', 'br'], ['br', 'ax'], ['ax', 'ch']], badge: { br: B('durable', 'ok'), ch: B('fast, lossy') } } }
+  ]);
+
+  /* ================= lab 1: who serves the old address ================= */
+  const l1 = { mode: 'shared' };
+  const ttl = $('l1Ttl');
+  function drawL1() {
+    const off = $('l1Off').checked, clear = $('l1Clear').checked, t = +ttl.value;
+    $('l1TtlOut').textContent = t + ' s';
+    const shared = l1.mode === 'shared';
+    $('l1Off').disabled = $('l1Clear').disabled = l1.mode !== 'pubsub';
+    ttl.disabled = shared;
+    const fresh = why => ({ val: NEW, ok: true, why });
+    const stale = (why, win) => ({ val: OLD, ok: false, why, win });
+    let r;
+    if (shared) r = [fresh('Redis miss, loads the new row'), fresh('Redis miss, loads the new row'), fresh('Redis miss, loads the new row')];
+    else if (l1.mode === 'l1') r = [fresh('dropped its own L1'), stale('L1 hit: never asks Redis', t), stale('L1 hit: never asks Redis', t)];
+    else r = [fresh('dropped its own L1'), fresh('got the message, dropped L1'),
+      off ? (clear ? stale('missed the message; clears L1 when it reconnects', null) : stale('missed the message; no replay', t)) : fresh('got the message, dropped L1')];
+    $('l1Inst').innerHTML = ['A', 'B', 'C'].map((n, i) => {
+      const x = r[i];
+      return `<div class="ci-card ${x.ok ? 'ok' : 'bad'}"><div class="ci-n">Instance ${n}</div><div class="ci-v">${x.val}</div><div class="ci-why">${x.why}</div>${x.ok ? '' : `<div class="ci-win">${x.win ? 'stale for up to ' + x.win + ' s' : 'stale until it reconnects'}</div>`}</div>`;
+    }).join('');
+    const worst = Math.max(0, ...r.filter(x => !x.ok).map(x => x.win || 0));
+    const v = $('l1Verdict');
+    if (r.every(x => x.ok)) { v.className = 'ci-verdict ok'; v.textContent = shared ? 'Consistent. Nobody holds a private copy, so one delete on the shared key is enough.' : 'Consistent. Every running instance got the message and reloads.'; }
+    else if (l1.mode === 'l1') { v.className = 'ci-verdict bad'; v.textContent = `Stale. B and C keep serving ${OLD} for up to ${worst} s. Deleting the Redis key cannot reach their memory.`; }
+    else { v.className = 'ci-verdict bad'; v.textContent = clear ? 'Stale for the length of the disconnect, then fixed by clearing L1 on reconnect.' : `Stale for up to ${worst} s: C missed the message and Redis Pub/Sub does not replay it. A shorter L1 TTL shrinks this window.`; }
+  }
+  Kit.seg($('l1Seg'), v => { l1.mode = v; drawL1(); });
+  ['l1Off', 'l1Clear'].forEach(id => $(id).addEventListener('change', drawL1));
+  ttl.addEventListener('input', drawL1);
+  drawL1();
+
+  /* ================= lab 2: crash the write ================= */
+  const dw = { mode: 'after', fail: 'none' };
+  function drawDW() {
+    const dedupe = $('dwDedupe').checked, { mode, fail } = dw;
+    const S = [], st = { db: '', broker: '', cons: '' };
+    const step = (tone, t) => S.push([tone, t]);
+    let verdict, vt;
+    const dupLine = () => dedupe ? ['ok', 'Consumer sees evt-1001 again and skips it'] : ['bad', 'Consumer applies evt-1001 twice'];
+    if (mode === 'after') {
+      if (fail === 'rollback') { step('bad', 'UPDATE patient: transaction rolls back'); step('info', 'Code stops: nothing is published'); st.db = OLD; st.broker = 'nothing'; st.cons = OLD; vt = 'ok'; verdict = 'Consistent: nothing changed and nothing was announced.'; }
+      else {
+        step('ok', 'UPDATE patient, COMMIT'); st.db = NEW;
+        if (fail === 'crash') { step('bad', 'Process crashes before publishing'); st.broker = 'nothing'; st.cons = OLD + ' (forever)'; vt = 'bad'; verdict = 'Lost event: the database changed and no consumer will ever hear about it.'; }
+        else { step('ok', 'Publish PatientAddressUpdated'); st.broker = 'evt-1001'; step('ok', 'Consumer invalidates its copy'); st.cons = NEW; if (fail === 'dup') { step('info', 'Publish timed out, so the code retries: the broker already had it'); S.push(dupLine()); } vt = fail === 'dup' && !dedupe ? 'warn' : 'ok'; verdict = vt === 'ok' ? 'Worked this time, but a crash between the two steps would lose the event.' : 'Duplicate applied: harmless for a key delete, wrong for counters or projections.'; }
+      }
+    } else if (mode === 'before') {
+      step('ok', 'Publish PatientAddressUpdated'); st.broker = 'evt-1001'; st.cons = NEW;
+      if (fail === 'crash') { step('bad', 'Process crashes before the UPDATE'); st.db = OLD; vt = 'bad'; verdict = `Phantom event: consumers show ${NEW}, the database still says ${OLD}.`; }
+      else if (fail === 'rollback') { step('bad', 'UPDATE patient: transaction rolls back'); st.db = OLD; vt = 'bad'; verdict = 'Phantom event: consumers acted on a change that never happened.'; }
+      else { if (fail === 'dup') { step('info', 'Publish retried'); S.push(dupLine()); } step('ok', 'UPDATE patient, COMMIT'); st.db = NEW; vt = fail === 'dup' && !dedupe ? 'warn' : 'ok'; verdict = 'Worked this time, but a failed commit would leave a phantom event.'; }
+    } else {
+      if (fail === 'rollback') { step('bad', 'UPDATE patient + INSERT outbox: transaction rolls back'); step('info', 'Neither row exists, so the relay finds nothing'); st.db = OLD; st.broker = 'nothing'; st.cons = OLD; vt = 'ok'; verdict = 'Consistent: no change and no event.'; }
+      else {
+        step('ok', 'UPDATE patient + INSERT outbox evt-1001, one COMMIT'); st.db = NEW + ' + evt-1001';
+        if (fail === 'crash') step('info', 'Process crashes: the event is already saved');
+        step('ok', 'Relay reads the pending row and publishes it'); st.broker = 'evt-1001';
+        step('ok', 'Consumer invalidates its copy'); st.cons = NEW;
+        if (fail === 'dup') { step('info', 'Relay crashed before marking the row sent; after a restart it publishes evt-1001 again'); S.push(dupLine()); }
+        step('ok', 'Broker acknowledges; relay marks the row sent');
+        vt = fail === 'dup' && !dedupe ? 'warn' : 'ok';
+        verdict = vt === 'warn' ? 'At-least-once: the outbox can publish twice, so consumers must deduplicate.' : fail === 'crash' ? 'Consistent, a little later: the relay delivered the saved event after the crash.' : 'Consistent: the change and the event were saved together.';
+      }
+    }
+    $('dwSteps').innerHTML = S.map(([t, x], i) => `<li class="${t}"><span class="ci-i">${i + 1}</span>${x}</li>`).join('');
+    const cell = (k, v) => `<div class="ci-cell"><div class="ci-k">${k}</div><div class="ci-v">${v}</div></div>`;
+    $('dwState').innerHTML = cell('Patients DB', st.db) + cell('Broker', st.broker) + cell('Billing’s copy', st.cons);
+    const v = $('dwVerdict'); v.className = 'ci-verdict ' + (vt === 'ok' ? 'ok' : vt === 'warn' ? 'warn' : 'bad'); v.textContent = verdict;
+  }
+  Kit.seg($('dwMode'), v => { dw.mode = v; drawDW(); });
+  Kit.seg($('dwFail'), v => { dw.fail = v; drawDW(); });
+  $('dwDedupe').addEventListener('change', drawDW);
+  drawDW();
+
+  /* ================= page furniture + drill ================= */
+  const O = ['Delete the shared key', 'Pub/Sub broadcast', 'Change event via outbox', 'Don’t cache it'];
+  SD.page({ track: 'hld', file: 'cache-invalidation-scopes.html', drill: { opts: O, items: [
+    { q: 'Four API instances, one Redis, no in-memory cache. A patient’s phone number changes.', a: O[0], why: 'Every instance reads the same key, so deleting it after the commit is enough.' },
+    { q: 'Each instance keeps a 60-second <code>IMemoryCache</code> of clinic opening hours in front of Redis. Hours change.', a: O[1], why: 'The private copies need a broadcast; the short TTL covers a missed message.' },
+    { q: 'Billing keeps patients’ addresses in its own table for invoices. The address changes in Patient Service.', a: O[2], why: 'Another service owns that copy: announce the fact durably and let Billing update its projection.' },
+    { q: 'Appointment Service must hear about every patient merge, even if it is down for an hour.', a: O[2], why: 'A durable broker keeps the event until Appointment comes back; Pub/Sub would drop it.' },
+    { q: 'A drug-allergy flag shown to a doctor before prescribing.', a: O[3], why: 'Safety data that must be current: read the source of truth, not a cache.' },
+    { q: 'You want every instance to drop a key within a second, and a rare miss can heal through a 30-second TTL.', a: O[1], why: 'Fast, cheap, lossy broadcast is fine when the TTL bounds the damage.' }
+  ] } });
+})();
+</script>
+</body>
+</html>

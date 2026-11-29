@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="../assets/img/logo.svg?v=1" type="image/svg+xml">
+<title>Tools &amp; function calling</title>
+<meta name="description" content="Give a model tools: describe them with a schema, let it choose one, run it in your code, return the result, and handle errors and timeouts.">
+<link rel="stylesheet" href="../assets/css/theme.css?v=20261122">
+<link rel="stylesheet" href="../assets/css/base.css?v=20261122">
+<link rel="stylesheet" href="../assets/css/explainer.css?v=20261122">
+<script src="../assets/js/theme.js?v=20261122"></script>
+<script src="../assets/js/explainer-kit.js?v=20261122"></script>
+<style>
+  /* Code panel: an editor-style block on the near-black field, in both themes. */
+  :root { --code-panel: var(--color-field); --code-bar: oklch(23.5% 0.011 265); --code-rule: oklch(100% 0 0 / 0.1);
+    --code-ink: oklch(93% 0.006 265); --code-muted: oklch(66% 0.014 265); --code-kw: oklch(76% 0.13 264);
+    --code-str: oklch(87% 0.14 120); --code-num: oklch(81% 0.12 65); --code-fn: oklch(84% 0.09 205); --code-var: oklch(80% 0.1 330); }
+  :root[data-theme="dark"] { --code-panel: oklch(12.5% 0.008 265); --code-bar: oklch(17% 0.01 265); --code-rule: oklch(100% 0 0 / 0.12); }
+  .ai-code { margin: 0; min-width: 0; background: var(--code-panel); color: var(--code-ink); box-shadow: inset 0 0 0 1px var(--code-rule); }
+  .ai-code-bar { display: flex; align-items: center; gap: var(--space-sm); min-height: 44px; padding: 0 var(--space-2xs) 0 var(--space-md);
+    background: var(--code-bar); border-bottom: 1px solid var(--code-rule); font: 500 var(--text-xs)/1.2 var(--font-body); }
+  .ai-code-file { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); font-weight: 500; color: var(--code-ink); }
+  .ai-code-lang { color: var(--code-muted); white-space: nowrap; }
+  .ai-copy { margin-left: auto; display: inline-flex; align-items: center; gap: var(--space-xs); min-height: 36px; padding: 0 var(--space-sm);
+    font: 500 var(--text-xs)/1 var(--font-body); color: var(--code-ink); background: transparent; border: 0; border-radius: 0;
+    box-shadow: inset 0 0 0 1px var(--code-rule); cursor: pointer; transition: box-shadow var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out); }
+  .ai-copy:hover { box-shadow: inset 0 0 0 1px var(--code-muted); }
+  .ai-copy:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+  .ai-copy.is-done { color: var(--code-str); box-shadow: inset 0 0 0 1px var(--code-str); }
+  .ai-pre { margin: 0; padding: var(--space-md) var(--space-md) var(--space-md) var(--space-md); overflow-x: auto; max-width: 100%;
+    font: 400 13.5px/1.7 var(--mono); white-space: pre; tab-size: 4; font-variant-ligatures: none; color: var(--code-ink); background: transparent; }
+  .ai-pre:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+  /* Walkthrough diagram: full width on desktop; on phones it keeps a readable size and scrolls sideways. */
+  .ai-story-svg { display: block; width: 100%; height: auto; }
+  @media (max-width: 560px) { .ai-story-scroll { overflow-x: auto; } .ai-story-svg { min-width: 620px; } }
+  /* Try-it labs (tools/ai_lessons/labs.py): controls on the left, the live result on the right. */
+  .lab-grid { display: grid; gap: var(--space-md); margin-top: var(--space-md); min-width: 0; }
+  @media (min-width: 900px) { .lab-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+  .lab-in { display: grid; gap: var(--space-sm); align-content: start; min-width: 0; }
+  .lab-ctl { min-width: 0; }
+  .lab-ctl label, .lab-lab { display: flex; justify-content: space-between; gap: var(--space-xs); margin: 0 0 var(--space-3xs); font-size: 14px; color: var(--fg-soft); }
+  .lab-ctl output { font-family: var(--mono); font-size: 13px; color: var(--fg); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .lab-range { width: 100%; min-height: 32px; accent-color: var(--accent-text); }
+  .lab-range:focus-visible, .lab-check input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+  .lab-seg { justify-content: flex-start; margin: 0; }
+  .lab-check { display: flex; gap: var(--space-xs); align-items: flex-start; min-height: 32px; font-size: 14px; color: var(--fg-soft); cursor: pointer; }
+  .lab-check input { width: 18px; height: 18px; margin: var(--space-3xs) 0 0; flex: none; accent-color: var(--accent-text); }
+  .lab-out { min-width: 0; display: grid; gap: var(--space-xs); align-content: start; padding-top: var(--space-sm); border-top: 2px solid var(--line); }
+  @media (min-width: 900px) { .lab-out { padding: 0 0 0 var(--space-md); border-top: 0; border-left: 2px solid var(--line); } }
+  .lab-head { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.3; color: var(--fg); font-variant-numeric: tabular-nums; }
+  .lab-head.ok { color: var(--good-text); } .lab-head.bad { color: var(--bad-text); }
+  .lab-rows { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-3xs) var(--space-sm); margin: 0; font-size: 14px; }
+  .lab-rows dt { color: var(--muted); min-width: 0; } .lab-rows dd { margin: 0; text-align: right; font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  .lab-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2xs); }
+  .lab-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-3xs) var(--space-xs); font-size: 13.5px; }
+  .lab-bar .w { min-width: 0; overflow-wrap: anywhere; color: var(--fg-soft); }
+  .lab-bar .x { font-family: var(--mono); font-size: 12.5px; color: var(--fg); font-variant-numeric: tabular-nums; }
+  .lab-bar .track { grid-column: 1 / -1; height: 10px; background: var(--panel-2); }
+  .lab-bar .track i { display: block; height: 100%; background: var(--accent-text); transform-origin: left; transform: scaleX(var(--p, 0)); transition: transform 200ms ease-out; }
+  .lab-bar.ok .track i { background: var(--good-text); } .lab-bar.bad .track i { background: var(--red); }
+  .lab-rows:empty, .lab-bars:empty, .lab-checks:empty { display: none; }
+  .lab-checks li { font-family: var(--font-body, inherit); font-size: 14px; }
+  @media (prefers-reduced-motion: reduce) { .lab-bar .track i { transition: none; } }
+  .ai-pre code { font: inherit; color: inherit; background: none; padding: 0; border: 0; border-radius: 0; counter-reset: ln; }
+  .ai-code.is-numbered .ai-pre { padding-left: var(--space-xs); }
+  .ai-code.is-numbered .l::before { counter-increment: ln; content: counter(ln); display: inline-block; width: 3ch; margin-right: var(--space-md);
+    text-align: right; color: var(--code-muted); opacity: 0.7; user-select: none; -webkit-user-select: none; }
+  .ai-pre .t-c { color: var(--code-muted); }
+  .ai-pre .t-s { color: var(--code-str); }
+  .ai-pre .t-n, .ai-pre .t-b { color: var(--code-num); }
+  .ai-pre .t-k { color: var(--code-kw); font-weight: 500; }
+  .ai-pre .t-f { color: var(--code-fn); }
+  .ai-pre .t-d { color: var(--code-kw); }
+  .ai-pre .t-v { color: var(--code-var); }
+  .ai-pre ::selection { background: var(--color-mark); color: var(--color-mark-ink); }
+  @media (max-width: 560px) { .ai-pre { font-size: 12.5px; padding: var(--space-sm); } .ai-code-bar { padding-left: var(--space-sm); } }
+  @media (prefers-reduced-motion: reduce) { .ai-copy { transition: none; } }
+  .ai-step { display: grid; gap: var(--space-sm); min-width: 0; }
+  .ai-step h3, .ai-step .do { margin: 0; }
+  .ai-list { margin: 0; padding-left: var(--space-md); display: grid; gap: var(--space-3xs); }
+  .ai-guide { display: grid; gap: var(--space-md); min-width: 0; }
+  .ai-refs { display: grid; gap: var(--space-sm); min-width: 0; }
+  .ai-cols { display: grid; gap: var(--space-sm); min-width: 0; grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 760px) { .ai-cols { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); } }
+  .ai-col { min-width: 0; padding-top: var(--space-xs); border-top: 2px solid var(--line); }
+  .ai-col h4 { margin: 0 0 var(--space-2xs); }
+
+</style>
+</head>
+<body class="wb">
+<!-- shell:start -->
+<aside class="wb-side" aria-label="Site">
+<a class="wb-mark" href="../index.html" aria-label="See How It Works, home"><span>See How</span><span>It Works</span></a>
+<details class="wb-pages" open data-wb-pages>
+<summary>AI pages</summary>
+<nav aria-label="AI pages">
+<a class="wb-road" href="index.html">AI roadmap</a>
+<details class="wb-g"><summary>Phase 1: LLM foundations</summary><ul>
+<li><a href="llm-fundamentals.html"><span class="t">How LLMs work</span><span class="n">AI1</span></a></li>
+<li><a href="prompting-structured-output.html"><span class="t">Prompting &amp; structured output</span><span class="n">AI2</span></a></li>
+<li><a href="calling-models-in-code.html"><span class="t">Calling models in code</span><span class="n">AI3</span></a></li>
+</ul></details>
+<details class="wb-g" open><summary>Phase 2: Agents with LangChain</summary><ul>
+<li><a href="tools-function-calling.html" aria-current="page"><span class="t">Tools &amp; function calling</span><span class="n">AI4</span></a></li>
+<li><a href="agent-loop.html"><span class="t">The agent loop</span><span class="n">AI5</span></a></li>
+<li><a href="memory.html"><span class="t">Memory</span><span class="n">AI6</span></a></li>
+<li><a href="context-engineering.html"><span class="t">Context engineering</span><span class="n">AI7</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 3: RAG</summary><ul>
+<li><a href="embeddings-vector-stores.html"><span class="t">Embeddings &amp; vector stores</span><span class="n">AI8</span></a></li>
+<li><a href="ingestion-chunking.html"><span class="t">Ingestion &amp; chunking</span><span class="n">AI9</span></a></li>
+<li><a href="basic-rag-chain.html"><span class="t">Basic RAG chain</span><span class="n">AI10</span></a></li>
+<li><a href="advanced-retrieval.html"><span class="t">Advanced retrieval</span><span class="n">AI11</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 4: Orchestration with LangGraph</summary><ul>
+<li><a href="langgraph-basics.html"><span class="t">LangGraph basics</span><span class="n">AI12</span></a></li>
+<li><a href="agent-design-patterns.html"><span class="t">Agent design patterns</span><span class="n">AI13</span></a></li>
+<li><a href="human-in-the-loop.html"><span class="t">Human in the loop</span><span class="n">AI14</span></a></li>
+<li><a href="multi-agent-systems.html"><span class="t">Multi-agent systems</span><span class="n">AI15</span></a></li>
+<li><a href="agentic-rag.html"><span class="t">Agentic RAG</span><span class="n">AI16</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 5: Tools &amp; integration</summary><ul>
+<li><a href="mcp.html"><span class="t">MCP</span><span class="n">AI17</span></a></li>
+<li><a href="ai-in-dotnet.html"><span class="t">AI in .NET</span><span class="n">AI18</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 6: Safety, evals &amp; observability</summary><ul>
+<li><a href="guardrails-security.html"><span class="t">Guardrails &amp; security</span><span class="n">AI19</span></a></li>
+<li><a href="evaluation.html"><span class="t">Evaluation</span><span class="n">AI20</span></a></li>
+<li><a href="observability.html"><span class="t">Observability</span><span class="n">AI21</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 7: Production &amp; AI system design</summary><ul>
+<li><a href="serving-ai-app.html"><span class="t">Serving an AI app</span><span class="n">AI22</span></a></li>
+<li><a href="cost-latency.html"><span class="t">Cost &amp; latency</span><span class="n">AI23</span></a></li>
+<li><a href="deploying-aws.html"><span class="t">Deploying on AWS</span><span class="n">AI24</span></a></li>
+<li><a href="ai-system-design-interview.html"><span class="t">AI system design interview</span><span class="n">AI25</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 8: Build</summary><ul>
+<li><a href="capstone-python.html"><span class="t">Capstone 1 (Python)</span><span class="n">AI26</span></a></li>
+<li><a href="capstone-portfolio.html"><span class="t">Capstone 2 (portfolio)</span><span class="n">AI27</span></a></li>
+</ul></details>
+</nav></details>
+<nav class="wb-subjects" aria-label="Subjects"><h2>Subjects</h2><ul>
+<li><a href="../system-design/index.html">System Design<span class="n">39</span></a></li>
+<li><a href="../aws-cloud-practitioner/index.html">AWS<span class="n">100</span></a></li>
+<li><a href="../python-fundamentals/index.html">Python<span class="n">20</span></a></li>
+<li><a href="index.html">Angular<span class="n">15</span></a></li>
+<li><a href="index.html" aria-current="true">AI<span class="n">27</span></a></li></ul></nav>
+</aside>
+<!-- shell:end -->
+
+<div class="wrap explainer">
+  <div class="topbar">
+    <a class="wordmark" href="../index.html" aria-label="See How It Works, home"><span>See How</span><span>It Works</span></a>
+    <a class="back" href="index.html">Back to AI roadmap</a>
+    <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch theme"></button>
+  </div>
+
+  <header>
+    <p class="crumbs">AI4, Phase 2: Agents with LangChain, a code guide</p>
+    <h1>Tools &amp; function calling</h1>
+    <ul class="lede"><li>A model cannot look up an order, run code or send an email on its own. It can only <b>ask</b> for a tool to run, by name, with arguments.</li><li>Your code runs the tool and sends the result back. That loop is the core of every agent in this roadmap.</li><li>You will build one tool, give it to a model in two ways, and break it on purpose to see what the model does with an error.</li></ul>
+  </header>
+
+  <section aria-labelledby="storyH">
+    <h2 class="stage-title" id="storyH">Walkthrough: One tool call, end to end</h2>
+    <div class="stage-kind">Use Next ▶ to go one step at a time, or Play all</div>
+    <div class="story" id="story">
+      <div class="scroll ai-story-scroll"><svg class="diagram nf-canvas ai-story-svg" id="storySvg" viewBox="0 0 760 370" role="img" aria-label="One tool call, end to end"></svg></div>
+    </div>
+  </section>
+
+  <h2 class="part-title">Try it yourself</h2>
+  <p class="sub">Experiment first, then build the piece yourself, step by step.</p>
+  <section class="lab" id="lab" aria-labelledby="labH">
+    <h2 class="stage-title" id="labH">1. What your code sends back</h2>
+    <div class="stage-kind">The model asked for <span class="mono">get_order_status(order_id=1042)</span>. Pick what happened when your code ran the tool.</div>
+    <div class="lab-grid">
+      <div class="lab-in"><div class="lab-ctl"><span class="lab-lab" id="lab-out-l">The tool run</span><div class="controls lab-seg" role="group" aria-labelledby="lab-out-l" data-seg="out"><button class="btn" type="button" data-v="ok" aria-pressed="true">Order found</button><button class="btn" type="button" data-v="missing" aria-pressed="false">No such order</button><button class="btn" type="button" data-v="error" aria-pressed="false">Database timed out</button><button class="btn" type="button" data-v="id" aria-pressed="false">Result sent with the wrong id</button></div></div><label class="lab-check"><input type="checkbox" id="lab-errtext" checked><span>Send failures back to the model as text (is_error)</span></label></div>
+      <div class="lab-out" aria-live="polite"><p class="lab-head" id="labHead"></p><dl class="lab-rows" id="labRows"></dl><ul class="lab-bars" id="labBars"></ul><ul class="checks lab-checks" id="labChecks"></ul></div>
+    </div>
+    <p class="hint">The model never runs anything itself: your code runs the tool and reports back, so your code decides what the model gets to see.</p>
+  </section>
+
+  <section aria-labelledby="buildH">
+    <h2 class="stage-title" id="buildH">Build it</h2>
+    <div class="stage-kind">Install the packages first: <span class="mono">pip install anthropic langchain langchain-anthropic</span>. Put your provider’s API key in an environment variable before step 2 (the SDK reads it from there). Steps 1 and 6 run offline; steps 2 to 5 call a model. Create one file per step.</div>
+    <div class="ai-guide">
+      <article class="card ai-step">
+        <h3>Step 1: A tool that can fail</h3>
+        <p class="do">Create <span class="mono">orders.py</span>. The data is fake, but the function behaves like a real lookup: it returns a status, or an error message for an unknown ID.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">orders.py</span><span class="ai-code-lang">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="orders.py code"><code><span class="l">ORDERS = {</span>
+<span class="l">    <span class="t-s">"1042"</span>: <span class="t-s">"shipped, arriving Thursday"</span>,</span>
+<span class="l">    <span class="t-s">"1043"</span>: <span class="t-s">"processing, ships in 2 days"</span>,</span>
+<span class="l">}</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">get_order_status</span>(order_id: <span class="t-b">str</span>) -&gt; <span class="t-b">str</span>:</span>
+<span class="l">    <span class="t-s">"""Return the status of a customer order, or an error message."""</span></span>
+<span class="l">    <span class="t-k">if</span> order_id <span class="t-k">not</span> <span class="t-k">in</span> ORDERS:</span>
+<span class="l">        <span class="t-k">return</span> <span class="t-s">f"error: no order with id {order_id}"</span></span>
+<span class="l">    <span class="t-k">return</span> ORDERS[order_id]</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">if</span> __name__ == <span class="t-s">"__main__"</span>:</span>
+<span class="l">    <span class="t-b">print</span>(<span class="t-f">get_order_status</span>(<span class="t-s">"1042"</span>))</span>
+<span class="l">    <span class="t-b">print</span>(<span class="t-f">get_order_status</span>(<span class="t-s">"9999"</span>))</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> Two lines: the status of order 1042, then “error: no order with id 9999”. The error is text, not an exception.</p>
+        <ul class="ai-list"><li>Run <span class="mono">python orders.py</span>. You see both lines.</li><li>You can say why the function returns an error string instead of raising an exception here.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 2: Describe the tool to the model (provider SDK)</h3>
+        <p class="do">Create <span class="mono">sdk_tools.py</span>. The <span class="mono">tools</span> list is the contract: the model sees the name, description and schema, and nothing else about your code. Replace <span class="mono">your-model-name</span> with a model from your provider’s list.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">sdk_tools.py</span><span class="ai-code-lang">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="sdk_tools.py code"><code><span class="l"><span class="t-k">from</span> anthropic <span class="t-k">import</span> Anthropic</span>
+<span class="l"><span class="t-k">from</span> orders <span class="t-k">import</span> get_order_status</span>
+<span class="l"></span>
+<span class="l">client = <span class="t-f">Anthropic</span>()  <span class="t-c"># reads ANTHROPIC_API_KEY from the environment</span></span>
+<span class="l">TOOLS = [{</span>
+<span class="l">    <span class="t-s">"name"</span>: <span class="t-s">"get_order_status"</span>,</span>
+<span class="l">    <span class="t-s">"description"</span>: <span class="t-s">"Look up the shipping status of a customer order by its order ID."</span>,</span>
+<span class="l">    <span class="t-s">"input_schema"</span>: {</span>
+<span class="l">        <span class="t-s">"type"</span>: <span class="t-s">"object"</span>,</span>
+<span class="l">        <span class="t-s">"properties"</span>: {<span class="t-s">"order_id"</span>: {<span class="t-s">"type"</span>: <span class="t-s">"string"</span>, <span class="t-s">"description"</span>: <span class="t-s">"the order number"</span>}},</span>
+<span class="l">        <span class="t-s">"required"</span>: [<span class="t-s">"order_id"</span>],</span>
+<span class="l">    },</span>
+<span class="l">}]</span>
+<span class="l"></span>
+<span class="l">messages = [{<span class="t-s">"role"</span>: <span class="t-s">"user"</span>, <span class="t-s">"content"</span>: <span class="t-s">"Where is order 1042?"</span>}]</span>
+<span class="l">reply = client.messages.<span class="t-f">create</span>(</span>
+<span class="l">    model=<span class="t-s">"your-model-name"</span>, max_tokens=<span class="t-n">500</span>, tools=TOOLS, messages=messages,</span>
+<span class="l">)</span>
+<span class="l"><span class="t-b">print</span>(<span class="t-s">"stop reason:"</span>, reply.stop_reason)   <span class="t-c"># "tool_use" means the model wants a tool run</span></span></code></pre></figure>
+        <p class="note"><b>You should see.</b> The stop reason is <span class="mono">tool_use</span>. The model did not answer; it asked for a tool.</p>
+        <ul class="ai-list"><li>Change the description to something misleading and run again. Note how the choice or the arguments change.</li><li>Remove <span class="mono">required</span> from the schema. Note what the model may now leave out.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 3: Run the tool and send the result back</h3>
+        <p class="do">Extend <span class="mono">sdk_tools.py</span>. Find the tool call in the reply, run your function, and send the result back in the same conversation. The <span class="mono">tool_use_id</span> links the result to the request.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">sdk_tools.py</span><span class="ai-code-lang">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="sdk_tools.py code"><code><span class="l">block = <span class="t-b">next</span>(b <span class="t-k">for</span> b <span class="t-k">in</span> reply.content <span class="t-k">if</span> b.<span class="t-b">type</span> == <span class="t-s">"tool_use"</span>)</span>
+<span class="l">result = <span class="t-f">get_order_status</span>(block.input[<span class="t-s">"order_id"</span>])</span>
+<span class="l"></span>
+<span class="l">messages.<span class="t-f">append</span>({<span class="t-s">"role"</span>: <span class="t-s">"assistant"</span>, <span class="t-s">"content"</span>: reply.content})</span>
+<span class="l">messages.<span class="t-f">append</span>({<span class="t-s">"role"</span>: <span class="t-s">"user"</span>, <span class="t-s">"content"</span>: [</span>
+<span class="l">    {<span class="t-s">"type"</span>: <span class="t-s">"tool_result"</span>, <span class="t-s">"tool_use_id"</span>: block.id, <span class="t-s">"content"</span>: result},</span>
+<span class="l">]})</span>
+<span class="l"></span>
+<span class="l">final = client.messages.<span class="t-f">create</span>(</span>
+<span class="l">    model=<span class="t-s">"your-model-name"</span>, max_tokens=<span class="t-n">500</span>, tools=TOOLS, messages=messages,</span>
+<span class="l">)</span>
+<span class="l"><span class="t-b">print</span>(final.content[<span class="t-n">0</span>].text)</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> A sentence that uses the status from your function, for example that order 1042 is shipped and arriving Thursday.</p>
+        <ul class="ai-list"><li>The answer contains “Thursday”. If it does not, print <span class="mono">result</span> and check the tool result was sent.</li><li>Change the question in <span class="mono">messages</span> to “Where is order 9999?” and run again. The answer should say the order was not found, because the error text reached the model.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 4: The same tool with LangChain’s @tool</h3>
+        <p class="do">Create <span class="mono">lc_tools.py</span>. The decorator builds the schema from the type hints and the description from the docstring. <span class="mono">bind_tools</span> attaches it to the model.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">lc_tools.py</span><span class="ai-code-lang">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="lc_tools.py code"><code><span class="l"><span class="t-k">from</span> langchain_core.tools <span class="t-k">import</span> tool</span>
+<span class="l"><span class="t-k">from</span> langchain.chat_models <span class="t-k">import</span> init_chat_model</span>
+<span class="l"><span class="t-k">from</span> orders <span class="t-k">import</span> get_order_status <span class="t-k">as</span> _lookup</span>
+<span class="l"></span>
+<span class="l"><span class="t-d">@tool</span></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">get_order_status</span>(order_id: <span class="t-b">str</span>) -&gt; <span class="t-b">str</span>:</span>
+<span class="l">    <span class="t-s">"""Look up the shipping status of a customer order by its order ID."""</span></span>
+<span class="l">    <span class="t-k">return</span> <span class="t-f">_lookup</span>(order_id)</span>
+<span class="l"></span>
+<span class="l"><span class="t-b">print</span>(get_order_status.name)   <span class="t-c"># get_order_status</span></span>
+<span class="l"><span class="t-b">print</span>(get_order_status.args)   <span class="t-c"># the schema the model will see</span></span>
+<span class="l"></span>
+<span class="l">model = <span class="t-f">init_chat_model</span>(<span class="t-s">"anthropic:your-model-name"</span>, temperature=<span class="t-n">0</span>)</span>
+<span class="l">model_with_tools = model.<span class="t-f">bind_tools</span>([get_order_status])</span>
+<span class="l">reply = model_with_tools.<span class="t-f">invoke</span>(<span class="t-s">"Where is order 1042?"</span>)</span>
+<span class="l"><span class="t-b">print</span>(reply.tool_calls)        <span class="t-c"># [{'name': ..., 'args': {'order_id': '1042'}, 'id': ...}]</span></span></code></pre></figure>
+        <p class="note"><b>You should see.</b> The schema printed has the same argument name and type as the step 2 schema. The step 2 description and the <span class="mono">required</span> list do not carry over. <span class="mono">tool_calls</span> names the tool with <span class="mono">order_id</span> set to 1042.</p>
+        <ul class="ai-list"><li>Compare <span class="mono">get_order_status.args</span> with the SDK schema. The names and types match. The per-argument description and <span class="mono">required</span> list are not carried over, so put that detail in the docstring.</li><li>Run <span class="mono">invoke</span> with a question that needs no tool, such as “what is 2 plus 2”. <span class="mono">tool_calls</span> should be empty.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 5: Break it: an error the model must see</h3>
+        <p class="do">In <span class="mono">lc_tools.py</span>, ask about an order that does not exist. The tool returns the error text. A real loop would send that text back as the tool result, so the model could explain the problem to the user.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">lc_tools.py</span><span class="ai-code-lang">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="lc_tools.py code"><code><span class="l"><span class="t-c"># add to lc_tools.py, after the invoke call</span></span>
+<span class="l">bad = model_with_tools.<span class="t-f">invoke</span>(<span class="t-s">"Where is order 9999?"</span>)</span>
+<span class="l"><span class="t-k">for</span> call <span class="t-k">in</span> bad.tool_calls:</span>
+<span class="l">    <span class="t-b">print</span>(<span class="t-s">"tool asked for:"</span>, call[<span class="t-s">"args"</span>])</span>
+<span class="l">    <span class="t-b">print</span>(<span class="t-s">"tool said:"</span>, <span class="t-f">_lookup</span>(call[<span class="t-s">"args"</span>][<span class="t-s">"order_id"</span>]))</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> The tool result is the error text. Nothing crashed, and the message is short enough for the model to act on.</p>
+        <ul class="ai-list"><li>Change <span class="mono">_lookup</span> to raise an exception for unknown IDs and run again. The script now stops with a traceback. Wrap the call in try/except and return <span class="mono">f"error: {e}"</span>, so the tool result is text again.</li><li>Write one sentence: which errors should the model see, and which should your code handle quietly?</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 6: Add a timeout</h3>
+        <p class="do">Wrap any tool call in a time limit. If it takes longer, return a message the model can use instead of waiting forever. Use it on the real call in <span class="mono">sdk_tools.py</span> too: <span class="mono">result = run_with_timeout(get_order_status, order_id=block.input["order_id"])</span>.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">sdk_tools.py</span><span class="ai-code-lang">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="sdk_tools.py code"><code><span class="l"><span class="t-k">import</span> concurrent.futures</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">run_with_timeout</span>(fn, timeout_s: <span class="t-b">float</span> = <span class="t-n">5.0</span>, **kwargs) -&gt; <span class="t-b">str</span>:</span>
+<span class="l">    pool = concurrent.futures.<span class="t-f">ThreadPoolExecutor</span>(max_workers=<span class="t-n">1</span>)</span>
+<span class="l">    future = pool.<span class="t-f">submit</span>(fn, **kwargs)</span>
+<span class="l">    <span class="t-k">try</span>:</span>
+<span class="l">        <span class="t-k">return</span> future.<span class="t-f">result</span>(timeout=timeout_s)</span>
+<span class="l">    <span class="t-k">except</span> concurrent.futures.TimeoutError:</span>
+<span class="l">        <span class="t-k">return</span> <span class="t-s">"error: the order service did not answer in time, try again later"</span></span>
+<span class="l">    <span class="t-k">finally</span>:</span>
+<span class="l">        pool.<span class="t-f">shutdown</span>(wait=<span class="t-b">False</span>)  <span class="t-c"># do not block on a stuck call</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-c"># self-check with a deliberately slow tool</span></span>
+<span class="l"><span class="t-k">import</span> time</span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">slow</span>(order_id: <span class="t-b">str</span>) -&gt; <span class="t-b">str</span>:</span>
+<span class="l">    time.<span class="t-f">sleep</span>(<span class="t-n">10</span>)</span>
+<span class="l">    <span class="t-k">return</span> <span class="t-s">"never reached"</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-k">assert</span> <span class="t-f">run_with_timeout</span>(slow, timeout_s=<span class="t-n">0.5</span>, order_id=<span class="t-s">"1042"</span>).<span class="t-f">startswith</span>(<span class="t-s">"error:"</span>)</span>
+<span class="l"><span class="t-b">print</span>(<span class="t-s">"timeout check passed"</span>)</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> <span class="mono">timeout check passed</span> appears after about half a second. The process still takes about ten seconds to exit, because the worker thread is joined at exit.</p>
+        <ul class="ai-list"><li>The assert passes. The slow call keeps running in its worker thread, so the script waits for it at exit. <span class="mono">shutdown(wait=False)</span> only stops the shutdown call from blocking; it does not stop the interpreter from waiting.</li><li>You can say what a real timeout value should depend on: the normal latency of that service.</li></ul>
+      </article>
+    </div>
+  </section>
+
+  <section aria-labelledby="doneH">
+    <h2 id="doneH">Done when</h2>
+    <div class="card"><ul class="ai-list"><li>Your tool returns an error string for a bad ID, and the model explains it to the user.</li><li>You have seen the same tool defined with a dictionary schema and with <span class="mono">@tool</span>, and can say what each one generates.</li><li>You can explain why the model never runs your code itself, and what your loop must do with a tool call.</li><li>Every tool call in your code has a time limit.</li></ul></div>
+  </section>
+
+  <section aria-labelledby="cheatH">
+    <h2 id="cheatH">Cheat-sheet</h2>
+    <ul class="cheat">
+      <li><span class="if">The model answers in text instead of calling the tool</span><span class="arrow">→</span><span class="then">The description may be vague, or the question may not need the tool. Improve the description before changing the model.</span></li>
+      <li><span class="if">The arguments are wrong or missing</span><span class="arrow">→</span><span class="then">Check <span class="mono">required</span> and the argument descriptions in the schema</span></li>
+      <li><span class="if">The loop crashes on a tool error</span><span class="arrow">→</span><span class="then">Catch the exception in your code and return an error string as the tool result</span></li>
+      <li><span class="if">The agent waits a long time on one call</span><span class="arrow">→</span><span class="then">Add a timeout around the tool, and return a message the model can use</span></li>
+      <li><span class="if">A tool result is huge and the next answer is slow</span><span class="arrow">→</span><span class="then">Return only the fields the model needs; big results cost tokens on every later turn</span></li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="refH">
+    <h2 id="refH">Reference</h2>
+    <div class="ai-refs">
+      <div class="card ai-ref"><h3>What a tool is</h3><p>A tool is a function your code owns, plus a description the model can read. The model sees three things:</p><ul><li><b>Name</b>: a short identifier, such as <span class="mono">get_order_status</span></li><li><b>Description</b>: a plain-language sentence about what the tool does and when to use it</li><li><b>Input schema</b>: which arguments exist, and what type each one is</li></ul><p>The model chooses from the descriptions you give it. A vague description leads to a wrong choice, so the description is part of the code.</p></div>
+      <div class="card ai-ref"><h3>Who runs the tool</h3><ul><li>The model never executes anything. It returns a request, and your program decides whether to run it.</li><li>That is the safety boundary. You can check arguments, limit what runs, and log every call.</li><li>A tool result is data the model reads next. Keep it short and factual.</li></ul></div>
+      <div class="card ai-ref"><h3>Errors and timeouts</h3><ul><li>A tool that fails should return an error <b>message</b>, not crash the loop. The model can then apologise, retry with other input, or ask the user.</li><li>A tool that hangs needs a time limit. Without one, the whole agent waits forever.</li><li>Log every tool call and its result, so a failure can be traced after the run.</li></ul></div>
+      <div class="card ai-ref"><h3>Two ways to define a tool</h3><div class="ai-cols"><div class="ai-col"><h4>Provider SDK</h4><ul><li>A dictionary with name, description and input_schema</li><li>You write the loop that handles tool_use blocks yourself</li><li>Closest to what the API actually sends</li></ul></div><div class="ai-col"><h4>LangChain @tool</h4><ul><li>A Python function with a decorator; the docstring becomes the description</li><li>Type hints become the schema</li><li>Works with any LangChain chat model that supports tools</li></ul></div></div></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="quizH">
+    <h2 id="quizH">Check yourself</h2>
+    <p class="sub">Answer before you open each card.</p>
+    <div class="quiz">
+      <details><summary>Who actually runs a tool: the model or your code?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> Your code. The model returns a tool_use request with a name and arguments, and your program decides whether and how to run it.</p></div></details>
+      <details><summary>Why does a tool return an error string instead of raising an exception?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> The string goes back to the model as the tool result, so it can apologise, retry with other input, or ask the user. An exception would stop the loop.</p></div></details>
+      <details><summary>What does <span class="mono">tool_use_id</span> do in the SDK loop?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> It links your tool_result to the specific tool_use request, so the model knows which call the result answers.</p></div></details>
+      <details><summary>A tool call hangs. What should happen?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> The call should have a time limit, and the agent should get a message it can act on, instead of waiting indefinitely.</p></div></details>
+    </div>
+  </section>
+
+  <footer>Sources: the Anthropic tool-use documentation and the LangChain tools documentation (<span class="mono">@tool</span>, <span class="mono">bind_tools</span>). Check current parameter names in both before you run the steps.</footer>
+</div>
+
+<script>
+  /* ===== Walkthrough: request-path diagram (spec in tools/ai_lessons/diagrams.py) ===== */
+  (function () {
+    const D = {"nodes": {"user": {"x": 70, "y": 170, "icon": "user", "label": "You", "sub": "order 1042?", "kind": "user"}, "app": {"x": 250, "y": 170, "icon": "terminal", "label": "Your code", "sub": "runs the loop", "kind": "mgmt"}, "model": {"x": 450, "y": 80, "icon": "cpu", "label": "Model", "sub": "sees the tool list", "kind": "compute"}, "tool": {"x": 450, "y": 260, "icon": "gear", "label": "get_order_status", "sub": "your function", "kind": "compute"}, "db": {"x": 660, "y": 260, "icon": "db", "label": "Orders", "sub": "live data", "kind": "db"}}, "links": [{"a": "user", "b": "app", "label": "", "via": [], "kind": "pub"}, {"a": "app", "b": "model", "label": "messages + tools", "via": [], "kind": "pub"}, {"a": "app", "b": "tool", "label": "", "via": [], "kind": "pub"}, {"a": "tool", "b": "db", "label": "", "via": [], "kind": "pub"}], "steps": [{"title": "You ask", "text": "A question that needs live data, such as an order status.", "send": [["user", "app", "model"]], "label": "Where is 1042?", "tone": "orange", "on": ["user", "model"], "ok": [], "down": [], "hot": [], "badge": {}, "focus": null}, {"title": "Model picks a tool", "text": "It returns a tool name and arguments, not an answer.", "send": [["model", "app"]], "label": "tool_use", "tone": "orange", "on": ["app"], "ok": [], "down": [], "hot": [], "badge": {"model": "name + arguments"}, "focus": null}, {"title": "Your code runs it", "text": "Your function looks up the order. You decide what happens.", "send": [["app", "tool", "db"], ["db", "tool", "app"]], "label": "shipped", "tone": "orange", "on": ["tool", "db"], "ok": [], "down": [], "hot": [], "badge": {}, "focus": null}, {"title": "Result goes back", "text": "The output is sent as a tool result, with the call’s ID.", "send": [["app", "model"]], "label": "tool_result + id", "tone": "orange", "on": ["model"], "ok": [], "down": [], "hot": [], "badge": {"app": "same call id"}, "focus": null}, {"title": "Model answers", "text": "It writes the reply using the result it was given.", "send": [["model", "app", "user"]], "label": "Arriving Thursday", "tone": "orange", "on": [], "ok": ["user"], "down": [], "hot": [], "badge": {}, "focus": null}]};
+    const svg = Kit.$('storySvg');
+    const net = Kit.net(svg, { nodes: D.nodes, links: D.links });
+    function paint(s) {
+      net.reset();
+      if (s.focus) net.focus(s.focus);
+      s.on.forEach(id => net.state(id, 'on'));
+      s.ok.forEach(id => net.state(id, 'ok'));
+      s.down.forEach(id => net.state(id, 'down'));
+      s.hot.forEach(h => net.link(h[0], h[1], 'hot'));
+      for (const id in s.badge) net.badge(id, s.badge[id]);
+      const ids = s.on.concat(s.ok);                       /* narrow screens scroll sideways: keep the lit tiles in view */
+      const box = svg.parentElement;
+      if (ids.length && box.scrollWidth > box.clientWidth + 4) {
+        const k = svg.clientWidth / svg.viewBox.baseVal.width;
+        const x = ids.reduce((t, id) => t + D.nodes[id].x, 0) / ids.length * k;
+        box.scrollTo({ left: Math.max(0, x - box.clientWidth / 2), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      }
+    }
+    Kit.story({
+      root: Kit.$('story'),
+      show(i) { paint(D.steps[i]); },
+      steps: D.steps.map(s => ({
+        title: s.title, text: s.text,
+        play: s.send.length ? async run => {
+          net.reset();
+          if (s.focus) net.focus(s.focus);
+          for (const r of s.send) await net.send(r, { run, label: s.label, tone: s.tone });
+        } : undefined
+      }))
+    });
+  })();
+  /* ===== Try it: lab (spec in tools/ai_lessons/labs.py) ===== */
+  (function () {
+    const S = {"controls": [{"id": "out", "type": "seg", "step": 1, "unit": ""}, {"id": "errtext", "type": "check", "step": 1, "unit": ""}], "key": ""};
+    const n = (x, d = 0) => Number(x).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+    const usd = (x, d = 2) => '$' + n(x, d);
+    const esc = s => String(s).replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[ch]);
+    function compute(v) {
+if (v.out === 'ok') return { head: 'The model answers from real data', tone: 'ok',
+  checks: [['info', 'tool_result for toolu_01: {"status": "shipped", "eta": "Thursday"}'], ['ok', 'Model: “Order 1042 shipped and arrives Thursday.”']] };
+if (v.out === 'id') return { head: 'The API rejects the request', tone: 'bad',
+  checks: [['info', 'tool_result for toolu_99, but the last message asked for toolu_01'], ['bad', 'Each tool_result must carry the id of a tool call from the previous message. Copy the id; never make one up.']] };
+const what = v.out === 'missing' ? 'order 1042 not found' : 'database timed out after 5 s';
+if (!v.errtext) return { head: v.out === 'missing' ? 'The model guesses' : 'Your loop crashes', tone: 'bad',
+  checks: v.out === 'missing'
+    ? [['info', 'Your code sends back an empty result'], ['bad', 'With nothing to go on, the model may invent a status. An explicit “not found” is safer.']]
+    : [['bad', 'The exception escapes your loop and the user gets a 500 instead of an answer.']] };
+return { head: 'The model can recover', tone: 'ok',
+  checks: [['info', 'tool_result for toolu_01, is_error: true, "' + what + '"'],
+           ['ok', v.out === 'missing' ? 'Model: “I can’t find order 1042. Could you check the number?”' : 'Model retries once, or tells the user the order system is slow right now.']] };
+    }
+    const root = Kit.$('lab'), dec = st => (String(st).split('.')[1] || '').length;
+    const store = { get() { try { return JSON.parse(localStorage.getItem(S.key) || 'null'); } catch (e) { return null; } },
+                    set(v) { try { localStorage.setItem(S.key, JSON.stringify(v)); } catch (e) { /* storage blocked */ } } };
+    function read() {
+      const v = {};
+      S.controls.forEach(c => {
+        const el = Kit.$('lab-' + c.id);
+        if (c.type === 'range') { v[c.id] = +el.value; Kit.$('lab-' + c.id + '-o').textContent = n(+el.value, dec(c.step)) + c.unit; }
+        else if (c.type === 'check') v[c.id] = el.checked;
+        else v[c.id] = root.querySelector('[data-seg="' + c.id + '"] [aria-pressed="true"]').dataset.v;
+      });
+      return v;
+    }
+    function draw() {
+      const v = read(), r = compute(v) || {};
+      const head = Kit.$('labHead'); head.textContent = r.head || ''; head.className = 'lab-head ' + (r.tone || '');
+      Kit.$('labRows').innerHTML = (r.rows || []).map(([k, x]) => '<dt>' + esc(k) + '</dt><dd>' + esc(x) + '</dd>').join('');
+      Kit.$('labBars').innerHTML = (r.bars || []).map(([k, f, t, tone]) =>
+        '<li class="lab-bar ' + (tone || '') + '"><span class="w">' + esc(k) + '</span><span class="x">' + esc(t) + '</span><span class="track"><i style="--p:' + Math.max(0, Math.min(1, f || 0)).toFixed(3) + '"></i></span></li>').join('');
+      Kit.$('labChecks').innerHTML = (r.checks || []).map(([tone, t]) => '<li class="' + tone + '">' + esc(t) + '</li>').join('');
+      if (S.key) store.set(v);
+    }
+    if (S.key) {
+      const saved = store.get();
+      if (saved) S.controls.forEach(c => { if (c.type === 'check' && c.id in saved) Kit.$('lab-' + c.id).checked = !!saved[c.id]; });
+    }
+    root.querySelectorAll('.lab-range').forEach(el => el.addEventListener('input', draw));
+    root.querySelectorAll('.lab-check input').forEach(el => el.addEventListener('change', draw));
+    root.querySelectorAll('.lab-seg').forEach(g => g.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      g.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+      draw();
+    }));
+    draw();
+  })();
+
+  document.querySelectorAll('[data-copy]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const code = btn.closest('.ai-code').querySelector('pre');
+      const label = btn.querySelector('span');
+      try { await navigator.clipboard.writeText(code.textContent); label.textContent = 'Copied'; btn.classList.add('is-done'); }
+      catch (e) { label.textContent = 'Select and copy'; }
+      setTimeout(() => { label.textContent = 'Copy'; btn.classList.remove('is-done'); }, 1600);
+    });
+  });
+</script>
+</body>
+</html>

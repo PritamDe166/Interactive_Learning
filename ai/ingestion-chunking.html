@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="../assets/img/logo.svg?v=1" type="image/svg+xml">
+<title>Ingestion &amp; chunking</title>
+<meta name="description" content="Load documents, split them into chunks that keep their meaning, attach metadata, and measure what a bad split does to a fact.">
+<link rel="stylesheet" href="../assets/css/theme.css?v=20261122">
+<link rel="stylesheet" href="../assets/css/base.css?v=20261122">
+<link rel="stylesheet" href="../assets/css/explainer.css?v=20261122">
+<script src="../assets/js/theme.js?v=20261122"></script>
+<script src="../assets/js/explainer-kit.js?v=20261122"></script>
+<style>
+  /* Code panel: an editor-style block on the near-black field, in both themes. */
+  :root { --code-panel: var(--color-field); --code-bar: oklch(23.5% 0.011 265); --code-rule: oklch(100% 0 0 / 0.1);
+    --code-ink: oklch(93% 0.006 265); --code-muted: oklch(66% 0.014 265); --code-kw: oklch(76% 0.13 264);
+    --code-str: oklch(87% 0.14 120); --code-num: oklch(81% 0.12 65); --code-fn: oklch(84% 0.09 205); --code-var: oklch(80% 0.1 330); }
+  :root[data-theme="dark"] { --code-panel: oklch(12.5% 0.008 265); --code-bar: oklch(17% 0.01 265); --code-rule: oklch(100% 0 0 / 0.12); }
+  .ai-code { margin: 0; min-width: 0; background: var(--code-panel); color: var(--code-ink); box-shadow: inset 0 0 0 1px var(--code-rule); }
+  .ai-code-bar { display: flex; align-items: center; gap: var(--space-sm); min-height: 44px; padding: 0 var(--space-2xs) 0 var(--space-md);
+    background: var(--code-bar); border-bottom: 1px solid var(--code-rule); font: 500 var(--text-xs)/1.2 var(--font-body); }
+  .ai-code-file { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); font-weight: 500; color: var(--code-ink); }
+  .ai-code-lang { color: var(--code-muted); white-space: nowrap; }
+  .ai-copy { margin-left: auto; display: inline-flex; align-items: center; gap: var(--space-xs); min-height: 36px; padding: 0 var(--space-sm);
+    font: 500 var(--text-xs)/1 var(--font-body); color: var(--code-ink); background: transparent; border: 0; border-radius: 0;
+    box-shadow: inset 0 0 0 1px var(--code-rule); cursor: pointer; transition: box-shadow var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out); }
+  .ai-copy:hover { box-shadow: inset 0 0 0 1px var(--code-muted); }
+  .ai-copy:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+  .ai-copy.is-done { color: var(--code-str); box-shadow: inset 0 0 0 1px var(--code-str); }
+  .ai-pre { margin: 0; padding: var(--space-md) var(--space-md) var(--space-md) var(--space-md); overflow-x: auto; max-width: 100%;
+    font: 400 13.5px/1.7 var(--mono); white-space: pre; tab-size: 4; font-variant-ligatures: none; color: var(--code-ink); background: transparent; }
+  .ai-pre:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+  /* Walkthrough diagram: full width on desktop; on phones it keeps a readable size and scrolls sideways. */
+  .ai-story-svg { display: block; width: 100%; height: auto; }
+  @media (max-width: 560px) { .ai-story-scroll { overflow-x: auto; } .ai-story-svg { min-width: 620px; } }
+  /* Try-it labs (tools/ai_lessons/labs.py): controls on the left, the live result on the right. */
+  .lab-grid { display: grid; gap: var(--space-md); margin-top: var(--space-md); min-width: 0; }
+  @media (min-width: 900px) { .lab-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+  .lab-in { display: grid; gap: var(--space-sm); align-content: start; min-width: 0; }
+  .lab-ctl { min-width: 0; }
+  .lab-ctl label, .lab-lab { display: flex; justify-content: space-between; gap: var(--space-xs); margin: 0 0 var(--space-3xs); font-size: 14px; color: var(--fg-soft); }
+  .lab-ctl output { font-family: var(--mono); font-size: 13px; color: var(--fg); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .lab-range { width: 100%; min-height: 32px; accent-color: var(--accent-text); }
+  .lab-range:focus-visible, .lab-check input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+  .lab-seg { justify-content: flex-start; margin: 0; }
+  .lab-check { display: flex; gap: var(--space-xs); align-items: flex-start; min-height: 32px; font-size: 14px; color: var(--fg-soft); cursor: pointer; }
+  .lab-check input { width: 18px; height: 18px; margin: var(--space-3xs) 0 0; flex: none; accent-color: var(--accent-text); }
+  .lab-out { min-width: 0; display: grid; gap: var(--space-xs); align-content: start; padding-top: var(--space-sm); border-top: 2px solid var(--line); }
+  @media (min-width: 900px) { .lab-out { padding: 0 0 0 var(--space-md); border-top: 0; border-left: 2px solid var(--line); } }
+  .lab-head { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.3; color: var(--fg); font-variant-numeric: tabular-nums; }
+  .lab-head.ok { color: var(--good-text); } .lab-head.bad { color: var(--bad-text); }
+  .lab-rows { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-3xs) var(--space-sm); margin: 0; font-size: 14px; }
+  .lab-rows dt { color: var(--muted); min-width: 0; } .lab-rows dd { margin: 0; text-align: right; font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  .lab-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2xs); }
+  .lab-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-3xs) var(--space-xs); font-size: 13.5px; }
+  .lab-bar .w { min-width: 0; overflow-wrap: anywhere; color: var(--fg-soft); }
+  .lab-bar .x { font-family: var(--mono); font-size: 12.5px; color: var(--fg); font-variant-numeric: tabular-nums; }
+  .lab-bar .track { grid-column: 1 / -1; height: 10px; background: var(--panel-2); }
+  .lab-bar .track i { display: block; height: 100%; background: var(--accent-text); transform-origin: left; transform: scaleX(var(--p, 0)); transition: transform 200ms ease-out; }
+  .lab-bar.ok .track i { background: var(--good-text); } .lab-bar.bad .track i { background: var(--red); }
+  .lab-rows:empty, .lab-bars:empty, .lab-checks:empty { display: none; }
+  .lab-checks li { font-family: var(--font-body, inherit); font-size: 14px; }
+  @media (prefers-reduced-motion: reduce) { .lab-bar .track i { transition: none; } }
+  .ai-pre code { font: inherit; color: inherit; background: none; padding: 0; border: 0; border-radius: 0; counter-reset: ln; }
+  .ai-code.is-numbered .ai-pre { padding-left: var(--space-xs); }
+  .ai-code.is-numbered .l::before { counter-increment: ln; content: counter(ln); display: inline-block; width: 3ch; margin-right: var(--space-md);
+    text-align: right; color: var(--code-muted); opacity: 0.7; user-select: none; -webkit-user-select: none; }
+  .ai-pre .t-c { color: var(--code-muted); }
+  .ai-pre .t-s { color: var(--code-str); }
+  .ai-pre .t-n, .ai-pre .t-b { color: var(--code-num); }
+  .ai-pre .t-k { color: var(--code-kw); font-weight: 500; }
+  .ai-pre .t-f { color: var(--code-fn); }
+  .ai-pre .t-d { color: var(--code-kw); }
+  .ai-pre .t-v { color: var(--code-var); }
+  .ai-pre ::selection { background: var(--color-mark); color: var(--color-mark-ink); }
+  @media (max-width: 560px) { .ai-pre { font-size: 12.5px; padding: var(--space-sm); } .ai-code-bar { padding-left: var(--space-sm); } }
+  @media (prefers-reduced-motion: reduce) { .ai-copy { transition: none; } }
+  .ai-step { display: grid; gap: var(--space-sm); min-width: 0; }
+  .ai-step h3, .ai-step .do { margin: 0; }
+  .ai-list { margin: 0; padding-left: var(--space-md); display: grid; gap: var(--space-3xs); }
+  .ai-guide { display: grid; gap: var(--space-md); min-width: 0; }
+  .ai-refs { display: grid; gap: var(--space-sm); min-width: 0; }
+  .ai-cols { display: grid; gap: var(--space-sm); min-width: 0; grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 760px) { .ai-cols { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); } }
+  .ai-col { min-width: 0; padding-top: var(--space-xs); border-top: 2px solid var(--line); }
+  .ai-col h4 { margin: 0 0 var(--space-2xs); }
+
+</style>
+</head>
+<body class="wb">
+<!-- shell:start -->
+<aside class="wb-side" aria-label="Site">
+<a class="wb-mark" href="../index.html" aria-label="See How It Works, home"><span>See How</span><span>It Works</span></a>
+<details class="wb-pages" open data-wb-pages>
+<summary>AI pages</summary>
+<nav aria-label="AI pages">
+<a class="wb-road" href="index.html">AI roadmap</a>
+<details class="wb-g"><summary>Phase 1: LLM foundations</summary><ul>
+<li><a href="llm-fundamentals.html"><span class="t">How LLMs work</span><span class="n">AI1</span></a></li>
+<li><a href="prompting-structured-output.html"><span class="t">Prompting &amp; structured output</span><span class="n">AI2</span></a></li>
+<li><a href="calling-models-in-code.html"><span class="t">Calling models in code</span><span class="n">AI3</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 2: Agents with LangChain</summary><ul>
+<li><a href="tools-function-calling.html"><span class="t">Tools &amp; function calling</span><span class="n">AI4</span></a></li>
+<li><a href="agent-loop.html"><span class="t">The agent loop</span><span class="n">AI5</span></a></li>
+<li><a href="memory.html"><span class="t">Memory</span><span class="n">AI6</span></a></li>
+<li><a href="context-engineering.html"><span class="t">Context engineering</span><span class="n">AI7</span></a></li>
+</ul></details>
+<details class="wb-g" open><summary>Phase 3: RAG</summary><ul>
+<li><a href="embeddings-vector-stores.html"><span class="t">Embeddings &amp; vector stores</span><span class="n">AI8</span></a></li>
+<li><a href="ingestion-chunking.html" aria-current="page"><span class="t">Ingestion &amp; chunking</span><span class="n">AI9</span></a></li>
+<li><a href="basic-rag-chain.html"><span class="t">Basic RAG chain</span><span class="n">AI10</span></a></li>
+<li><a href="advanced-retrieval.html"><span class="t">Advanced retrieval</span><span class="n">AI11</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 4: Orchestration with LangGraph</summary><ul>
+<li><a href="langgraph-basics.html"><span class="t">LangGraph basics</span><span class="n">AI12</span></a></li>
+<li><a href="agent-design-patterns.html"><span class="t">Agent design patterns</span><span class="n">AI13</span></a></li>
+<li><a href="human-in-the-loop.html"><span class="t">Human in the loop</span><span class="n">AI14</span></a></li>
+<li><a href="multi-agent-systems.html"><span class="t">Multi-agent systems</span><span class="n">AI15</span></a></li>
+<li><a href="agentic-rag.html"><span class="t">Agentic RAG</span><span class="n">AI16</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 5: Tools &amp; integration</summary><ul>
+<li><a href="mcp.html"><span class="t">MCP</span><span class="n">AI17</span></a></li>
+<li><a href="ai-in-dotnet.html"><span class="t">AI in .NET</span><span class="n">AI18</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 6: Safety, evals &amp; observability</summary><ul>
+<li><a href="guardrails-security.html"><span class="t">Guardrails &amp; security</span><span class="n">AI19</span></a></li>
+<li><a href="evaluation.html"><span class="t">Evaluation</span><span class="n">AI20</span></a></li>
+<li><a href="observability.html"><span class="t">Observability</span><span class="n">AI21</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 7: Production &amp; AI system design</summary><ul>
+<li><a href="serving-ai-app.html"><span class="t">Serving an AI app</span><span class="n">AI22</span></a></li>
+<li><a href="cost-latency.html"><span class="t">Cost &amp; latency</span><span class="n">AI23</span></a></li>
+<li><a href="deploying-aws.html"><span class="t">Deploying on AWS</span><span class="n">AI24</span></a></li>
+<li><a href="ai-system-design-interview.html"><span class="t">AI system design interview</span><span class="n">AI25</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 8: Build</summary><ul>
+<li><a href="capstone-python.html"><span class="t">Capstone 1 (Python)</span><span class="n">AI26</span></a></li>
+<li><a href="capstone-portfolio.html"><span class="t">Capstone 2 (portfolio)</span><span class="n">AI27</span></a></li>
+</ul></details>
+</nav></details>
+<nav class="wb-subjects" aria-label="Subjects"><h2>Subjects</h2><ul>
+<li><a href="../system-design/index.html">System Design<span class="n">39</span></a></li>
+<li><a href="../aws-cloud-practitioner/index.html">AWS<span class="n">100</span></a></li>
+<li><a href="../python-fundamentals/index.html">Python<span class="n">20</span></a></li>
+<li><a href="index.html">Angular<span class="n">15</span></a></li>
+<li><a href="index.html" aria-current="true">AI<span class="n">27</span></a></li></ul></nav>
+</aside>
+<!-- shell:end -->
+
+<div class="wrap explainer">
+  <div class="topbar">
+    <a class="wordmark" href="../index.html" aria-label="See How It Works, home"><span>See How</span><span>It Works</span></a>
+    <a class="back" href="index.html">Back to AI roadmap</a>
+    <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch theme"></button>
+  </div>
+
+  <header>
+    <p class="crumbs">AI9, Phase 3: RAG, a code guide</p>
+    <h1>Ingestion &amp; chunking</h1>
+    <ul class="lede"><li>Retrieval can only return what was stored, so the chunks decide the answer quality. Many RAG failures start here.</li><li>A chunk that is too big drowns the fact in noise. A chunk that is too small loses the sentence the fact lives in.</li><li>You will build three chunkers and a loader, all offline, and check each one against numbers you can predict.</li></ul>
+  </header>
+
+  <section aria-labelledby="storyH">
+    <h2 class="stage-title" id="storyH">Walkthrough: From file to searchable chunks</h2>
+    <div class="stage-kind">Use Next ▶ to go one step at a time, or Play all</div>
+    <div class="story" id="story">
+      <div class="scroll ai-story-scroll"><svg class="diagram nf-canvas ai-story-svg" id="storySvg" viewBox="0 0 760 370" role="img" aria-label="From file to searchable chunks"></svg></div>
+    </div>
+  </section>
+
+  <h2 class="part-title">Try it yourself</h2>
+  <p class="sub">Experiment first, then build the piece yourself, step by step.</p>
+  <section class="lab" id="lab" aria-labelledby="labH">
+    <h2 class="stage-title" id="labH">1. Split a document</h2>
+    <div class="stage-kind">A fixed-size character splitter on a short policy. Watch whether the key rule survives in one piece.</div>
+    <div class="lab-grid">
+      <div class="lab-in"><div class="lab-ctl"><label for="lab-size"><span>Chunk size, characters</span><output id="lab-size-o" for="lab-size"></output></label><input class="lab-range" type="range" id="lab-size" min="80" max="400" step="10" value="150"></div><div class="lab-ctl"><label for="lab-over"><span>Overlap, characters</span><output id="lab-over-o" for="lab-over"></output></label><input class="lab-range" type="range" id="lab-over" min="0" max="120" step="10" value="0"></div></div>
+      <div class="lab-out" aria-live="polite"><p class="lab-head" id="labHead"></p><dl class="lab-rows" id="labRows"></dl><ul class="lab-bars" id="labBars"></ul><ul class="checks lab-checks" id="labChecks"></ul></div>
+    </div>
+    <p class="hint">A rule cut in half matches neither half well. Overlap fixes most splits for a little extra storage; splitting on sentences or headings fixes more.</p>
+  </section>
+
+  <section aria-labelledby="buildH">
+    <h2 class="stage-title" id="buildH">Build it</h2>
+    <div class="stage-kind">Build <span class="mono">ingest.py</span>, one step at a time. Steps 1 to 5 run offline with a sample folder that the steps create. Step 6 lists the loaders you would use for PDFs and web pages; those need packages you install later.</div>
+    <div class="ai-guide">
+      <article class="card ai-step">
+        <h3>Step 1: A fixed-size splitter with overlap</h3>
+        <p class="do">Create <span class="mono">ingest.py</span>. The splitter moves forward by size minus overlap, so every chunk shares its last characters with the next one. The checks use a text of exactly 500 characters, so you can predict the result.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">ingest.py</span><span class="ai-code-lang">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="ingest.py code"><code><span class="l"><span class="t-k">def</span> <span class="t-f">chunk_fixed</span>(text, size=<span class="t-n">200</span>, overlap=<span class="t-n">40</span>):</span>
+<span class="l">    <span class="t-k">if</span> overlap &gt;= size:</span>
+<span class="l">        <span class="t-k">raise</span> <span class="t-f">ValueError</span>(<span class="t-s">"overlap must be smaller than size"</span>)</span>
+<span class="l">    chunks, start, step = [], <span class="t-n">0</span>, size - overlap</span>
+<span class="l">    <span class="t-k">while</span> start &lt; <span class="t-b">len</span>(text):</span>
+<span class="l">        chunks.<span class="t-f">append</span>(text[start:start + size])</span>
+<span class="l">        <span class="t-k">if</span> start + size &gt;= <span class="t-b">len</span>(text):</span>
+<span class="l">            <span class="t-k">break</span></span>
+<span class="l">        start += step</span>
+<span class="l">    <span class="t-k">return</span> chunks</span>
+<span class="l"></span>
+<span class="l"><span class="t-c"># self-checks on a 500-character text</span></span>
+<span class="l">text = <span class="t-s">""</span>.<span class="t-f">join</span>(<span class="t-f">chr</span>(<span class="t-n">33</span> + i % <span class="t-n">90</span>) <span class="t-k">for</span> i <span class="t-k">in</span> <span class="t-b">range</span>(<span class="t-n">500</span>))</span>
+<span class="l">chunks = <span class="t-f">chunk_fixed</span>(text, size=<span class="t-n">200</span>, overlap=<span class="t-n">40</span>)</span>
+<span class="l"><span class="t-k">assert</span> <span class="t-b">len</span>(chunks) == <span class="t-n">3</span>, <span class="t-b">len</span>(chunks)</span>
+<span class="l"><span class="t-k">assert</span> chunks[<span class="t-n">0</span>][-<span class="t-n">40</span>:] == chunks[<span class="t-n">1</span>][:<span class="t-n">40</span>]        <span class="t-c"># the overlap is really shared</span></span>
+<span class="l"><span class="t-k">assert</span> <span class="t-s">""</span>.<span class="t-f">join</span>(c[:<span class="t-n">160</span>] <span class="t-k">for</span> c <span class="t-k">in</span> chunks[:-<span class="t-n">1</span>]) + chunks[-<span class="t-n">1</span>] == text   <span class="t-c"># nothing is lost</span></span>
+<span class="l"><span class="t-b">print</span>(<span class="t-s">"fixed-size checks passed:"</span>, <span class="t-b">len</span>(chunks), <span class="t-s">"chunks"</span>)</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> <span class="mono">fixed-size checks passed: 3 chunks</span>. The first two chunks each start 160 characters after the previous one.</p>
+        <ul class="ai-list"><li>Set <span class="mono">overlap=0</span>, then run the checks. Which assertion fails, and why does that show overlap is working?</li><li>Predict how many chunks a 1,000-character text gives with size 200 and overlap 40, then run it.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 2: A paragraph splitter that falls back</h3>
+        <p class="do">Add <span class="mono">chunk_paragraphs</span>. It packs whole paragraphs up to a size. A paragraph longer than the size is split with the fixed splitter, so nothing is ever dropped.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-k">def</span> <span class="t-f">chunk_paragraphs</span>(text, max_chars=<span class="t-n">300</span>):</span>
+<span class="l">    paras = [p.<span class="t-f">strip</span>() <span class="t-k">for</span> p <span class="t-k">in</span> text.<span class="t-f">split</span>(<span class="t-s">"\n\n"</span>) <span class="t-k">if</span> p.<span class="t-f">strip</span>()]</span>
+<span class="l">    chunks, current = [], <span class="t-s">""</span></span>
+<span class="l">    <span class="t-k">for</span> p <span class="t-k">in</span> paras:</span>
+<span class="l">        <span class="t-k">if</span> <span class="t-b">len</span>(p) &gt; max_chars:</span>
+<span class="l">            <span class="t-k">if</span> current:</span>
+<span class="l">                chunks.<span class="t-f">append</span>(current)</span>
+<span class="l">                current = <span class="t-s">""</span></span>
+<span class="l">            chunks.<span class="t-f">extend</span>(<span class="t-f">chunk_fixed</span>(p, size=max_chars, overlap=<span class="t-n">0</span>))</span>
+<span class="l">        <span class="t-k">elif</span> <span class="t-b">len</span>(current) + <span class="t-b">len</span>(p) + <span class="t-n">2</span> &lt;= max_chars:</span>
+<span class="l">            current = (current + <span class="t-s">"\n\n"</span> + p).<span class="t-f">strip</span>()</span>
+<span class="l">        <span class="t-k">else</span>:</span>
+<span class="l">            <span class="t-k">if</span> current:</span>
+<span class="l">                chunks.<span class="t-f">append</span>(current)</span>
+<span class="l">            current = p</span>
+<span class="l">    <span class="t-k">if</span> current:</span>
+<span class="l">        chunks.<span class="t-f">append</span>(current)</span>
+<span class="l">    <span class="t-k">return</span> chunks</span>
+<span class="l"></span>
+<span class="l"><span class="t-c"># self-checks</span></span>
+<span class="l">short_paras = <span class="t-s">"First paragraph.\n\nSecond paragraph.\n\nThird paragraph."</span></span>
+<span class="l"><span class="t-k">assert</span> <span class="t-f">chunk_paragraphs</span>(short_paras, max_chars=<span class="t-n">300</span>) == [<span class="t-s">"First paragraph.\n\nSecond paragraph.\n\nThird paragraph."</span>]</span>
+<span class="l"><span class="t-k">assert</span> <span class="t-b">len</span>(<span class="t-f">chunk_paragraphs</span>(short_paras, max_chars=<span class="t-n">25</span>)) == <span class="t-n">3</span></span>
+<span class="l">long_para = <span class="t-s">"word "</span> * <span class="t-n">200</span></span>
+<span class="l"><span class="t-k">assert</span> <span class="t-s">""</span>.<span class="t-f">join</span>(<span class="t-f">chunk_paragraphs</span>(long_para, max_chars=<span class="t-n">100</span>)).<span class="t-f">replace</span>(<span class="t-s">"\n"</span>, <span class="t-s">""</span>).<span class="t-f">count</span>(<span class="t-s">"word"</span>) == <span class="t-n">200</span></span>
+<span class="l"><span class="t-b">print</span>(<span class="t-s">"paragraph checks passed"</span>)</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> <span class="mono">paragraph checks passed</span>. Short paragraphs pack together, and a long paragraph is split without losing a word.</p>
+        <ul class="ai-list"><li>Explain why the long-paragraph check counts “word” and not characters.</li><li>Lower <span class="mono">max_chars</span> below the length of one paragraph. Confirm no characters are lost, then find a chunk that cuts a word in half.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 3: Split by heading, and keep the heading</h3>
+        <p class="do">Add <span class="mono">chunk_by_heading</span>. Each top-level heading (a line that starts with <span class="mono"># </span>) starts a new section, and the heading becomes metadata for every chunk under it. Lines that start with <span class="mono">##</span> stay in the body.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-k">def</span> <span class="t-f">chunk_by_heading</span>(text):</span>
+<span class="l">    sections, title, body = [], <span class="t-s">"intro"</span>, []</span>
+<span class="l">    <span class="t-k">for</span> line <span class="t-k">in</span> text.<span class="t-f">splitlines</span>():</span>
+<span class="l">        <span class="t-k">if</span> line.<span class="t-f">startswith</span>(<span class="t-s">"# "</span>):</span>
+<span class="l">            <span class="t-k">if</span> body:</span>
+<span class="l">                sections.<span class="t-f">append</span>((title, <span class="t-s">"\n"</span>.<span class="t-f">join</span>(body).<span class="t-f">strip</span>()))</span>
+<span class="l">            title, body = line[<span class="t-n">2</span>:].<span class="t-f">strip</span>(), []</span>
+<span class="l">        <span class="t-k">else</span>:</span>
+<span class="l">            body.<span class="t-f">append</span>(line)</span>
+<span class="l">    <span class="t-k">if</span> body:</span>
+<span class="l">        sections.<span class="t-f">append</span>((title, <span class="t-s">"\n"</span>.<span class="t-f">join</span>(body).<span class="t-f">strip</span>()))</span>
+<span class="l">    <span class="t-k">return</span> [{<span class="t-s">"heading"</span>: h, <span class="t-s">"text"</span>: t} <span class="t-k">for</span> h, t <span class="t-k">in</span> sections <span class="t-k">if</span> t]</span>
+<span class="l"></span>
+<span class="l"><span class="t-c"># self-check</span></span>
+<span class="l">doc = <span class="t-s">"Intro line.\n# Refunds\nRefunds take 5 business days.\n# Shipping\nShipping is free over 50 dollars."</span></span>
+<span class="l">parts = <span class="t-f">chunk_by_heading</span>(doc)</span>
+<span class="l"><span class="t-k">assert</span> [p[<span class="t-s">"heading"</span>] <span class="t-k">for</span> p <span class="t-k">in</span> parts] == [<span class="t-s">"intro"</span>, <span class="t-s">"Refunds"</span>, <span class="t-s">"Shipping"</span>]</span>
+<span class="l"><span class="t-k">assert</span> parts[<span class="t-n">1</span>][<span class="t-s">"text"</span>] == <span class="t-s">"Refunds take 5 business days."</span></span>
+<span class="l"><span class="t-b">print</span>(<span class="t-s">"heading checks passed:"</span>, [p[<span class="t-s">"heading"</span>] <span class="t-k">for</span> p <span class="t-k">in</span> parts])</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> <span class="mono">heading checks passed: ['intro', 'Refunds', 'Shipping']</span>.</p>
+        <ul class="ai-list"><li>Add a section with no body text. Confirm it is skipped, and say whether that is the right behaviour for a policy document.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 4: Load a folder and tag every chunk</h3>
+        <p class="do">Add <span class="mono">load_docs</span>. The step first writes a small sample folder, so you have real files to load. Every chunk gets its source file, its chunk number and its heading.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-k">from</span> pathlib <span class="t-k">import</span> Path</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">load_docs</span>(folder):</span>
+<span class="l">    docs = []</span>
+<span class="l">    <span class="t-k">for</span> path <span class="t-k">in</span> <span class="t-b">sorted</span>(<span class="t-f">Path</span>(folder).<span class="t-f">glob</span>(<span class="t-s">"*.md"</span>)):</span>
+<span class="l">        text = path.<span class="t-f">read_text</span>(encoding=<span class="t-s">"utf-8"</span>)</span>
+<span class="l">        <span class="t-k">for</span> heading <span class="t-k">in</span> <span class="t-f">chunk_by_heading</span>(text):</span>
+<span class="l">            <span class="t-k">for</span> i, piece <span class="t-k">in</span> <span class="t-b">enumerate</span>(<span class="t-f">chunk_paragraphs</span>(heading[<span class="t-s">"text"</span>], max_chars=<span class="t-n">300</span>)):</span>
+<span class="l">                docs.<span class="t-f">append</span>({<span class="t-s">"text"</span>: piece, <span class="t-s">"source"</span>: path.name,</span>
+<span class="l">                             <span class="t-s">"heading"</span>: heading[<span class="t-s">"heading"</span>], <span class="t-s">"chunk"</span>: i})</span>
+<span class="l">    <span class="t-k">return</span> docs</span>
+<span class="l"></span>
+<span class="l"><span class="t-c"># create a sample folder to load</span></span>
+<span class="l">sample = <span class="t-f">Path</span>(<span class="t-s">"sample_docs"</span>)</span>
+<span class="l">sample.<span class="t-f">mkdir</span>(exist_ok=<span class="t-b">True</span>)</span>
+<span class="l">(sample / <span class="t-s">"policy.md"</span>).<span class="t-f">write_text</span>(</span>
+<span class="l">    <span class="t-s">"# Refunds\nRefunds take 5 business days.\n\nRefunds go back to the original card.\n"</span></span>
+<span class="l">    <span class="t-s">"# Shipping\nShipping is free over 50 dollars.\n"</span>,</span>
+<span class="l">    encoding=<span class="t-s">"utf-8"</span>,</span>
+<span class="l">)</span>
+<span class="l"></span>
+<span class="l">docs = <span class="t-f">load_docs</span>(sample)</span>
+<span class="l"><span class="t-k">for</span> d <span class="t-k">in</span> docs:</span>
+<span class="l">    <span class="t-b">print</span>(d[<span class="t-s">"source"</span>], d[<span class="t-s">"heading"</span>], d[<span class="t-s">"chunk"</span>], <span class="t-s">"|"</span>, d[<span class="t-s">"text"</span>][:<span class="t-n">40</span>].<span class="t-f">replace</span>(<span class="t-s">"\n"</span>, <span class="t-s">" "</span>))</span>
+<span class="l"><span class="t-k">assert</span> <span class="t-b">all</span>({<span class="t-s">"text"</span>, <span class="t-s">"source"</span>, <span class="t-s">"heading"</span>, <span class="t-s">"chunk"</span>} &lt;= d.<span class="t-f">keys</span>() <span class="t-k">for</span> d <span class="t-k">in</span> docs)</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> Two chunks from <span class="mono">policy.md</span>, each tagged with its heading. The two refund paragraphs fit in one chunk under the Refunds heading; shipping has its own chunk.</p>
+        <ul class="ai-list"><li>Add a second file. Confirm the source name changes on its chunks, and nothing from the first file is mixed in.</li><li>Explain what the <span class="mono">chunk</span> number is for when you show a citation to a user.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 5: Break it: a fact split across two chunks</h3>
+        <p class="do">Choose a chunk size that cuts a sentence in half, and find the fact in the chunks. Then repeat with overlap, and see whether the fact survives whole in one chunk.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l">fact = <span class="t-s">"Refunds take 5 business days to reach the original card."</span></span>
+<span class="l">text = (<span class="t-s">"Padding sentence about nothing much. "</span> * <span class="t-n">6</span>) + fact + <span class="t-s">" "</span> + (<span class="t-s">"More padding. "</span> * <span class="t-n">6</span>)</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">for</span> size, overlap <span class="t-k">in</span> [(<span class="t-n">120</span>, <span class="t-n">0</span>), (<span class="t-n">120</span>, <span class="t-n">60</span>)]:</span>
+<span class="l">    chunks = <span class="t-f">chunk_fixed</span>(text, size=size, overlap=overlap)</span>
+<span class="l">    whole = <span class="t-b">any</span>(fact <span class="t-k">in</span> c <span class="t-k">for</span> c <span class="t-k">in</span> chunks)</span>
+<span class="l">    <span class="t-b">print</span>(<span class="t-s">f"size {size}, overlap {overlap}: {len(chunks)} chunks, fact whole in one? {whole}"</span>)</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> With no overlap, the fact is not whole in any chunk (4 chunks, <span class="mono">False</span>). With overlap 60, the same text gives 6 chunks and the fact is whole in one of them (<span class="mono">True</span>). The exact result depends on the padding, which is the point of the next check.</p>
+        <ul class="ai-list"><li>Change the padding until the fact is whole with no overlap. Explain why that result is luck, not design.</li><li>Pick a size and overlap for your own documents, and write down how you would test it.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 6: Loaders for PDF, Notion and web pages</h3>
+        <p class="do">Nothing here runs offline. Install the loader, then run the code on a PDF you have. Check its output by hand before you embed anything. Start with a PDF, because its text is the hardest to get right.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-c"># pip install langchain-community pypdf</span></span>
+<span class="l"><span class="t-k">from</span> langchain_community.document_loaders <span class="t-k">import</span> PyPDFLoader</span>
+<span class="l"></span>
+<span class="l">pages = <span class="t-f">PyPDFLoader</span>(<span class="t-s">"handbook.pdf"</span>).<span class="t-f">load</span>()</span>
+<span class="l"><span class="t-b">print</span>(<span class="t-b">len</span>(pages), <span class="t-s">"pages"</span>)</span>
+<span class="l"><span class="t-b">print</span>(pages[<span class="t-n">0</span>].metadata)      <span class="t-c"># source and page number: keep both</span></span>
+<span class="l"><span class="t-b">print</span>(pages[<span class="t-n">0</span>].page_content[:<span class="t-n">200</span>])</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> The number of pages, metadata with the source and page, and the first 200 characters of text. Check that the text reads in the right order.</p>
+        <ul class="ai-list"><li>Find one page where the text order is wrong or a table is garbled. Decide whether to fix it, skip it, or flag it in the metadata.</li><li>Name the metadata you would keep from a Notion page or a web page, and why.</li></ul>
+      </article>
+    </div>
+  </section>
+
+  <section aria-labelledby="doneH">
+    <h2 id="doneH">Done when</h2>
+    <div class="card"><ul class="ai-list"><li>You can explain the trade-off between chunk size and precision, and between overlap and duplication.</li><li>Your splitters pass their self-checks, and none of them loses a character.</li><li>Every chunk carries its source, heading and chunk number.</li><li>You have seen a fact split across chunks, and know how overlap changes that.</li></ul></div>
+  </section>
+
+  <section aria-labelledby="cheatH">
+    <h2 id="cheatH">Cheat-sheet</h2>
+    <ul class="cheat">
+      <li><span class="if">Answers miss a fact that is in the document</span><span class="arrow">→</span><span class="then">The fact may be split across chunks. Check the chunks around it, then add overlap or split by structure</span></li>
+      <li><span class="if">Answers are vague and wordy</span><span class="arrow">→</span><span class="then">Chunks are too large. Make them smaller, and keep the metadata so the answer can still cite its source</span></li>
+      <li><span class="if">Results repeat the same text</span><span class="arrow">→</span><span class="then">Overlap is too large, or the same file was loaded twice. Check the sources</span></li>
+      <li><span class="if">A PDF gives garbled text</span><span class="arrow">→</span><span class="then">Check the loader output by hand first. Garbled text becomes garbled embeddings</span></li>
+      <li><span class="if">You cannot tell where an answer came from</span><span class="arrow">→</span><span class="then">Missing metadata. Add source, heading and chunk number at ingest time, not later</span></li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="refH">
+    <h2 id="refH">Reference</h2>
+    <div class="ai-refs">
+      <div class="card ai-ref"><h3>Three ways to split</h3><div class="ai-cols"><div class="ai-col"><h4>Fixed size</h4><ul><li>Cut every N characters, with an overlap</li><li>Simple and predictable; ignores meaning</li><li>A fact that spans a cut is split across chunks</li></ul></div><div class="ai-col"><h4>By paragraph</h4><ul><li>Keep paragraphs whole, and pack them up to a size</li><li>Respects how people wrote the text</li><li>Needs a fallback for paragraphs that are too long</li></ul></div><div class="ai-col"><h4>By heading</h4><ul><li>Each section is a chunk, with its heading kept as metadata</li><li>Best for documentation, policies and manuals</li><li>Sections can be very uneven in length</li></ul></div></div></div>
+      <div class="card ai-ref"><h3>Overlap, size and metadata</h3><ul><li>Overlap copies a little text between neighbouring chunks, so a sentence cut in half still appears whole in one of them, if the overlap is longer than the sentence.</li><li>Size is a trade-off: small chunks match precisely but lose context, large chunks keep context but dilute the match.</li><li>There is no universal size. Measure it on your own questions (AI20 covers how).</li></ul><p>Store the source file, the chunk number and the section heading with every chunk. Those fields let you filter (AI8), cite the source in an answer, and find the document a bad answer came from.</p></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="quizH">
+    <h2 id="quizH">Check yourself</h2>
+    <p class="sub">Answer before you open each card.</p>
+    <div class="quiz">
+      <details><summary>What does overlap protect against?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> A fact that sits on a chunk boundary. If the overlap is longer than the fact, it appears whole in at least one neighbouring chunk.</p></div></details>
+      <details><summary>Why does a paragraph splitter need a fallback?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> A paragraph longer than the limit cannot fit in one chunk. The fallback splits it, so no text is dropped.</p></div></details>
+      <details><summary>Why keep the heading as metadata rather than only in the text?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> The heading can be used for filters and citations. It also tells the model what the chunk is about.</p></div></details>
+      <details><summary>Your answers are wrong, and the right text is in the document. Where do you look first?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> At the chunks: find the chunk that holds the fact, and check whether the fact was split or buried in a large chunk.</p></div></details>
+    </div>
+  </section>
+
+  <footer>Sources: the chunking and overlap practice used in standard RAG guides; the LangChain document loader documentation (PyPDFLoader). Check the current loader names and package names before you install them.</footer>
+</div>
+
+<script>
+  /* ===== Walkthrough: request-path diagram (spec in tools/ai_lessons/diagrams.py) ===== */
+  (function () {
+    const D = {"nodes": {"files": {"x": 60, "y": 170, "icon": "folder", "label": "Files", "sub": "md, txt, pdf", "kind": "storage"}, "load": {"x": 190, "y": 170, "icon": "doc", "label": "Load", "sub": "to text", "kind": "mgmt"}, "split": {"x": 320, "y": 170, "icon": "layers", "label": "Split", "sub": "by heading", "kind": "mgmt"}, "overlap": {"x": 450, "y": 170, "icon": "pipe", "label": "Overlap", "sub": "shared edge", "kind": "mgmt"}, "tag": {"x": 580, "y": 170, "icon": "ticket", "label": "Tag", "sub": "source, n, heading", "kind": "mgmt"}, "store": {"x": 705, "y": 170, "icon": "db", "label": "Embed + store", "sub": "AI8", "kind": "db"}}, "links": [{"a": "files", "b": "load", "label": "", "via": [], "kind": "pub"}, {"a": "load", "b": "split", "label": "", "via": [], "kind": "pub"}, {"a": "split", "b": "overlap", "label": "", "via": [], "kind": "pub"}, {"a": "overlap", "b": "tag", "label": "", "via": [], "kind": "pub"}, {"a": "tag", "b": "store", "label": "", "via": [], "kind": "pub"}], "steps": [{"title": "Load", "text": "Read the files: text, Markdown, later PDF, Notion or web pages.", "send": [["files", "load"]], "label": "policy.md", "tone": "orange", "on": ["files", "load"], "ok": [], "down": [], "hot": [], "badge": {}, "focus": null}, {"title": "Split", "text": "Cut each document into chunks, respecting its structure where possible.", "send": [["load", "split"]], "label": "", "tone": "orange", "on": ["split"], "ok": [], "down": [], "hot": [], "badge": {"split": "6 chunks"}, "focus": null}, {"title": "Overlap", "text": "Repeat a little text between neighbours, so a fact on a boundary survives.", "send": [["split", "overlap"]], "label": "", "tone": "orange", "on": ["overlap"], "ok": [], "down": [], "hot": [], "badge": {"overlap": "40 chars repeat"}, "focus": null}, {"title": "Tag", "text": "Attach the source, the chunk number and the heading to every chunk.", "send": [["overlap", "tag"]], "label": "", "tone": "orange", "on": ["tag"], "ok": [], "down": [], "hot": [], "badge": {"tag": "policy.md #3"}, "focus": null}, {"title": "Embed and store", "text": "Continue with AI8: embed each chunk and store it with its metadata.", "send": [["tag", "store"]], "label": "chunks", "tone": "orange", "on": [], "ok": ["store"], "down": [], "hot": [], "badge": {}, "focus": null}]};
+    const svg = Kit.$('storySvg');
+    const net = Kit.net(svg, { nodes: D.nodes, links: D.links });
+    function paint(s) {
+      net.reset();
+      if (s.focus) net.focus(s.focus);
+      s.on.forEach(id => net.state(id, 'on'));
+      s.ok.forEach(id => net.state(id, 'ok'));
+      s.down.forEach(id => net.state(id, 'down'));
+      s.hot.forEach(h => net.link(h[0], h[1], 'hot'));
+      for (const id in s.badge) net.badge(id, s.badge[id]);
+      const ids = s.on.concat(s.ok);                       /* narrow screens scroll sideways: keep the lit tiles in view */
+      const box = svg.parentElement;
+      if (ids.length && box.scrollWidth > box.clientWidth + 4) {
+        const k = svg.clientWidth / svg.viewBox.baseVal.width;
+        const x = ids.reduce((t, id) => t + D.nodes[id].x, 0) / ids.length * k;
+        box.scrollTo({ left: Math.max(0, x - box.clientWidth / 2), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      }
+    }
+    Kit.story({
+      root: Kit.$('story'),
+      show(i) { paint(D.steps[i]); },
+      steps: D.steps.map(s => ({
+        title: s.title, text: s.text,
+        play: s.send.length ? async run => {
+          net.reset();
+          if (s.focus) net.focus(s.focus);
+          for (const r of s.send) await net.send(r, { run, label: s.label, tone: s.tone });
+        } : undefined
+      }))
+    });
+  })();
+  /* ===== Try it: lab (spec in tools/ai_lessons/labs.py) ===== */
+  (function () {
+    const S = {"controls": [{"id": "size", "type": "range", "step": 10, "unit": ""}, {"id": "over", "type": "range", "step": 10, "unit": ""}], "key": ""};
+    const n = (x, d = 0) => Number(x).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+    const usd = (x, d = 2) => '$' + n(x, d);
+    const esc = s => String(s).replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[ch]);
+    function compute(v) {
+const doc = 'Refund policy. Customers can return most items within 30 days of delivery. Refunds go back to the original payment method within 5 working days. Refunds over Rs 10,000 need a manager to approve them first. Gift cards cannot be refunded. Damaged items are replaced, not refunded, unless no stock is left.';
+const fact = 'Refunds over Rs 10,000 need a manager to approve them first.';
+const over = Math.min(v.over, v.size - 10), step = v.size - over, chunks = [];
+for (let s = 0; s < doc.length; s += step) { chunks.push(doc.slice(s, s + v.size)); if (s + v.size >= doc.length) break; }
+const whole = chunks.findIndex(c => c.includes(fact));
+return { head: chunks.length + ' chunks, ' + (whole >= 0 ? 'rule intact in chunk ' + (whole + 1) : 'rule split across chunks'), tone: whole >= 0 ? 'ok' : 'bad',
+  rows: [['Overlap used', over + ' characters'], ['Characters stored', n(chunks.join('').length) + ' for a ' + doc.length + '-character text']],
+  checks: chunks.map((c, i) => [i === whole ? 'ok' : (c.includes('10,000') || c.includes('approve them') ? 'bad' : 'info'), (i + 1) + ': ' + c]) };
+    }
+    const root = Kit.$('lab'), dec = st => (String(st).split('.')[1] || '').length;
+    const store = { get() { try { return JSON.parse(localStorage.getItem(S.key) || 'null'); } catch (e) { return null; } },
+                    set(v) { try { localStorage.setItem(S.key, JSON.stringify(v)); } catch (e) { /* storage blocked */ } } };
+    function read() {
+      const v = {};
+      S.controls.forEach(c => {
+        const el = Kit.$('lab-' + c.id);
+        if (c.type === 'range') { v[c.id] = +el.value; Kit.$('lab-' + c.id + '-o').textContent = n(+el.value, dec(c.step)) + c.unit; }
+        else if (c.type === 'check') v[c.id] = el.checked;
+        else v[c.id] = root.querySelector('[data-seg="' + c.id + '"] [aria-pressed="true"]').dataset.v;
+      });
+      return v;
+    }
+    function draw() {
+      const v = read(), r = compute(v) || {};
+      const head = Kit.$('labHead'); head.textContent = r.head || ''; head.className = 'lab-head ' + (r.tone || '');
+      Kit.$('labRows').innerHTML = (r.rows || []).map(([k, x]) => '<dt>' + esc(k) + '</dt><dd>' + esc(x) + '</dd>').join('');
+      Kit.$('labBars').innerHTML = (r.bars || []).map(([k, f, t, tone]) =>
+        '<li class="lab-bar ' + (tone || '') + '"><span class="w">' + esc(k) + '</span><span class="x">' + esc(t) + '</span><span class="track"><i style="--p:' + Math.max(0, Math.min(1, f || 0)).toFixed(3) + '"></i></span></li>').join('');
+      Kit.$('labChecks').innerHTML = (r.checks || []).map(([tone, t]) => '<li class="' + tone + '">' + esc(t) + '</li>').join('');
+      if (S.key) store.set(v);
+    }
+    if (S.key) {
+      const saved = store.get();
+      if (saved) S.controls.forEach(c => { if (c.type === 'check' && c.id in saved) Kit.$('lab-' + c.id).checked = !!saved[c.id]; });
+    }
+    root.querySelectorAll('.lab-range').forEach(el => el.addEventListener('input', draw));
+    root.querySelectorAll('.lab-check input').forEach(el => el.addEventListener('change', draw));
+    root.querySelectorAll('.lab-seg').forEach(g => g.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      g.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+      draw();
+    }));
+    draw();
+  })();
+
+  document.querySelectorAll('[data-copy]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const code = btn.closest('.ai-code').querySelector('pre');
+      const label = btn.querySelector('span');
+      try { await navigator.clipboard.writeText(code.textContent); label.textContent = 'Copied'; btn.classList.add('is-done'); }
+      catch (e) { label.textContent = 'Select and copy'; }
+      setTimeout(() => { label.textContent = 'Copy'; btn.classList.remove('is-done'); }, 1600);
+    });
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="../assets/img/logo.svg?v=1" type="image/svg+xml">
+<title>Human in the loop</title>
+<meta name="description" content="Pause an agent before an action that matters, show a person what it is about to do, and resume with approve, reject or edit. Each pause is saved, so it can wait for hours.">
+<link rel="stylesheet" href="../assets/css/theme.css?v=20261122">
+<link rel="stylesheet" href="../assets/css/base.css?v=20261122">
+<link rel="stylesheet" href="../assets/css/explainer.css?v=20261122">
+<script src="../assets/js/theme.js?v=20261122"></script>
+<script src="../assets/js/explainer-kit.js?v=20261122"></script>
+<style>
+  /* Code panel: an editor-style block on the near-black field, in both themes. */
+  :root { --code-panel: var(--color-field); --code-bar: oklch(23.5% 0.011 265); --code-rule: oklch(100% 0 0 / 0.1);
+    --code-ink: oklch(93% 0.006 265); --code-muted: oklch(66% 0.014 265); --code-kw: oklch(76% 0.13 264);
+    --code-str: oklch(87% 0.14 120); --code-num: oklch(81% 0.12 65); --code-fn: oklch(84% 0.09 205); --code-var: oklch(80% 0.1 330); }
+  :root[data-theme="dark"] { --code-panel: oklch(12.5% 0.008 265); --code-bar: oklch(17% 0.01 265); --code-rule: oklch(100% 0 0 / 0.12); }
+  .ai-code { margin: 0; min-width: 0; background: var(--code-panel); color: var(--code-ink); box-shadow: inset 0 0 0 1px var(--code-rule); }
+  .ai-code-bar { display: flex; align-items: center; gap: var(--space-sm); min-height: 44px; padding: 0 var(--space-2xs) 0 var(--space-md);
+    background: var(--code-bar); border-bottom: 1px solid var(--code-rule); font: 500 var(--text-xs)/1.2 var(--font-body); }
+  .ai-code-file { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); font-weight: 500; color: var(--code-ink); }
+  .ai-code-lang { color: var(--code-muted); white-space: nowrap; }
+  .ai-copy { margin-left: auto; display: inline-flex; align-items: center; gap: var(--space-xs); min-height: 36px; padding: 0 var(--space-sm);
+    font: 500 var(--text-xs)/1 var(--font-body); color: var(--code-ink); background: transparent; border: 0; border-radius: 0;
+    box-shadow: inset 0 0 0 1px var(--code-rule); cursor: pointer; transition: box-shadow var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out); }
+  .ai-copy:hover { box-shadow: inset 0 0 0 1px var(--code-muted); }
+  .ai-copy:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+  .ai-copy.is-done { color: var(--code-str); box-shadow: inset 0 0 0 1px var(--code-str); }
+  .ai-pre { margin: 0; padding: var(--space-md) var(--space-md) var(--space-md) var(--space-md); overflow-x: auto; max-width: 100%;
+    font: 400 13.5px/1.7 var(--mono); white-space: pre; tab-size: 4; font-variant-ligatures: none; color: var(--code-ink); background: transparent; }
+  .ai-pre:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+  /* Walkthrough diagram: full width on desktop; on phones it keeps a readable size and scrolls sideways. */
+  .ai-story-svg { display: block; width: 100%; height: auto; }
+  @media (max-width: 560px) { .ai-story-scroll { overflow-x: auto; } .ai-story-svg { min-width: 620px; } }
+  /* Try-it labs (tools/ai_lessons/labs.py): controls on the left, the live result on the right. */
+  .lab-grid { display: grid; gap: var(--space-md); margin-top: var(--space-md); min-width: 0; }
+  @media (min-width: 900px) { .lab-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+  .lab-in { display: grid; gap: var(--space-sm); align-content: start; min-width: 0; }
+  .lab-ctl { min-width: 0; }
+  .lab-ctl label, .lab-lab { display: flex; justify-content: space-between; gap: var(--space-xs); margin: 0 0 var(--space-3xs); font-size: 14px; color: var(--fg-soft); }
+  .lab-ctl output { font-family: var(--mono); font-size: 13px; color: var(--fg); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .lab-range { width: 100%; min-height: 32px; accent-color: var(--accent-text); }
+  .lab-range:focus-visible, .lab-check input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+  .lab-seg { justify-content: flex-start; margin: 0; }
+  .lab-check { display: flex; gap: var(--space-xs); align-items: flex-start; min-height: 32px; font-size: 14px; color: var(--fg-soft); cursor: pointer; }
+  .lab-check input { width: 18px; height: 18px; margin: var(--space-3xs) 0 0; flex: none; accent-color: var(--accent-text); }
+  .lab-out { min-width: 0; display: grid; gap: var(--space-xs); align-content: start; padding-top: var(--space-sm); border-top: 2px solid var(--line); }
+  @media (min-width: 900px) { .lab-out { padding: 0 0 0 var(--space-md); border-top: 0; border-left: 2px solid var(--line); } }
+  .lab-head { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.3; color: var(--fg); font-variant-numeric: tabular-nums; }
+  .lab-head.ok { color: var(--good-text); } .lab-head.bad { color: var(--bad-text); }
+  .lab-rows { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-3xs) var(--space-sm); margin: 0; font-size: 14px; }
+  .lab-rows dt { color: var(--muted); min-width: 0; } .lab-rows dd { margin: 0; text-align: right; font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  .lab-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2xs); }
+  .lab-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-3xs) var(--space-xs); font-size: 13.5px; }
+  .lab-bar .w { min-width: 0; overflow-wrap: anywhere; color: var(--fg-soft); }
+  .lab-bar .x { font-family: var(--mono); font-size: 12.5px; color: var(--fg); font-variant-numeric: tabular-nums; }
+  .lab-bar .track { grid-column: 1 / -1; height: 10px; background: var(--panel-2); }
+  .lab-bar .track i { display: block; height: 100%; background: var(--accent-text); transform-origin: left; transform: scaleX(var(--p, 0)); transition: transform 200ms ease-out; }
+  .lab-bar.ok .track i { background: var(--good-text); } .lab-bar.bad .track i { background: var(--red); }
+  .lab-rows:empty, .lab-bars:empty, .lab-checks:empty { display: none; }
+  .lab-checks li { font-family: var(--font-body, inherit); font-size: 14px; }
+  @media (prefers-reduced-motion: reduce) { .lab-bar .track i { transition: none; } }
+  .ai-pre code { font: inherit; color: inherit; background: none; padding: 0; border: 0; border-radius: 0; counter-reset: ln; }
+  .ai-code.is-numbered .ai-pre { padding-left: var(--space-xs); }
+  .ai-code.is-numbered .l::before { counter-increment: ln; content: counter(ln); display: inline-block; width: 3ch; margin-right: var(--space-md);
+    text-align: right; color: var(--code-muted); opacity: 0.7; user-select: none; -webkit-user-select: none; }
+  .ai-pre .t-c { color: var(--code-muted); }
+  .ai-pre .t-s { color: var(--code-str); }
+  .ai-pre .t-n, .ai-pre .t-b { color: var(--code-num); }
+  .ai-pre .t-k { color: var(--code-kw); font-weight: 500; }
+  .ai-pre .t-f { color: var(--code-fn); }
+  .ai-pre .t-d { color: var(--code-kw); }
+  .ai-pre .t-v { color: var(--code-var); }
+  .ai-pre ::selection { background: var(--color-mark); color: var(--color-mark-ink); }
+  @media (max-width: 560px) { .ai-pre { font-size: 12.5px; padding: var(--space-sm); } .ai-code-bar { padding-left: var(--space-sm); } }
+  @media (prefers-reduced-motion: reduce) { .ai-copy { transition: none; } }
+  .ai-step { display: grid; gap: var(--space-sm); min-width: 0; }
+  .ai-step h3, .ai-step .do { margin: 0; }
+  .ai-list { margin: 0; padding-left: var(--space-md); display: grid; gap: var(--space-3xs); }
+  .ai-guide { display: grid; gap: var(--space-md); min-width: 0; }
+  .ai-refs { display: grid; gap: var(--space-sm); min-width: 0; }
+  .ai-cols { display: grid; gap: var(--space-sm); min-width: 0; grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 760px) { .ai-cols { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); } }
+  .ai-col { min-width: 0; padding-top: var(--space-xs); border-top: 2px solid var(--line); }
+  .ai-col h4 { margin: 0 0 var(--space-2xs); }
+
+</style>
+</head>
+<body class="wb">
+<!-- shell:start -->
+<aside class="wb-side" aria-label="Site">
+<a class="wb-mark" href="../index.html" aria-label="See How It Works, home"><span>See How</span><span>It Works</span></a>
+<details class="wb-pages" open data-wb-pages>
+<summary>AI pages</summary>
+<nav aria-label="AI pages">
+<a class="wb-road" href="index.html">AI roadmap</a>
+<details class="wb-g"><summary>Phase 1: LLM foundations</summary><ul>
+<li><a href="llm-fundamentals.html"><span class="t">How LLMs work</span><span class="n">AI1</span></a></li>
+<li><a href="prompting-structured-output.html"><span class="t">Prompting &amp; structured output</span><span class="n">AI2</span></a></li>
+<li><a href="calling-models-in-code.html"><span class="t">Calling models in code</span><span class="n">AI3</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 2: Agents with LangChain</summary><ul>
+<li><a href="tools-function-calling.html"><span class="t">Tools &amp; function calling</span><span class="n">AI4</span></a></li>
+<li><a href="agent-loop.html"><span class="t">The agent loop</span><span class="n">AI5</span></a></li>
+<li><a href="memory.html"><span class="t">Memory</span><span class="n">AI6</span></a></li>
+<li><a href="context-engineering.html"><span class="t">Context engineering</span><span class="n">AI7</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 3: RAG</summary><ul>
+<li><a href="embeddings-vector-stores.html"><span class="t">Embeddings &amp; vector stores</span><span class="n">AI8</span></a></li>
+<li><a href="ingestion-chunking.html"><span class="t">Ingestion &amp; chunking</span><span class="n">AI9</span></a></li>
+<li><a href="basic-rag-chain.html"><span class="t">Basic RAG chain</span><span class="n">AI10</span></a></li>
+<li><a href="advanced-retrieval.html"><span class="t">Advanced retrieval</span><span class="n">AI11</span></a></li>
+</ul></details>
+<details class="wb-g" open><summary>Phase 4: Orchestration with LangGraph</summary><ul>
+<li><a href="langgraph-basics.html"><span class="t">LangGraph basics</span><span class="n">AI12</span></a></li>
+<li><a href="agent-design-patterns.html"><span class="t">Agent design patterns</span><span class="n">AI13</span></a></li>
+<li><a href="human-in-the-loop.html" aria-current="page"><span class="t">Human in the loop</span><span class="n">AI14</span></a></li>
+<li><a href="multi-agent-systems.html"><span class="t">Multi-agent systems</span><span class="n">AI15</span></a></li>
+<li><a href="agentic-rag.html"><span class="t">Agentic RAG</span><span class="n">AI16</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 5: Tools &amp; integration</summary><ul>
+<li><a href="mcp.html"><span class="t">MCP</span><span class="n">AI17</span></a></li>
+<li><a href="ai-in-dotnet.html"><span class="t">AI in .NET</span><span class="n">AI18</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 6: Safety, evals &amp; observability</summary><ul>
+<li><a href="guardrails-security.html"><span class="t">Guardrails &amp; security</span><span class="n">AI19</span></a></li>
+<li><a href="evaluation.html"><span class="t">Evaluation</span><span class="n">AI20</span></a></li>
+<li><a href="observability.html"><span class="t">Observability</span><span class="n">AI21</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 7: Production &amp; AI system design</summary><ul>
+<li><a href="serving-ai-app.html"><span class="t">Serving an AI app</span><span class="n">AI22</span></a></li>
+<li><a href="cost-latency.html"><span class="t">Cost &amp; latency</span><span class="n">AI23</span></a></li>
+<li><a href="deploying-aws.html"><span class="t">Deploying on AWS</span><span class="n">AI24</span></a></li>
+<li><a href="ai-system-design-interview.html"><span class="t">AI system design interview</span><span class="n">AI25</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 8: Build</summary><ul>
+<li><a href="capstone-python.html"><span class="t">Capstone 1 (Python)</span><span class="n">AI26</span></a></li>
+<li><a href="capstone-portfolio.html"><span class="t">Capstone 2 (portfolio)</span><span class="n">AI27</span></a></li>
+</ul></details>
+</nav></details>
+<nav class="wb-subjects" aria-label="Subjects"><h2>Subjects</h2><ul>
+<li><a href="../system-design/index.html">System Design<span class="n">39</span></a></li>
+<li><a href="../aws-cloud-practitioner/index.html">AWS<span class="n">100</span></a></li>
+<li><a href="../python-fundamentals/index.html">Python<span class="n">20</span></a></li>
+<li><a href="index.html">Angular<span class="n">15</span></a></li>
+<li><a href="index.html" aria-current="true">AI<span class="n">27</span></a></li></ul></nav>
+</aside>
+<!-- shell:end -->
+
+<div class="wrap explainer">
+  <div class="topbar">
+    <a class="wordmark" href="../index.html" aria-label="See How It Works, home"><span>See How</span><span>It Works</span></a>
+    <a class="back" href="index.html">Back to AI roadmap</a>
+    <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch theme"></button>
+  </div>
+
+  <header>
+    <p class="crumbs">AI14, Phase 4: Orchestration with LangGraph, a code guide</p>
+    <h1>Human in the loop</h1>
+    <ul class="lede"><li>Some actions should not happen without a person: a refund, an email to a customer, a database change.</li><li>LangGraph can pause a run at a node, save its state, and resume it later, possibly from a different process.</li><li>You will build an approval gate, test all three answers, and check that a paused run survives a restart.</li></ul>
+  </header>
+
+  <section aria-labelledby="storyH">
+    <h2 class="stage-title" id="storyH">Walkthrough: One approval, from draft to send</h2>
+    <div class="stage-kind">Use Next ▶ to go one step at a time, or Play all</div>
+    <div class="story" id="story">
+      <div class="scroll ai-story-scroll"><svg class="diagram nf-canvas ai-story-svg" id="storySvg" viewBox="0 0 760 370" role="img" aria-label="One approval, from draft to send"></svg></div>
+    </div>
+  </section>
+
+  <h2 class="part-title">Try it yourself</h2>
+  <p class="sub">Experiment first, then build the piece yourself, step by step.</p>
+  <section class="lab" id="lab" aria-labelledby="labH">
+    <h2 class="stage-title" id="labH">1. Pause, then resume</h2>
+    <div class="stage-kind">The agent drafted a refund of Rs 2,000 and called <span class="mono">interrupt()</span>. You are the reviewer.</div>
+    <div class="lab-grid">
+      <div class="lab-in"><label class="lab-check"><input type="checkbox" id="lab-saver" checked><span>The graph was compiled with a checkpointer</span></label><div class="lab-ctl"><span class="lab-lab" id="lab-dec-l">Your decision</span><div class="controls lab-seg" role="group" aria-labelledby="lab-dec-l" data-seg="dec"><button class="btn" type="button" data-v="approve" aria-pressed="true">Approve</button><button class="btn" type="button" data-v="edit" aria-pressed="false">Edit to Rs 1,500</button><button class="btn" type="button" data-v="reject" aria-pressed="false">Reject</button></div></div><div class="lab-ctl"><span class="lab-lab" id="lab-tid-l">Resume with</span><div class="controls lab-seg" role="group" aria-labelledby="lab-tid-l" data-seg="tid"><button class="btn" type="button" data-v="same" aria-pressed="true">The same thread_id</button><button class="btn" type="button" data-v="new" aria-pressed="false">A new thread_id</button></div></div></div>
+      <div class="lab-out" aria-live="polite"><p class="lab-head" id="labHead"></p><dl class="lab-rows" id="labRows"></dl><ul class="lab-bars" id="labBars"></ul><ul class="checks lab-checks" id="labChecks"></ul></div>
+    </div>
+    <p class="hint">The thread_id is the run’s address. Lose it and the paused run is still saved, just unreachable.</p>
+  </section>
+
+  <section aria-labelledby="buildH">
+    <h2 class="stage-title" id="buildH">Build it</h2>
+    <div class="stage-kind">Install the package first: <span class="mono">pip install langgraph</span>. Build <span class="mono">approval.py</span> in one file, one step at a time. Every step runs offline. The “send” is a print, so you can see what would have happened.</div>
+    <div class="ai-guide">
+      <article class="card ai-step">
+        <h3>Step 1: A gate that pauses</h3>
+        <p class="do">Create <span class="mono">approval.py</span>. The draft node writes a reply. The gate node interrupts before anything is sent. The compiled graph needs a checkpointer, and the thread ID names the run.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">approval.py</span><span class="ai-code-lang">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="approval.py code"><code><span class="l"><span class="t-k">from</span> typing <span class="t-k">import</span> TypedDict</span>
+<span class="l"><span class="t-k">from</span> langgraph.graph <span class="t-k">import</span> StateGraph, START, END</span>
+<span class="l"><span class="t-k">from</span> langgraph.types <span class="t-k">import</span> interrupt, Command</span>
+<span class="l"><span class="t-k">from</span> langgraph.checkpoint.memory <span class="t-k">import</span> InMemorySaver</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">class</span> <span class="t-f">ReplyState</span>(TypedDict):</span>
+<span class="l">    draft: <span class="t-b">str</span></span>
+<span class="l">    decision: <span class="t-b">dict</span></span>
+<span class="l">    sent: <span class="t-b">str</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">write_draft</span>(state: ReplyState) -&gt; <span class="t-b">dict</span>:</span>
+<span class="l">    <span class="t-k">return</span> {<span class="t-s">"draft"</span>: <span class="t-s">"Your refund of 40 dollars is approved."</span>}</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">gate</span>(state: ReplyState) -&gt; <span class="t-b">dict</span>:</span>
+<span class="l">    decision = <span class="t-f">interrupt</span>({<span class="t-s">"question"</span>: <span class="t-s">"Send this reply?"</span>, <span class="t-s">"draft"</span>: state[<span class="t-s">"draft"</span>]})</span>
+<span class="l">    <span class="t-k">return</span> {<span class="t-s">"decision"</span>: decision}</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">send</span>(state: ReplyState) -&gt; <span class="t-b">dict</span>:</span>
+<span class="l">    text = state[<span class="t-s">"draft"</span>] <span class="t-k">if</span> state[<span class="t-s">"decision"</span>][<span class="t-s">"action"</span>] == <span class="t-s">"approve"</span> <span class="t-k">else</span> state[<span class="t-s">"decision"</span>][<span class="t-s">"text"</span>]</span>
+<span class="l">    <span class="t-b">print</span>(<span class="t-s">"SENT:"</span>, text)</span>
+<span class="l">    <span class="t-k">return</span> {<span class="t-s">"sent"</span>: text}</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">route</span>(state: ReplyState) -&gt; <span class="t-b">str</span>:</span>
+<span class="l">    <span class="t-k">return</span> <span class="t-s">"stop"</span> <span class="t-k">if</span> state[<span class="t-s">"decision"</span>][<span class="t-s">"action"</span>] == <span class="t-s">"reject"</span> <span class="t-k">else</span> <span class="t-s">"send"</span></span>
+<span class="l"></span>
+<span class="l">g = <span class="t-f">StateGraph</span>(ReplyState)</span>
+<span class="l">g.<span class="t-f">add_node</span>(<span class="t-s">"write_draft"</span>, write_draft)</span>
+<span class="l">g.<span class="t-f">add_node</span>(<span class="t-s">"gate"</span>, gate)</span>
+<span class="l">g.<span class="t-f">add_node</span>(<span class="t-s">"send"</span>, send)</span>
+<span class="l">g.<span class="t-f">add_edge</span>(START, <span class="t-s">"write_draft"</span>)</span>
+<span class="l">g.<span class="t-f">add_edge</span>(<span class="t-s">"write_draft"</span>, <span class="t-s">"gate"</span>)</span>
+<span class="l">g.<span class="t-f">add_conditional_edges</span>(<span class="t-s">"gate"</span>, route, {<span class="t-s">"send"</span>: <span class="t-s">"send"</span>, <span class="t-s">"stop"</span>: END})</span>
+<span class="l">g.<span class="t-f">add_edge</span>(<span class="t-s">"send"</span>, END)</span>
+<span class="l">app = g.<span class="t-f">compile</span>(checkpointer=<span class="t-f">InMemorySaver</span>())</span>
+<span class="l"></span>
+<span class="l">config = {<span class="t-s">"configurable"</span>: {<span class="t-s">"thread_id"</span>: <span class="t-s">"refund-1042"</span>}}</span>
+<span class="l">paused = app.<span class="t-f">invoke</span>({<span class="t-s">"draft"</span>: <span class="t-s">""</span>, <span class="t-s">"decision"</span>: {}, <span class="t-s">"sent"</span>: <span class="t-s">""</span>}, config)</span>
+<span class="l"><span class="t-b">print</span>(<span class="t-s">"paused with:"</span>, paused[<span class="t-s">"__interrupt__"</span>][<span class="t-n">0</span>].value)</span>
+<span class="l"><span class="t-b">print</span>(<span class="t-s">"waiting at:"</span>, app.<span class="t-f">get_state</span>(config).<span class="t-b">next</span>)</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> The question and the draft, printed as the pause payload, and <span class="mono">waiting at: ('gate',)</span>. Nothing has been sent.</p>
+        <ul class="ai-list"><li>Confirm that <span class="mono">SENT:</span> does not appear. Explain why the send must come after the gate, not before it.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 2: Approve, reject, or edit</h3>
+        <p class="do">Resume the paused run three times, each in its own thread. Approve sends the draft. Reject stops. Edit sends the reviewer’s text instead.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-k">def</span> <span class="t-f">run_decision</span>(thread, decision):</span>
+<span class="l">    cfg = {<span class="t-s">"configurable"</span>: {<span class="t-s">"thread_id"</span>: thread}}</span>
+<span class="l">    app.<span class="t-f">invoke</span>({<span class="t-s">"draft"</span>: <span class="t-s">""</span>, <span class="t-s">"decision"</span>: {}, <span class="t-s">"sent"</span>: <span class="t-s">""</span>}, cfg)</span>
+<span class="l">    <span class="t-k">return</span> app.<span class="t-f">invoke</span>(<span class="t-f">Command</span>(resume=decision), cfg)</span>
+<span class="l"></span>
+<span class="l"><span class="t-b">print</span>(<span class="t-s">"approve:"</span>, <span class="t-f">run_decision</span>(<span class="t-s">"t-approve"</span>, {<span class="t-s">"action"</span>: <span class="t-s">"approve"</span>})[<span class="t-s">"sent"</span>])</span>
+<span class="l"><span class="t-b">print</span>(<span class="t-s">"reject:"</span>, <span class="t-f">repr</span>(<span class="t-f">run_decision</span>(<span class="t-s">"t-reject"</span>, {<span class="t-s">"action"</span>: <span class="t-s">"reject"</span>})[<span class="t-s">"sent"</span>]))</span>
+<span class="l"><span class="t-b">print</span>(<span class="t-s">"edit:"</span>, <span class="t-f">run_decision</span>(<span class="t-s">"t-edit"</span>, {<span class="t-s">"action"</span>: <span class="t-s">"edit"</span>, <span class="t-s">"text"</span>: <span class="t-s">"Your refund of 40 dollars is on its way."</span>})[<span class="t-s">"sent"</span>])</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> Three results. Approve prints the draft as SENT. Reject sends nothing, so the sent value is an empty string. Edit prints the reviewer’s text.</p>
+        <ul class="ai-list"><li>Make a fourth decision with an action the gate does not know, such as <span class="mono">"maybe"</span>. Run it first: you get <span class="mono">KeyError: 'text'</span>. Then change <span class="mono">route</span> so any action other than approve or edit goes to <span class="mono">stop</span>.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 3: Resume from a new app object</h3>
+        <p class="do">Pause a run, then build a new compiled app that uses the same checkpointer, and resume it from the new app. In production you would use a database checkpointer, so the run survives a process restart. The pattern is the same.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l">shared_saver = <span class="t-f">InMemorySaver</span>()</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">build_app</span>(saver):</span>
+<span class="l">    <span class="t-k">return</span> g.<span class="t-f">compile</span>(checkpointer=saver)</span>
+<span class="l"></span>
+<span class="l">first = <span class="t-f">build_app</span>(shared_saver)</span>
+<span class="l">cfg = {<span class="t-s">"configurable"</span>: {<span class="t-s">"thread_id"</span>: <span class="t-s">"refund-2001"</span>}}</span>
+<span class="l">first.<span class="t-f">invoke</span>({<span class="t-s">"draft"</span>: <span class="t-s">""</span>, <span class="t-s">"decision"</span>: {}, <span class="t-s">"sent"</span>: <span class="t-s">""</span>}, cfg)</span>
+<span class="l"></span>
+<span class="l"><span class="t-c"># pretend the process restarted: a new app object, the same saved state</span></span>
+<span class="l">second = <span class="t-f">build_app</span>(shared_saver)</span>
+<span class="l"><span class="t-b">print</span>(<span class="t-s">"still waiting at:"</span>, second.<span class="t-f">get_state</span>(cfg).<span class="t-b">next</span>)</span>
+<span class="l"><span class="t-b">print</span>(<span class="t-s">"resumed:"</span>, second.<span class="t-f">invoke</span>(<span class="t-f">Command</span>(resume={<span class="t-s">"action"</span>: <span class="t-s">"approve"</span>}), cfg)[<span class="t-s">"sent"</span>])</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> The waiting node is still <span class="mono">('gate',)</span> in the new app, and the resumed run sends the draft.</p>
+        <ul class="ai-list"><li>Read the <span class="mono">langgraph</span> checkpointer documentation and find the database-backed saver. Write down its package name. Do not install it yet.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 4: Break it: resume the wrong thread</h3>
+        <p class="do">Resume a thread ID that was never paused. LangGraph does not raise an error: it starts that thread from the beginning and pauses at the gate again. Observe that, and decide what your code should do when a reviewer sends a stale or mistyped ID.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l">fresh = <span class="t-f">build_app</span>(<span class="t-f">InMemorySaver</span>())</span>
+<span class="l"><span class="t-k">try</span>:</span>
+<span class="l">    result = fresh.<span class="t-f">invoke</span>(<span class="t-f">Command</span>(resume={<span class="t-s">"action"</span>: <span class="t-s">"approve"</span>}), {<span class="t-s">"configurable"</span>: {<span class="t-s">"thread_id"</span>: <span class="t-s">"typo-1"</span>}})</span>
+<span class="l">    <span class="t-b">print</span>(<span class="t-s">"result:"</span>, result[<span class="t-s">"__interrupt__"</span>][<span class="t-n">0</span>].value, <span class="t-s">"| sent:"</span>, <span class="t-f">repr</span>(result.<span class="t-f">get</span>(<span class="t-s">"sent"</span>, <span class="t-s">""</span>)))</span>
+<span class="l"><span class="t-k">except</span> Exception <span class="t-k">as</span> e:</span>
+<span class="l">    <span class="t-b">print</span>(<span class="t-s">"error:"</span>, <span class="t-b">type</span>(e).__name__, <span class="t-b">str</span>(e)[:<span class="t-n">80</span>])</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> No error. The unknown thread starts from the beginning, drafts again, and pauses at the gate with an empty sent value. The approval you sent was not applied to any real pause, and nothing is sent to a customer.</p>
+        <ul class="ai-list"><li>Decide what your application shows the reviewer for a stale ID. Write it as one sentence.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 5: Gate by a rule, not only a reply</h3>
+        <p class="do">The gate can also decide by a rule. This node sets <span class="mono">approved</span> from the amount: small refunds are approved at once, large ones wait for a person. A next step would run the refund tool only when <span class="mono">approved</span> is true.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-k">def</span> <span class="t-f">refund_gate</span>(state: <span class="t-b">dict</span>) -&gt; <span class="t-b">dict</span>:</span>
+<span class="l">    <span class="t-k">if</span> state[<span class="t-s">"amount"</span>] &lt;= <span class="t-n">50</span>:</span>
+<span class="l">        <span class="t-k">return</span> {<span class="t-s">"approved"</span>: <span class="t-b">True</span>}</span>
+<span class="l">    decision = <span class="t-f">interrupt</span>({<span class="t-s">"question"</span>: <span class="t-s">"Approve refund?"</span>, <span class="t-s">"amount"</span>: state[<span class="t-s">"amount"</span>]})</span>
+<span class="l">    <span class="t-k">return</span> {<span class="t-s">"approved"</span>: decision[<span class="t-s">"action"</span>] == <span class="t-s">"approve"</span>}</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">class</span> <span class="t-f">RefundState</span>(TypedDict):</span>
+<span class="l">    amount: <span class="t-b">float</span></span>
+<span class="l">    approved: <span class="t-b">bool</span></span>
+<span class="l"></span>
+<span class="l">rg = <span class="t-f">StateGraph</span>(RefundState)</span>
+<span class="l">rg.<span class="t-f">add_node</span>(<span class="t-s">"gate"</span>, refund_gate)</span>
+<span class="l">rg.<span class="t-f">add_edge</span>(START, <span class="t-s">"gate"</span>)</span>
+<span class="l">rg.<span class="t-f">add_edge</span>(<span class="t-s">"gate"</span>, END)</span>
+<span class="l">refund_app = rg.<span class="t-f">compile</span>(checkpointer=<span class="t-f">InMemorySaver</span>())</span>
+<span class="l"></span>
+<span class="l">small = refund_app.<span class="t-f">invoke</span>({<span class="t-s">"amount"</span>: <span class="t-n">20.0</span>}, {<span class="t-s">"configurable"</span>: {<span class="t-s">"thread_id"</span>: <span class="t-s">"r-small"</span>}})</span>
+<span class="l"><span class="t-b">print</span>(<span class="t-s">"small refund approved automatically:"</span>, small[<span class="t-s">"approved"</span>])</span>
+<span class="l">big_cfg = {<span class="t-s">"configurable"</span>: {<span class="t-s">"thread_id"</span>: <span class="t-s">"r-big"</span>}}</span>
+<span class="l">refund_app.<span class="t-f">invoke</span>({<span class="t-s">"amount"</span>: <span class="t-n">400.0</span>}, big_cfg)</span>
+<span class="l"><span class="t-b">print</span>(<span class="t-s">"big refund waiting:"</span>, refund_app.<span class="t-f">get_state</span>(big_cfg).<span class="t-b">next</span>)</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> The small refund is approved with no pause. The big one stops at the gate, waiting for a person.</p>
+        <ul class="ai-list"><li>Explain why the threshold belongs in code, not only in the prompt.</li></ul>
+      </article>
+    </div>
+  </section>
+
+  <section aria-labelledby="doneH">
+    <h2 id="doneH">Done when</h2>
+    <div class="card"><ul class="ai-list"><li>Your gate pauses before the send, and the send runs only after a decision.</li><li>You have tested approve, reject and edit, each in its own thread.</li><li>You can explain why a pause needs a checkpointer and a thread ID.</li><li>You have gated a tool call by a rule, not only a reply.</li></ul></div>
+  </section>
+
+  <section aria-labelledby="cheatH">
+    <h2 id="cheatH">Cheat-sheet</h2>
+    <ul class="cheat">
+      <li><span class="if">The side effect ran before the reviewer decided</span><span class="arrow">→</span><span class="then">Move the action after the gate, so the gate is the only way to reach it</span></li>
+      <li><span class="if">A resume seems to do nothing</span><span class="arrow">→</span><span class="then">The thread ID does not match the paused run, so a new run started and paused again. Check the ID the pause used</span></li>
+      <li><span class="if">The pause is lost when the app restarts</span><span class="arrow">→</span><span class="then">Use a database checkpointer, not the in-memory one</span></li>
+      <li><span class="if">The reviewer waits forever</span><span class="arrow">→</span><span class="then">Add a timeout that routes to a default, such as reject, and log it</span></li>
+      <li><span class="if">Reviewers approve everything without reading</span><span class="arrow">→</span><span class="then">Show the reason and the amount in the payload, and keep the gate for cases that need a person</span></li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="refH">
+    <h2 id="refH">Reference</h2>
+    <div class="ai-refs">
+      <div class="card ai-ref"><h3>Pause, save, resume</h3><div class="ai-cols"><div class="ai-col"><h4>Interrupt</h4><ul><li>A node calls <span class="mono">interrupt(payload)</span> and the run stops there</li><li>The payload is what the reviewer sees</li><li>The run is saved by the checkpointer, keyed by thread ID</li></ul></div><div class="ai-col"><h4>Resume</h4><ul><li>The reviewer resumes with <span class="mono">Command(resume=value)</span></li><li>The value becomes the return value of <span class="mono">interrupt</span></li><li>On resume the node runs again from its first line, and <span class="mono">interrupt</span> returns the resume value</li></ul></div></div><ul><li>Pausing is cheap: nothing runs while the run is waiting.</li><li>A checkpointer is required, or there is nothing to resume from.</li><li>Nothing before the <span class="mono">interrupt</span> call may send or write, because the node runs twice. Put the side effect after the gate.</li></ul></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="quizH">
+    <h2 id="quizH">Check yourself</h2>
+    <p class="sub">Answer before you open each card.</p>
+    <div class="quiz">
+      <details><summary>What happens to a graph when it calls <span class="mono">interrupt</span>?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> It stops at that node and saves its state. Nothing after the node runs until the run is resumed.</p></div></details>
+      <details><summary>What does the value passed to <span class="mono">Command(resume=…)</span> become?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> The return value of the <span class="mono">interrupt</span> call inside the paused node. The node then continues with it.</p></div></details>
+      <details><summary>Why must the side effect come after the gate?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> If it runs before, the action happens before a person decides. The gate can only protect what comes after it.</p></div></details>
+      <details><summary>Why is a thread ID needed?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> It names one run, so the checkpointer knows which saved state to load when the reviewer resumes. Two runs must not share an ID.</p></div></details>
+    </div>
+  </section>
+
+  <footer>Sources: the LangGraph documentation on interrupts, Command resume and checkpointers. The code was run with LangGraph 1.2; check the current docs for database checkpointers before you use them in production.</footer>
+</div>
+
+<script>
+  /* ===== Walkthrough: request-path diagram (spec in tools/ai_lessons/diagrams.py) ===== */
+  (function () {
+    const D = {"nodes": {"agent": {"x": 70, "y": 160, "icon": "cpu", "label": "Agent", "sub": "drafts a refund", "kind": "compute"}, "gate": {"x": 240, "y": 160, "icon": "lock", "label": "Approval gate", "sub": "interrupt()", "kind": "sec"}, "saver": {"x": 240, "y": 290, "icon": "db", "label": "Checkpointer", "sub": "run saved", "kind": "db"}, "person": {"x": 420, "y": 70, "icon": "user", "label": "Reviewer", "sub": "decides", "kind": "user"}, "resume": {"x": 420, "y": 230, "icon": "bolt", "label": "Resume", "sub": "same thread id", "kind": "mgmt"}, "send": {"x": 620, "y": 140, "icon": "flag", "label": "Refund sent", "sub": "", "kind": "compute"}, "stop": {"x": 620, "y": 280, "icon": "archive", "label": "Stopped", "sub": "nothing sent", "kind": "plain"}}, "links": [{"a": "agent", "b": "gate", "label": "", "via": [], "kind": "pub"}, {"a": "gate", "b": "saver", "label": "", "via": [], "kind": "pub"}, {"a": "gate", "b": "person", "label": "", "via": [], "kind": "pub"}, {"a": "person", "b": "resume", "label": "", "via": [], "kind": "pub"}, {"a": "resume", "b": "send", "label": "", "via": [], "kind": "pub"}, {"a": "resume", "b": "stop", "label": "", "via": [], "kind": "pub"}], "steps": [{"title": "Draft", "text": "The agent writes the action it wants to take.", "send": [["agent", "gate"]], "label": "refund ₹2,000", "tone": "orange", "on": ["agent"], "ok": [], "down": [], "hot": [], "badge": {}, "focus": null}, {"title": "Pause", "text": "The gate interrupts. The run is saved with its state.", "send": [["gate", "saver"]], "label": "", "tone": "orange", "on": ["gate", "saver"], "ok": [], "down": [], "hot": [], "badge": {"gate": "paused"}, "focus": null}, {"title": "Person decides", "text": "Approve, reject, or edit the draft.", "send": [["gate", "person"]], "label": "approve?", "tone": "orange", "on": ["person"], "ok": [], "down": [], "hot": [], "badge": {"person": "approve, edit, reject"}, "focus": null}, {"title": "Resume", "text": "The same run continues with the decision.", "send": [["person", "resume"]], "label": "approved", "tone": "orange", "on": ["resume"], "ok": [], "down": [], "hot": [], "badge": {"resume": "state reloaded"}, "focus": null}, {"title": "Act or stop", "text": "Only an approved or edited action is sent.", "send": [["resume", "send"]], "label": "", "tone": "orange", "on": [], "ok": ["send"], "down": ["stop"], "hot": [], "badge": {}, "focus": null}]};
+    const svg = Kit.$('storySvg');
+    const net = Kit.net(svg, { nodes: D.nodes, links: D.links });
+    function paint(s) {
+      net.reset();
+      if (s.focus) net.focus(s.focus);
+      s.on.forEach(id => net.state(id, 'on'));
+      s.ok.forEach(id => net.state(id, 'ok'));
+      s.down.forEach(id => net.state(id, 'down'));
+      s.hot.forEach(h => net.link(h[0], h[1], 'hot'));
+      for (const id in s.badge) net.badge(id, s.badge[id]);
+      const ids = s.on.concat(s.ok);                       /* narrow screens scroll sideways: keep the lit tiles in view */
+      const box = svg.parentElement;
+      if (ids.length && box.scrollWidth > box.clientWidth + 4) {
+        const k = svg.clientWidth / svg.viewBox.baseVal.width;
+        const x = ids.reduce((t, id) => t + D.nodes[id].x, 0) / ids.length * k;
+        box.scrollTo({ left: Math.max(0, x - box.clientWidth / 2), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      }
+    }
+    Kit.story({
+      root: Kit.$('story'),
+      show(i) { paint(D.steps[i]); },
+      steps: D.steps.map(s => ({
+        title: s.title, text: s.text,
+        play: s.send.length ? async run => {
+          net.reset();
+          if (s.focus) net.focus(s.focus);
+          for (const r of s.send) await net.send(r, { run, label: s.label, tone: s.tone });
+        } : undefined
+      }))
+    });
+  })();
+  /* ===== Try it: lab (spec in tools/ai_lessons/labs.py) ===== */
+  (function () {
+    const S = {"controls": [{"id": "saver", "type": "check", "step": 1, "unit": ""}, {"id": "dec", "type": "seg", "step": 1, "unit": ""}, {"id": "tid", "type": "seg", "step": 1, "unit": ""}], "key": ""};
+    const n = (x, d = 0) => Number(x).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+    const usd = (x, d = 2) => '$' + n(x, d);
+    const esc = s => String(s).replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[ch]);
+    function compute(v) {
+if (!v.saver) return { head: 'The graph can’t pause', tone: 'bad', checks: [['bad', 'interrupt() needs a checkpointer to save the paused run. Compile with one, for example MemorySaver while learning.']] };
+const c = [['info', 'Run paused at the approval gate; state saved under thread_id "t-42"']];
+if (v.tid === 'new') { c.push(['bad', 'Nothing is saved under the new id, so there is no paused run to resume. Resume with "t-42".']); return { head: 'Nothing to resume', tone: 'bad', checks: c }; }
+c.push(['info', 'Command(resume=' + ({ approve: '"approve"', edit: '{"amount": 1500}', reject: '"reject"' })[v.dec] + ') with thread_id "t-42"']);
+if (v.dec === 'reject') { c.push(['ok', 'Run continues to the stop branch: nothing sent']); return { head: 'Stopped, nothing sent', tone: 'ok', checks: c }; }
+c.push(['ok', 'Refund of ' + (v.dec === 'edit' ? 'Rs 1,500' : 'Rs 2,000') + ' sent']);
+return { head: 'Refund sent after approval', tone: 'ok', checks: c };
+    }
+    const root = Kit.$('lab'), dec = st => (String(st).split('.')[1] || '').length;
+    const store = { get() { try { return JSON.parse(localStorage.getItem(S.key) || 'null'); } catch (e) { return null; } },
+                    set(v) { try { localStorage.setItem(S.key, JSON.stringify(v)); } catch (e) { /* storage blocked */ } } };
+    function read() {
+      const v = {};
+      S.controls.forEach(c => {
+        const el = Kit.$('lab-' + c.id);
+        if (c.type === 'range') { v[c.id] = +el.value; Kit.$('lab-' + c.id + '-o').textContent = n(+el.value, dec(c.step)) + c.unit; }
+        else if (c.type === 'check') v[c.id] = el.checked;
+        else v[c.id] = root.querySelector('[data-seg="' + c.id + '"] [aria-pressed="true"]').dataset.v;
+      });
+      return v;
+    }
+    function draw() {
+      const v = read(), r = compute(v) || {};
+      const head = Kit.$('labHead'); head.textContent = r.head || ''; head.className = 'lab-head ' + (r.tone || '');
+      Kit.$('labRows').innerHTML = (r.rows || []).map(([k, x]) => '<dt>' + esc(k) + '</dt><dd>' + esc(x) + '</dd>').join('');
+      Kit.$('labBars').innerHTML = (r.bars || []).map(([k, f, t, tone]) =>
+        '<li class="lab-bar ' + (tone || '') + '"><span class="w">' + esc(k) + '</span><span class="x">' + esc(t) + '</span><span class="track"><i style="--p:' + Math.max(0, Math.min(1, f || 0)).toFixed(3) + '"></i></span></li>').join('');
+      Kit.$('labChecks').innerHTML = (r.checks || []).map(([tone, t]) => '<li class="' + tone + '">' + esc(t) + '</li>').join('');
+      if (S.key) store.set(v);
+    }
+    if (S.key) {
+      const saved = store.get();
+      if (saved) S.controls.forEach(c => { if (c.type === 'check' && c.id in saved) Kit.$('lab-' + c.id).checked = !!saved[c.id]; });
+    }
+    root.querySelectorAll('.lab-range').forEach(el => el.addEventListener('input', draw));
+    root.querySelectorAll('.lab-check input').forEach(el => el.addEventListener('change', draw));
+    root.querySelectorAll('.lab-seg').forEach(g => g.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      g.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+      draw();
+    }));
+    draw();
+  })();
+
+  document.querySelectorAll('[data-copy]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const code = btn.closest('.ai-code').querySelector('pre');
+      const label = btn.querySelector('span');
+      try { await navigator.clipboard.writeText(code.textContent); label.textContent = 'Copied'; btn.classList.add('is-done'); }
+      catch (e) { label.textContent = 'Select and copy'; }
+      setTimeout(() => { label.textContent = 'Copy'; btn.classList.remove('is-done'); }, 1600);
+    });
+  });
+</script>
+</body>
+</html>

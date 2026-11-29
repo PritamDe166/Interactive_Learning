@@ -1,0 +1,491 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="../assets/img/logo.svg?v=1" type="image/svg+xml">
+<title>Agent design patterns</title>
+<meta name="description" content="Build three agent patterns as graphs: a router that delegates, a reflection loop that critiques and revises, and plan-and-execute that recovers from a failed step.">
+<link rel="stylesheet" href="../assets/css/theme.css?v=20261122">
+<link rel="stylesheet" href="../assets/css/base.css?v=20261122">
+<link rel="stylesheet" href="../assets/css/explainer.css?v=20261122">
+<script src="../assets/js/theme.js?v=20261122"></script>
+<script src="../assets/js/explainer-kit.js?v=20261122"></script>
+<style>
+  /* Code panel: an editor-style block on the near-black field, in both themes. */
+  :root { --code-panel: var(--color-field); --code-bar: oklch(23.5% 0.011 265); --code-rule: oklch(100% 0 0 / 0.1);
+    --code-ink: oklch(93% 0.006 265); --code-muted: oklch(66% 0.014 265); --code-kw: oklch(76% 0.13 264);
+    --code-str: oklch(87% 0.14 120); --code-num: oklch(81% 0.12 65); --code-fn: oklch(84% 0.09 205); --code-var: oklch(80% 0.1 330); }
+  :root[data-theme="dark"] { --code-panel: oklch(12.5% 0.008 265); --code-bar: oklch(17% 0.01 265); --code-rule: oklch(100% 0 0 / 0.12); }
+  .ai-code { margin: 0; min-width: 0; background: var(--code-panel); color: var(--code-ink); box-shadow: inset 0 0 0 1px var(--code-rule); }
+  .ai-code-bar { display: flex; align-items: center; gap: var(--space-sm); min-height: 44px; padding: 0 var(--space-2xs) 0 var(--space-md);
+    background: var(--code-bar); border-bottom: 1px solid var(--code-rule); font: 500 var(--text-xs)/1.2 var(--font-body); }
+  .ai-code-file { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); font-weight: 500; color: var(--code-ink); }
+  .ai-code-lang { color: var(--code-muted); white-space: nowrap; }
+  .ai-copy { margin-left: auto; display: inline-flex; align-items: center; gap: var(--space-xs); min-height: 36px; padding: 0 var(--space-sm);
+    font: 500 var(--text-xs)/1 var(--font-body); color: var(--code-ink); background: transparent; border: 0; border-radius: 0;
+    box-shadow: inset 0 0 0 1px var(--code-rule); cursor: pointer; transition: box-shadow var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out); }
+  .ai-copy:hover { box-shadow: inset 0 0 0 1px var(--code-muted); }
+  .ai-copy:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+  .ai-copy.is-done { color: var(--code-str); box-shadow: inset 0 0 0 1px var(--code-str); }
+  .ai-pre { margin: 0; padding: var(--space-md) var(--space-md) var(--space-md) var(--space-md); overflow-x: auto; max-width: 100%;
+    font: 400 13.5px/1.7 var(--mono); white-space: pre; tab-size: 4; font-variant-ligatures: none; color: var(--code-ink); background: transparent; }
+  .ai-pre:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+  /* Walkthrough diagram: full width on desktop; on phones it keeps a readable size and scrolls sideways. */
+  .ai-story-svg { display: block; width: 100%; height: auto; }
+  @media (max-width: 560px) { .ai-story-scroll { overflow-x: auto; } .ai-story-svg { min-width: 620px; } }
+  /* Try-it labs (tools/ai_lessons/labs.py): controls on the left, the live result on the right. */
+  .lab-grid { display: grid; gap: var(--space-md); margin-top: var(--space-md); min-width: 0; }
+  @media (min-width: 900px) { .lab-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+  .lab-in { display: grid; gap: var(--space-sm); align-content: start; min-width: 0; }
+  .lab-ctl { min-width: 0; }
+  .lab-ctl label, .lab-lab { display: flex; justify-content: space-between; gap: var(--space-xs); margin: 0 0 var(--space-3xs); font-size: 14px; color: var(--fg-soft); }
+  .lab-ctl output { font-family: var(--mono); font-size: 13px; color: var(--fg); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .lab-range { width: 100%; min-height: 32px; accent-color: var(--accent-text); }
+  .lab-range:focus-visible, .lab-check input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+  .lab-seg { justify-content: flex-start; margin: 0; }
+  .lab-check { display: flex; gap: var(--space-xs); align-items: flex-start; min-height: 32px; font-size: 14px; color: var(--fg-soft); cursor: pointer; }
+  .lab-check input { width: 18px; height: 18px; margin: var(--space-3xs) 0 0; flex: none; accent-color: var(--accent-text); }
+  .lab-out { min-width: 0; display: grid; gap: var(--space-xs); align-content: start; padding-top: var(--space-sm); border-top: 2px solid var(--line); }
+  @media (min-width: 900px) { .lab-out { padding: 0 0 0 var(--space-md); border-top: 0; border-left: 2px solid var(--line); } }
+  .lab-head { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.3; color: var(--fg); font-variant-numeric: tabular-nums; }
+  .lab-head.ok { color: var(--good-text); } .lab-head.bad { color: var(--bad-text); }
+  .lab-rows { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-3xs) var(--space-sm); margin: 0; font-size: 14px; }
+  .lab-rows dt { color: var(--muted); min-width: 0; } .lab-rows dd { margin: 0; text-align: right; font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  .lab-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2xs); }
+  .lab-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-3xs) var(--space-xs); font-size: 13.5px; }
+  .lab-bar .w { min-width: 0; overflow-wrap: anywhere; color: var(--fg-soft); }
+  .lab-bar .x { font-family: var(--mono); font-size: 12.5px; color: var(--fg); font-variant-numeric: tabular-nums; }
+  .lab-bar .track { grid-column: 1 / -1; height: 10px; background: var(--panel-2); }
+  .lab-bar .track i { display: block; height: 100%; background: var(--accent-text); transform-origin: left; transform: scaleX(var(--p, 0)); transition: transform 200ms ease-out; }
+  .lab-bar.ok .track i { background: var(--good-text); } .lab-bar.bad .track i { background: var(--red); }
+  .lab-rows:empty, .lab-bars:empty, .lab-checks:empty { display: none; }
+  .lab-checks li { font-family: var(--font-body, inherit); font-size: 14px; }
+  @media (prefers-reduced-motion: reduce) { .lab-bar .track i { transition: none; } }
+  .ai-pre code { font: inherit; color: inherit; background: none; padding: 0; border: 0; border-radius: 0; counter-reset: ln; }
+  .ai-code.is-numbered .ai-pre { padding-left: var(--space-xs); }
+  .ai-code.is-numbered .l::before { counter-increment: ln; content: counter(ln); display: inline-block; width: 3ch; margin-right: var(--space-md);
+    text-align: right; color: var(--code-muted); opacity: 0.7; user-select: none; -webkit-user-select: none; }
+  .ai-pre .t-c { color: var(--code-muted); }
+  .ai-pre .t-s { color: var(--code-str); }
+  .ai-pre .t-n, .ai-pre .t-b { color: var(--code-num); }
+  .ai-pre .t-k { color: var(--code-kw); font-weight: 500; }
+  .ai-pre .t-f { color: var(--code-fn); }
+  .ai-pre .t-d { color: var(--code-kw); }
+  .ai-pre .t-v { color: var(--code-var); }
+  .ai-pre ::selection { background: var(--color-mark); color: var(--color-mark-ink); }
+  @media (max-width: 560px) { .ai-pre { font-size: 12.5px; padding: var(--space-sm); } .ai-code-bar { padding-left: var(--space-sm); } }
+  @media (prefers-reduced-motion: reduce) { .ai-copy { transition: none; } }
+  .ai-step { display: grid; gap: var(--space-sm); min-width: 0; }
+  .ai-step h3, .ai-step .do { margin: 0; }
+  .ai-list { margin: 0; padding-left: var(--space-md); display: grid; gap: var(--space-3xs); }
+  .ai-guide { display: grid; gap: var(--space-md); min-width: 0; }
+  .ai-refs { display: grid; gap: var(--space-sm); min-width: 0; }
+  .ai-cols { display: grid; gap: var(--space-sm); min-width: 0; grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 760px) { .ai-cols { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); } }
+  .ai-col { min-width: 0; padding-top: var(--space-xs); border-top: 2px solid var(--line); }
+  .ai-col h4 { margin: 0 0 var(--space-2xs); }
+
+</style>
+</head>
+<body class="wb">
+<!-- shell:start -->
+<aside class="wb-side" aria-label="Site">
+<a class="wb-mark" href="../index.html" aria-label="See How It Works, home"><span>See How</span><span>It Works</span></a>
+<details class="wb-pages" open data-wb-pages>
+<summary>AI pages</summary>
+<nav aria-label="AI pages">
+<a class="wb-road" href="index.html">AI roadmap</a>
+<details class="wb-g"><summary>Phase 1: LLM foundations</summary><ul>
+<li><a href="llm-fundamentals.html"><span class="t">How LLMs work</span><span class="n">AI1</span></a></li>
+<li><a href="prompting-structured-output.html"><span class="t">Prompting &amp; structured output</span><span class="n">AI2</span></a></li>
+<li><a href="calling-models-in-code.html"><span class="t">Calling models in code</span><span class="n">AI3</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 2: Agents with LangChain</summary><ul>
+<li><a href="tools-function-calling.html"><span class="t">Tools &amp; function calling</span><span class="n">AI4</span></a></li>
+<li><a href="agent-loop.html"><span class="t">The agent loop</span><span class="n">AI5</span></a></li>
+<li><a href="memory.html"><span class="t">Memory</span><span class="n">AI6</span></a></li>
+<li><a href="context-engineering.html"><span class="t">Context engineering</span><span class="n">AI7</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 3: RAG</summary><ul>
+<li><a href="embeddings-vector-stores.html"><span class="t">Embeddings &amp; vector stores</span><span class="n">AI8</span></a></li>
+<li><a href="ingestion-chunking.html"><span class="t">Ingestion &amp; chunking</span><span class="n">AI9</span></a></li>
+<li><a href="basic-rag-chain.html"><span class="t">Basic RAG chain</span><span class="n">AI10</span></a></li>
+<li><a href="advanced-retrieval.html"><span class="t">Advanced retrieval</span><span class="n">AI11</span></a></li>
+</ul></details>
+<details class="wb-g" open><summary>Phase 4: Orchestration with LangGraph</summary><ul>
+<li><a href="langgraph-basics.html"><span class="t">LangGraph basics</span><span class="n">AI12</span></a></li>
+<li><a href="agent-design-patterns.html" aria-current="page"><span class="t">Agent design patterns</span><span class="n">AI13</span></a></li>
+<li><a href="human-in-the-loop.html"><span class="t">Human in the loop</span><span class="n">AI14</span></a></li>
+<li><a href="multi-agent-systems.html"><span class="t">Multi-agent systems</span><span class="n">AI15</span></a></li>
+<li><a href="agentic-rag.html"><span class="t">Agentic RAG</span><span class="n">AI16</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 5: Tools &amp; integration</summary><ul>
+<li><a href="mcp.html"><span class="t">MCP</span><span class="n">AI17</span></a></li>
+<li><a href="ai-in-dotnet.html"><span class="t">AI in .NET</span><span class="n">AI18</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 6: Safety, evals &amp; observability</summary><ul>
+<li><a href="guardrails-security.html"><span class="t">Guardrails &amp; security</span><span class="n">AI19</span></a></li>
+<li><a href="evaluation.html"><span class="t">Evaluation</span><span class="n">AI20</span></a></li>
+<li><a href="observability.html"><span class="t">Observability</span><span class="n">AI21</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 7: Production &amp; AI system design</summary><ul>
+<li><a href="serving-ai-app.html"><span class="t">Serving an AI app</span><span class="n">AI22</span></a></li>
+<li><a href="cost-latency.html"><span class="t">Cost &amp; latency</span><span class="n">AI23</span></a></li>
+<li><a href="deploying-aws.html"><span class="t">Deploying on AWS</span><span class="n">AI24</span></a></li>
+<li><a href="ai-system-design-interview.html"><span class="t">AI system design interview</span><span class="n">AI25</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 8: Build</summary><ul>
+<li><a href="capstone-python.html"><span class="t">Capstone 1 (Python)</span><span class="n">AI26</span></a></li>
+<li><a href="capstone-portfolio.html"><span class="t">Capstone 2 (portfolio)</span><span class="n">AI27</span></a></li>
+</ul></details>
+</nav></details>
+<nav class="wb-subjects" aria-label="Subjects"><h2>Subjects</h2><ul>
+<li><a href="../system-design/index.html">System Design<span class="n">39</span></a></li>
+<li><a href="../aws-cloud-practitioner/index.html">AWS<span class="n">100</span></a></li>
+<li><a href="../python-fundamentals/index.html">Python<span class="n">20</span></a></li>
+<li><a href="index.html">Angular<span class="n">15</span></a></li>
+<li><a href="index.html" aria-current="true">AI<span class="n">27</span></a></li></ul></nav>
+</aside>
+<!-- shell:end -->
+
+<div class="wrap explainer">
+  <div class="topbar">
+    <a class="wordmark" href="../index.html" aria-label="See How It Works, home"><span>See How</span><span>It Works</span></a>
+    <a class="back" href="index.html">Back to AI roadmap</a>
+    <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch theme"></button>
+  </div>
+
+  <header>
+    <p class="crumbs">AI13, Phase 4: Orchestration with LangGraph, a code guide</p>
+    <h1>Agent design patterns</h1>
+    <ul class="lede"><li>Most useful agents are one of a few shapes. Learn the shapes, and you can design new agents from parts you already understand.</li><li>Each pattern is a graph from AI12 with one job: route the request, improve an answer, or carry out a plan.</li><li>You will build all three. The model calls are stand-ins, so the control flow runs offline and you can test it.</li></ul>
+  </header>
+
+  <section aria-labelledby="storyH">
+    <h2 class="stage-title" id="storyH">Walkthrough: Three shapes, one graph each</h2>
+    <div class="stage-kind">Use Next ▶ to go one step at a time, or Play all</div>
+    <div class="story" id="story">
+      <div class="scroll ai-story-scroll"><svg class="diagram nf-canvas ai-story-svg" id="storySvg" viewBox="0 0 760 370" role="img" aria-label="Three shapes, one graph each"></svg></div>
+    </div>
+  </section>
+
+  <h2 class="part-title">Try it yourself</h2>
+  <p class="sub">Experiment first, then build the piece yourself, step by step.</p>
+  <section class="lab" id="lab" aria-labelledby="labH">
+    <h2 class="stage-title" id="labH">1. Reflection: how many rounds?</h2>
+    <div class="stage-kind">Example numbers. Each round is two model calls (critique, then revise). The loop ends when the critic is satisfied or the limit is hit.</div>
+    <div class="lab-grid">
+      <div class="lab-in"><div class="lab-ctl"><span class="lab-lab" id="lab-start-l">First draft</span><div class="controls lab-seg" role="group" aria-labelledby="lab-start-l" data-seg="start"><button class="btn" type="button" data-v="weak" aria-pressed="false">Weak</button><button class="btn" type="button" data-v="ok" aria-pressed="true">Decent</button><button class="btn" type="button" data-v="good" aria-pressed="false">Good</button></div></div><div class="lab-ctl"><label for="lab-max"><span>Round limit</span><output id="lab-max-o" for="lab-max"></output></label><input class="lab-range" type="range" id="lab-max" min="0" max="6" step="1" value="2"></div></div>
+      <div class="lab-out" aria-live="polite"><p class="lab-head" id="labHead"></p><dl class="lab-rows" id="labRows"></dl><ul class="lab-bars" id="labBars"></ul><ul class="checks lab-checks" id="labChecks"></ul></div>
+    </div>
+    <p class="hint">A good first draft skips the loop after one critique. A round limit is what stops a picky critic from looping forever.</p>
+  </section>
+
+  <section aria-labelledby="buildH">
+    <h2 class="stage-title" id="buildH">Build it</h2>
+    <div class="stage-kind">Install the package first: <span class="mono">pip install langgraph</span>. Build <span class="mono">patterns.py</span> in one file, one step at a time. The “model” in each step is a plain Python function, so the control flow runs offline. Swap in the SDK call from AI3 when you want real answers.</div>
+    <div class="ai-guide">
+      <article class="card ai-step">
+        <h3>Step 1: Router with a fallback</h3>
+        <p class="do">Create <span class="mono">patterns.py</span>. The router classifies the request into a kind, sends it to one specialist, and sends anything it does not recognise to a fallback, so no request reaches a dead end.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">patterns.py</span><span class="ai-code-lang">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="patterns.py code"><code><span class="l"><span class="t-k">from</span> typing <span class="t-k">import</span> TypedDict</span>
+<span class="l"><span class="t-k">from</span> langgraph.graph <span class="t-k">import</span> StateGraph, START, END</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">class</span> <span class="t-f">RouterState</span>(TypedDict):</span>
+<span class="l">    request: <span class="t-b">str</span></span>
+<span class="l">    kind: <span class="t-b">str</span></span>
+<span class="l">    answer: <span class="t-b">str</span></span>
+<span class="l"></span>
+<span class="l">KINDS = (<span class="t-s">"billing"</span>, <span class="t-s">"shipping"</span>)</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">classify</span>(state: RouterState) -&gt; <span class="t-b">dict</span>:</span>
+<span class="l">    text = state[<span class="t-s">"request"</span>].<span class="t-f">lower</span>()</span>
+<span class="l">    <span class="t-k">for</span> kind <span class="t-k">in</span> KINDS:</span>
+<span class="l">        <span class="t-k">if</span> kind <span class="t-k">in</span> text <span class="t-k">or</span> (kind == <span class="t-s">"billing"</span> <span class="t-k">and</span> <span class="t-s">"refund"</span> <span class="t-k">in</span> text):</span>
+<span class="l">            <span class="t-k">return</span> {<span class="t-s">"kind"</span>: kind}</span>
+<span class="l">    <span class="t-k">return</span> {<span class="t-s">"kind"</span>: <span class="t-s">"unknown"</span>}          <span class="t-c"># the fallback is a kind too</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">billing</span>(state: RouterState) -&gt; <span class="t-b">dict</span>:</span>
+<span class="l">    <span class="t-k">return</span> {<span class="t-s">"answer"</span>: <span class="t-s">"Billing team: refunds take 5 business days."</span>}</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">shipping</span>(state: RouterState) -&gt; <span class="t-b">dict</span>:</span>
+<span class="l">    <span class="t-k">return</span> {<span class="t-s">"answer"</span>: <span class="t-s">"Shipping team: orders over 50 dollars ship free."</span>}</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">fallback</span>(state: RouterState) -&gt; <span class="t-b">dict</span>:</span>
+<span class="l">    <span class="t-k">return</span> {<span class="t-s">"answer"</span>: <span class="t-s">"A person will reply within one working day."</span>}</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">route</span>(state: RouterState) -&gt; <span class="t-b">str</span>:</span>
+<span class="l">    <span class="t-k">return</span> state[<span class="t-s">"kind"</span>] <span class="t-k">if</span> state[<span class="t-s">"kind"</span>] <span class="t-k">in</span> KINDS <span class="t-k">else</span> <span class="t-s">"unknown"</span></span>
+<span class="l"></span>
+<span class="l">g = <span class="t-f">StateGraph</span>(RouterState)</span>
+<span class="l">g.<span class="t-f">add_node</span>(<span class="t-s">"classify"</span>, classify)</span>
+<span class="l">g.<span class="t-f">add_node</span>(<span class="t-s">"billing"</span>, billing)</span>
+<span class="l">g.<span class="t-f">add_node</span>(<span class="t-s">"shipping"</span>, shipping)</span>
+<span class="l">g.<span class="t-f">add_node</span>(<span class="t-s">"unknown"</span>, fallback)</span>
+<span class="l">g.<span class="t-f">add_edge</span>(START, <span class="t-s">"classify"</span>)</span>
+<span class="l">g.<span class="t-f">add_conditional_edges</span>(<span class="t-s">"classify"</span>, route, {<span class="t-s">"billing"</span>: <span class="t-s">"billing"</span>, <span class="t-s">"shipping"</span>: <span class="t-s">"shipping"</span>, <span class="t-s">"unknown"</span>: <span class="t-s">"unknown"</span>})</span>
+<span class="l"><span class="t-k">for</span> node <span class="t-k">in</span> (<span class="t-s">"billing"</span>, <span class="t-s">"shipping"</span>, <span class="t-s">"unknown"</span>):</span>
+<span class="l">    g.<span class="t-f">add_edge</span>(node, END)</span>
+<span class="l">router = g.<span class="t-f">compile</span>()</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">for</span> question <span class="t-k">in</span> [<span class="t-s">"I need a refund"</span>, <span class="t-s">"Is shipping free?"</span>, <span class="t-s">"My cat is lost"</span>]:</span>
+<span class="l">    <span class="t-b">print</span>(question, <span class="t-s">"-&gt;"</span>, router.<span class="t-f">invoke</span>({<span class="t-s">"request"</span>: question})[<span class="t-s">"answer"</span>])</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> Three lines: the refund question goes to billing, the shipping question to shipping, and the cat question to the fallback.</p>
+        <ul class="ai-list"><li>Ask “refund my shipping fee”. Two kinds match, and billing wins because it is checked first. Decide whether that is right, and change <span class="mono">classify</span> if not.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 2: Reflection with a round limit</h3>
+        <p class="do">Add a reflection loop: draft, critique, revise. The critic is a plain function here, and it checks a rule: the answer must contain a number. The loop stops when the critic is satisfied or after three rounds.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-k">class</span> <span class="t-f">ReflectState</span>(TypedDict):</span>
+<span class="l">    draft: <span class="t-b">str</span></span>
+<span class="l">    critique: <span class="t-b">str</span></span>
+<span class="l">    rounds: <span class="t-b">int</span></span>
+<span class="l"></span>
+<span class="l">MAX_ROUNDS = <span class="t-n">3</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">write</span>(state: ReflectState) -&gt; <span class="t-b">dict</span>:</span>
+<span class="l">    <span class="t-c"># the first draft has no number; the revision adds one</span></span>
+<span class="l">    <span class="t-k">if</span> state.<span class="t-f">get</span>(<span class="t-s">"critique"</span>):</span>
+<span class="l">        <span class="t-k">return</span> {<span class="t-s">"draft"</span>: <span class="t-s">"Refunds take 5 business days."</span>, <span class="t-s">"rounds"</span>: state[<span class="t-s">"rounds"</span>] + <span class="t-n">1</span>}</span>
+<span class="l">    <span class="t-k">return</span> {<span class="t-s">"draft"</span>: <span class="t-s">"Refunds take a while."</span>, <span class="t-s">"rounds"</span>: state[<span class="t-s">"rounds"</span>] + <span class="t-n">1</span>}</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">critique</span>(state: ReflectState) -&gt; <span class="t-b">dict</span>:</span>
+<span class="l">    has_number = <span class="t-b">any</span>(ch.<span class="t-f">isdigit</span>() <span class="t-k">for</span> ch <span class="t-k">in</span> state[<span class="t-s">"draft"</span>])</span>
+<span class="l">    <span class="t-k">return</span> {<span class="t-s">"critique"</span>: <span class="t-s">""</span> <span class="t-k">if</span> has_number <span class="t-k">else</span> <span class="t-s">"Name the number of days."</span>}</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">next_step</span>(state: ReflectState) -&gt; <span class="t-b">str</span>:</span>
+<span class="l">    <span class="t-k">if</span> <span class="t-k">not</span> state[<span class="t-s">"critique"</span>]:</span>
+<span class="l">        <span class="t-k">return</span> <span class="t-s">"done"</span></span>
+<span class="l">    <span class="t-k">if</span> state[<span class="t-s">"rounds"</span>] &gt;= MAX_ROUNDS:</span>
+<span class="l">        <span class="t-k">return</span> <span class="t-s">"stop"</span></span>
+<span class="l">    <span class="t-k">return</span> <span class="t-s">"revise"</span></span>
+<span class="l"></span>
+<span class="l">r = <span class="t-f">StateGraph</span>(ReflectState)</span>
+<span class="l">r.<span class="t-f">add_node</span>(<span class="t-s">"write"</span>, write)</span>
+<span class="l">r.<span class="t-f">add_node</span>(<span class="t-s">"critique"</span>, critique)</span>
+<span class="l">r.<span class="t-f">add_edge</span>(START, <span class="t-s">"write"</span>)</span>
+<span class="l">r.<span class="t-f">add_edge</span>(<span class="t-s">"write"</span>, <span class="t-s">"critique"</span>)</span>
+<span class="l">r.<span class="t-f">add_conditional_edges</span>(<span class="t-s">"critique"</span>, next_step, {<span class="t-s">"revise"</span>: <span class="t-s">"write"</span>, <span class="t-s">"done"</span>: END, <span class="t-s">"stop"</span>: END})</span>
+<span class="l">reflect = r.<span class="t-f">compile</span>()</span>
+<span class="l"></span>
+<span class="l">final = reflect.<span class="t-f">invoke</span>({<span class="t-s">"draft"</span>: <span class="t-s">""</span>, <span class="t-s">"critique"</span>: <span class="t-s">""</span>, <span class="t-s">"rounds"</span>: <span class="t-n">0</span>})</span>
+<span class="l"><span class="t-b">print</span>(final[<span class="t-s">"draft"</span>], <span class="t-s">"| rounds:"</span>, final[<span class="t-s">"rounds"</span>])</span>
+<span class="l"><span class="t-k">assert</span> final[<span class="t-s">"rounds"</span>] == <span class="t-n">2</span> <span class="t-k">and</span> <span class="t-s">"5"</span> <span class="t-k">in</span> final[<span class="t-s">"draft"</span>]</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> The revised draft with the number, after two rounds. The loop stopped because the critic was satisfied, not because it ran out of rounds.</p>
+        <ul class="ai-list"><li>Change the revision string in <span class="mono">write</span> so it has no digit. The critic is then never satisfied. Confirm the loop stops at three rounds.</li><li>Explain why the round limit matters more when the critic is a model than when it is a rule.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 3: Plan and execute, with recovery</h3>
+        <p class="do">Add a planner, an executor and a recovery step. The planner returns a list of steps. The executor runs them in order. If a step fails, the recovery step replans the remaining work, with a limit on replans.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-k">class</span> <span class="t-f">PlanState</span>(TypedDict):</span>
+<span class="l">    steps: <span class="t-b">list</span></span>
+<span class="l">    done: <span class="t-b">list</span></span>
+<span class="l">    failed: <span class="t-b">str</span></span>
+<span class="l">    replans: <span class="t-b">int</span></span>
+<span class="l"></span>
+<span class="l">MAX_REPLANS = <span class="t-n">2</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">planner</span>(state: PlanState) -&gt; <span class="t-b">dict</span>:</span>
+<span class="l">    <span class="t-k">return</span> {<span class="t-s">"steps"</span>: [<span class="t-s">"find order"</span>, <span class="t-s">"check stock"</span>, <span class="t-s">"send reply"</span>], <span class="t-s">"replans"</span>: state[<span class="t-s">"replans"</span>]}</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">executor</span>(state: PlanState) -&gt; <span class="t-b">dict</span>:</span>
+<span class="l">    step = state[<span class="t-s">"steps"</span>][<span class="t-n">0</span>]</span>
+<span class="l">    <span class="t-k">if</span> step == <span class="t-s">"check stock"</span> <span class="t-k">and</span> state[<span class="t-s">"replans"</span>] == <span class="t-n">0</span>:</span>
+<span class="l">        <span class="t-k">return</span> {<span class="t-s">"failed"</span>: step}       <span class="t-c"># the first attempt fails</span></span>
+<span class="l">    <span class="t-k">return</span> {<span class="t-s">"done"</span>: state[<span class="t-s">"done"</span>] + [step], <span class="t-s">"steps"</span>: state[<span class="t-s">"steps"</span>][<span class="t-n">1</span>:], <span class="t-s">"failed"</span>: <span class="t-s">""</span>}</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">recover</span>(state: PlanState) -&gt; <span class="t-b">dict</span>:</span>
+<span class="l">    <span class="t-c"># retry the failed step, then finish the rest of the plan</span></span>
+<span class="l">    <span class="t-k">return</span> {<span class="t-s">"steps"</span>: [<span class="t-s">"check stock again"</span>, <span class="t-s">"send reply"</span>], <span class="t-s">"failed"</span>: <span class="t-s">""</span>, <span class="t-s">"replans"</span>: state[<span class="t-s">"replans"</span>] + <span class="t-n">1</span>}</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">after_executor</span>(state: PlanState) -&gt; <span class="t-b">str</span>:</span>
+<span class="l">    <span class="t-k">if</span> state[<span class="t-s">"failed"</span>]:</span>
+<span class="l">        <span class="t-k">return</span> <span class="t-s">"recover"</span> <span class="t-k">if</span> state[<span class="t-s">"replans"</span>] &lt; MAX_REPLANS <span class="t-k">else</span> <span class="t-s">"give_up"</span></span>
+<span class="l">    <span class="t-k">return</span> <span class="t-s">"finished"</span> <span class="t-k">if</span> <span class="t-k">not</span> state[<span class="t-s">"steps"</span>] <span class="t-k">else</span> <span class="t-s">"continue"</span></span>
+<span class="l"></span>
+<span class="l">p = <span class="t-f">StateGraph</span>(PlanState)</span>
+<span class="l">p.<span class="t-f">add_node</span>(<span class="t-s">"planner"</span>, planner)</span>
+<span class="l">p.<span class="t-f">add_node</span>(<span class="t-s">"executor"</span>, executor)</span>
+<span class="l">p.<span class="t-f">add_node</span>(<span class="t-s">"recover"</span>, recover)</span>
+<span class="l">p.<span class="t-f">add_edge</span>(START, <span class="t-s">"planner"</span>)</span>
+<span class="l">p.<span class="t-f">add_edge</span>(<span class="t-s">"planner"</span>, <span class="t-s">"executor"</span>)</span>
+<span class="l">p.<span class="t-f">add_conditional_edges</span>(<span class="t-s">"executor"</span>, after_executor,</span>
+<span class="l">                        {<span class="t-s">"recover"</span>: <span class="t-s">"recover"</span>, <span class="t-s">"give_up"</span>: END, <span class="t-s">"finished"</span>: END, <span class="t-s">"continue"</span>: <span class="t-s">"executor"</span>})</span>
+<span class="l">p.<span class="t-f">add_edge</span>(<span class="t-s">"recover"</span>, <span class="t-s">"executor"</span>)</span>
+<span class="l">plan_run = p.<span class="t-f">compile</span>()</span>
+<span class="l"></span>
+<span class="l">result = plan_run.<span class="t-f">invoke</span>({<span class="t-s">"steps"</span>: [], <span class="t-s">"done"</span>: [], <span class="t-s">"failed"</span>: <span class="t-s">""</span>, <span class="t-s">"replans"</span>: <span class="t-n">0</span>})</span>
+<span class="l"><span class="t-b">print</span>(<span class="t-s">"done:"</span>, result[<span class="t-s">"done"</span>], <span class="t-s">"| replans:"</span>, result[<span class="t-s">"replans"</span>])</span>
+<span class="l"><span class="t-k">assert</span> result[<span class="t-s">"replans"</span>] == <span class="t-n">1</span> <span class="t-k">and</span> result[<span class="t-s">"done"</span>][-<span class="t-n">1</span>] == <span class="t-s">"send reply"</span></span></code></pre></figure>
+        <p class="note"><b>You should see.</b> The done list ends with <span class="mono">send reply</span>, and replans is 1. The stock check failed once, the recovery replanned, and the run finished.</p>
+        <ul class="ai-list"><li>Set the replan limit to 0 and run. Confirm the run gives up, and note what the user would see in a real system.</li><li>Explain what this recovery step cannot fix: a plan that is wrong from the start. Who should notice that?</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 4: Combine two patterns</h3>
+        <p class="do">Put the router first, then send refund requests through the reflection loop before they are returned. This is how real agents combine patterns: each pattern handles one concern.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-k">def</span> <span class="t-f">billing_with_review</span>(request):</span>
+<span class="l">    checked = reflect.<span class="t-f">invoke</span>({<span class="t-s">"draft"</span>: <span class="t-s">""</span>, <span class="t-s">"critique"</span>: <span class="t-s">""</span>, <span class="t-s">"rounds"</span>: <span class="t-n">0</span>})</span>
+<span class="l">    <span class="t-k">return</span> checked[<span class="t-s">"draft"</span>]</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">billing_reviewed</span>(state: RouterState) -&gt; <span class="t-b">dict</span>:</span>
+<span class="l">    <span class="t-k">return</span> {<span class="t-s">"answer"</span>: <span class="t-f">billing_with_review</span>(state[<span class="t-s">"request"</span>])}</span>
+<span class="l"></span>
+<span class="l">combined = <span class="t-f">StateGraph</span>(RouterState)</span>
+<span class="l">combined.<span class="t-f">add_node</span>(<span class="t-s">"classify"</span>, classify)</span>
+<span class="l">combined.<span class="t-f">add_node</span>(<span class="t-s">"billing"</span>, billing_reviewed)</span>
+<span class="l">combined.<span class="t-f">add_node</span>(<span class="t-s">"shipping"</span>, shipping)</span>
+<span class="l">combined.<span class="t-f">add_node</span>(<span class="t-s">"unknown"</span>, fallback)</span>
+<span class="l">combined.<span class="t-f">add_edge</span>(START, <span class="t-s">"classify"</span>)</span>
+<span class="l">combined.<span class="t-f">add_conditional_edges</span>(<span class="t-s">"classify"</span>, route, {<span class="t-s">"billing"</span>: <span class="t-s">"billing"</span>, <span class="t-s">"shipping"</span>: <span class="t-s">"shipping"</span>, <span class="t-s">"unknown"</span>: <span class="t-s">"unknown"</span>})</span>
+<span class="l"><span class="t-k">for</span> node <span class="t-k">in</span> (<span class="t-s">"billing"</span>, <span class="t-s">"shipping"</span>, <span class="t-s">"unknown"</span>):</span>
+<span class="l">    combined.<span class="t-f">add_edge</span>(node, END)</span>
+<span class="l">combined_app = combined.<span class="t-f">compile</span>()</span>
+<span class="l"><span class="t-b">print</span>(combined_app.<span class="t-f">invoke</span>({<span class="t-s">"request"</span>: <span class="t-s">"I need a refund"</span>})[<span class="t-s">"answer"</span>])</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> The billing answer, now produced by the reflection loop. The router and the loop are separate graphs, so each can be tested alone.</p>
+        <ul class="ai-list"><li>Explain why the router and the reflection loop should be tested separately, before they are combined.</li></ul>
+      </article>
+    </div>
+  </section>
+
+  <section aria-labelledby="doneH">
+    <h2 id="doneH">Done when</h2>
+    <div class="card"><ul class="ai-list"><li>You can name the three patterns, and the situation each one fits.</li><li>Each loop has a limit: a round count or a replan count.</li><li>Your router sends every request somewhere, including the unknown ones.</li><li>You can explain why patterns combine well when each one handles one concern.</li></ul></div>
+  </section>
+
+  <section aria-labelledby="cheatH">
+    <h2 id="cheatH">Cheat-sheet</h2>
+    <ul class="cheat">
+      <li><span class="if">Requests land in the wrong specialist</span><span class="arrow">→</span><span class="then">The classifier is too loose. Test it on a list of real requests before you add specialists</span></li>
+      <li><span class="if">A reflection loop costs a lot and changes little</span><span class="arrow">→</span><span class="then">The critic is too strict, or it checks the wrong thing. Give the critic a concrete rule</span></li>
+      <li><span class="if">A plan runs in the wrong order</span><span class="arrow">→</span><span class="then">The planner has no check on dependencies. Add the dependency to the plan, or check each step before running it</span></li>
+      <li><span class="if">An agent loops between two nodes</span><span class="arrow">→</span><span class="then">Add a counter in the state and a limit in the conditional edge (AI12, step 3)</span></li>
+      <li><span class="if">The combined agent is hard to debug</span><span class="arrow">→</span><span class="then">Test each graph alone, then combine. Name nodes after what they do</span></li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="refH">
+    <h2 id="refH">Reference</h2>
+    <div class="ai-refs">
+      <div class="card ai-ref"><h3>When each pattern fits, and what it costs</h3><div class="ai-cols"><div class="ai-col"><h4>Router</h4><ul><li>Use when requests fall into a few clear kinds</li><li>Cost: one classification call, then a specialist</li><li>Fails when a request belongs to two kinds</li></ul></div><div class="ai-col"><h4>Reflection</h4><ul><li>Use when quality matters more than speed, and a critique is cheap</li><li>Cost: one extra model call per round</li><li>Fails when the critic is no better than the writer</li></ul></div><div class="ai-col"><h4>Plan and execute</h4><ul><li>Use when the task has several dependent steps</li><li>Cost: a plan, plus a call per step, plus replanning</li><li>Fails when the plan is wrong and nothing checks it</li></ul></div></div><p>Every loop needs a limit. A reflection loop can keep finding faults. A plan can replan forever. Put a counter in the state, as in AI12.</p></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="quizH">
+    <h2 id="quizH">Check yourself</h2>
+    <p class="sub">Answer before you open each card.</p>
+    <div class="quiz">
+      <details><summary>What is the cost of the reflection pattern, and when is it worth it?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> One extra model call per round, plus latency. It is worth it when quality matters more than speed and the critique is reliable.</p></div></details>
+      <details><summary>Why does a router need a fallback route?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> A request that matches no specialist would otherwise have no next node. The fallback keeps every request moving to an answer.</p></div></details>
+      <details><summary>What does the replan limit protect against?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> A plan that keeps failing. Without the limit the agent keeps replanning and spending money on the same failure.</p></div></details>
+      <details><summary>Why test each pattern alone before combining them?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> A combined graph fails in more places, and a bug in one pattern is hard to see inside the other. Each graph is small enough to test directly.</p></div></details>
+    </div>
+  </section>
+
+  <footer>Sources: the agent design patterns described in the LangGraph documentation (routing, reflection and plan-and-execute examples). Every model call in this lesson is a stand-in function, so the graphs run offline.</footer>
+</div>
+
+<script>
+  /* ===== Walkthrough: request-path diagram (spec in tools/ai_lessons/diagrams.py) ===== */
+  (function () {
+    const D = {"nodes": {"req": {"x": 60, "y": 170, "icon": "user", "label": "Request", "sub": "", "kind": "user"}, "router": {"x": 180, "y": 170, "icon": "branch", "label": "Router", "sub": "classify", "kind": "mgmt"}, "bill": {"x": 300, "y": 80, "icon": "gear", "label": "Billing", "sub": "specialist", "kind": "compute"}, "tech": {"x": 300, "y": 260, "icon": "gear", "label": "Tech", "sub": "specialist", "kind": "compute"}, "draft": {"x": 450, "y": 80, "icon": "doc", "label": "Draft", "sub": "", "kind": "storage"}, "crit": {"x": 590, "y": 80, "icon": "eye", "label": "Critique", "sub": "max 2 rounds", "kind": "sec"}, "plan": {"x": 450, "y": 260, "icon": "doc", "label": "Plan", "sub": "steps", "kind": "storage"}, "exec": {"x": 590, "y": 260, "icon": "gear", "label": "Execute", "sub": "replan on fail", "kind": "compute"}, "done": {"x": 710, "y": 170, "icon": "flag", "label": "Done", "sub": "", "kind": "plain"}}, "links": [{"a": "req", "b": "router", "label": "", "via": [], "kind": "pub"}, {"a": "router", "b": "bill", "label": "", "via": [], "kind": "pub"}, {"a": "router", "b": "tech", "label": "", "via": [], "kind": "pub"}, {"a": "draft", "b": "crit", "label": "", "via": [], "kind": "pub"}, {"a": "crit", "b": "done", "label": "", "via": [], "kind": "pub"}, {"a": "plan", "b": "exec", "label": "", "via": [], "kind": "pub"}, {"a": "exec", "b": "done", "label": "", "via": [], "kind": "pub"}], "steps": [{"title": "Router", "text": "Classify the request, then send it to one specialist.", "send": [["req", "router", "bill"]], "label": "refund?", "tone": "orange", "on": ["router", "bill"], "ok": [], "down": [], "hot": [], "badge": {}, "focus": ["req", "router", "bill", "tech"]}, {"title": "Reflection", "text": "Draft, critique, revise, and stop after a fixed number of rounds.", "send": [["draft", "crit", "draft", "crit", "done"]], "label": "draft v2", "tone": "orange", "on": ["draft", "crit"], "ok": [], "down": [], "hot": [], "badge": {"crit": "round 2: good"}, "focus": ["draft", "crit", "done"]}, {"title": "Plan and execute", "text": "Plan steps, run each one, replan when a step fails.", "send": [["plan", "exec", "plan", "exec", "done"]], "label": "step 2", "tone": "orange", "on": ["plan", "exec"], "ok": [], "down": [], "hot": [], "badge": {"exec": "step failed: replan"}, "focus": ["plan", "exec", "done"]}]};
+    const svg = Kit.$('storySvg');
+    const net = Kit.net(svg, { nodes: D.nodes, links: D.links });
+    function paint(s) {
+      net.reset();
+      if (s.focus) net.focus(s.focus);
+      s.on.forEach(id => net.state(id, 'on'));
+      s.ok.forEach(id => net.state(id, 'ok'));
+      s.down.forEach(id => net.state(id, 'down'));
+      s.hot.forEach(h => net.link(h[0], h[1], 'hot'));
+      for (const id in s.badge) net.badge(id, s.badge[id]);
+      const ids = s.on.concat(s.ok);                       /* narrow screens scroll sideways: keep the lit tiles in view */
+      const box = svg.parentElement;
+      if (ids.length && box.scrollWidth > box.clientWidth + 4) {
+        const k = svg.clientWidth / svg.viewBox.baseVal.width;
+        const x = ids.reduce((t, id) => t + D.nodes[id].x, 0) / ids.length * k;
+        box.scrollTo({ left: Math.max(0, x - box.clientWidth / 2), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      }
+    }
+    Kit.story({
+      root: Kit.$('story'),
+      show(i) { paint(D.steps[i]); },
+      steps: D.steps.map(s => ({
+        title: s.title, text: s.text,
+        play: s.send.length ? async run => {
+          net.reset();
+          if (s.focus) net.focus(s.focus);
+          for (const r of s.send) await net.send(r, { run, label: s.label, tone: s.tone });
+        } : undefined
+      }))
+    });
+  })();
+  /* ===== Try it: lab (spec in tools/ai_lessons/labs.py) ===== */
+  (function () {
+    const S = {"controls": [{"id": "start", "type": "seg", "step": 1, "unit": ""}, {"id": "max", "type": "range", "step": 1, "unit": ""}], "key": ""};
+    const n = (x, d = 0) => Number(x).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+    const usd = (x, d = 2) => '$' + n(x, d);
+    const esc = s => String(s).replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[ch]);
+    function compute(v) {
+let q = { weak: 0.4, ok: 0.65, good: 0.88 }[v.start], calls = 1; const bars = [['Draft', q, Math.round(q * 100) + '%']]; let r = 0, why = 'limit';
+while (r < v.max) {
+  if (q >= 0.85) { why = 'good'; calls++; bars.push(['Critique ' + (r + 1), q, 'approved', 'ok']); break; }
+  r++; calls += 2; q = q + (1 - q) * 0.45; bars.push(['Round ' + r, q, Math.round(q * 100) + '%']);
+}
+if (r === v.max && q >= 0.85 && why === 'limit') why = 'reached';
+return { head: (why === 'limit' && q < 0.85 ? 'Limit hit at ' : 'Done at ') + Math.round(q * 100) + '% quality, ' + calls + ' model calls',
+  tone: q >= 0.85 ? 'ok' : 'bad', bars,
+  checks: [['info', 'Each round fixes less than the one before. Past two or three rounds you mostly pay for calls.']] };
+    }
+    const root = Kit.$('lab'), dec = st => (String(st).split('.')[1] || '').length;
+    const store = { get() { try { return JSON.parse(localStorage.getItem(S.key) || 'null'); } catch (e) { return null; } },
+                    set(v) { try { localStorage.setItem(S.key, JSON.stringify(v)); } catch (e) { /* storage blocked */ } } };
+    function read() {
+      const v = {};
+      S.controls.forEach(c => {
+        const el = Kit.$('lab-' + c.id);
+        if (c.type === 'range') { v[c.id] = +el.value; Kit.$('lab-' + c.id + '-o').textContent = n(+el.value, dec(c.step)) + c.unit; }
+        else if (c.type === 'check') v[c.id] = el.checked;
+        else v[c.id] = root.querySelector('[data-seg="' + c.id + '"] [aria-pressed="true"]').dataset.v;
+      });
+      return v;
+    }
+    function draw() {
+      const v = read(), r = compute(v) || {};
+      const head = Kit.$('labHead'); head.textContent = r.head || ''; head.className = 'lab-head ' + (r.tone || '');
+      Kit.$('labRows').innerHTML = (r.rows || []).map(([k, x]) => '<dt>' + esc(k) + '</dt><dd>' + esc(x) + '</dd>').join('');
+      Kit.$('labBars').innerHTML = (r.bars || []).map(([k, f, t, tone]) =>
+        '<li class="lab-bar ' + (tone || '') + '"><span class="w">' + esc(k) + '</span><span class="x">' + esc(t) + '</span><span class="track"><i style="--p:' + Math.max(0, Math.min(1, f || 0)).toFixed(3) + '"></i></span></li>').join('');
+      Kit.$('labChecks').innerHTML = (r.checks || []).map(([tone, t]) => '<li class="' + tone + '">' + esc(t) + '</li>').join('');
+      if (S.key) store.set(v);
+    }
+    if (S.key) {
+      const saved = store.get();
+      if (saved) S.controls.forEach(c => { if (c.type === 'check' && c.id in saved) Kit.$('lab-' + c.id).checked = !!saved[c.id]; });
+    }
+    root.querySelectorAll('.lab-range').forEach(el => el.addEventListener('input', draw));
+    root.querySelectorAll('.lab-check input').forEach(el => el.addEventListener('change', draw));
+    root.querySelectorAll('.lab-seg').forEach(g => g.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      g.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+      draw();
+    }));
+    draw();
+  })();
+
+  document.querySelectorAll('[data-copy]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const code = btn.closest('.ai-code').querySelector('pre');
+      const label = btn.querySelector('span');
+      try { await navigator.clipboard.writeText(code.textContent); label.textContent = 'Copied'; btn.classList.add('is-done'); }
+      catch (e) { label.textContent = 'Select and copy'; }
+      setTimeout(() => { label.textContent = 'Copy'; btn.classList.remove('is-done'); }, 1600);
+    });
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="../assets/img/logo.svg?v=1" type="image/svg+xml">
+<title>Prompting &amp; structured output</title>
+<meta name="description" content="Write prompts a model follows: system and user messages, few-shot examples, and JSON output checked against a schema. Then build a triage classifier in Python with LangChain and Pydantic.">
+<link rel="stylesheet" href="../assets/css/theme.css?v=20261122">
+<link rel="stylesheet" href="../assets/css/base.css?v=20261122">
+<link rel="stylesheet" href="../assets/css/explainer.css?v=20261122">
+<script src="../assets/js/theme.js?v=20261122"></script>
+<script src="../assets/js/explainer-kit.js?v=20261122"></script>
+<style>
+  /* Code panel: an editor-style block on the near-black field, in both themes. */
+  :root { --code-panel: var(--color-field); --code-bar: oklch(23.5% 0.011 265); --code-rule: oklch(100% 0 0 / 0.1);
+    --code-ink: oklch(93% 0.006 265); --code-muted: oklch(66% 0.014 265); --code-kw: oklch(76% 0.13 264);
+    --code-str: oklch(87% 0.14 120); --code-num: oklch(81% 0.12 65); --code-fn: oklch(84% 0.09 205); --code-var: oklch(80% 0.1 330); }
+  :root[data-theme="dark"] { --code-panel: oklch(12.5% 0.008 265); --code-bar: oklch(17% 0.01 265); --code-rule: oklch(100% 0 0 / 0.12); }
+  .ai-code { margin: 0; min-width: 0; background: var(--code-panel); color: var(--code-ink); box-shadow: inset 0 0 0 1px var(--code-rule); }
+  .ai-code-bar { display: flex; align-items: center; gap: var(--space-sm); min-height: 44px; padding: 0 var(--space-2xs) 0 var(--space-md);
+    background: var(--code-bar); border-bottom: 1px solid var(--code-rule); font: 500 var(--text-xs)/1.2 var(--font-body); }
+  .ai-code-file { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); font-weight: 500; color: var(--code-ink); }
+  .ai-code-lang { color: var(--code-muted); white-space: nowrap; }
+  .ai-copy { margin-left: auto; display: inline-flex; align-items: center; gap: var(--space-xs); min-height: 36px; padding: 0 var(--space-sm);
+    font: 500 var(--text-xs)/1 var(--font-body); color: var(--code-ink); background: transparent; border: 0; border-radius: 0;
+    box-shadow: inset 0 0 0 1px var(--code-rule); cursor: pointer; transition: box-shadow var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out); }
+  .ai-copy:hover { box-shadow: inset 0 0 0 1px var(--code-muted); }
+  .ai-copy:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+  .ai-copy.is-done { color: var(--code-str); box-shadow: inset 0 0 0 1px var(--code-str); }
+  .ai-pre { margin: 0; padding: var(--space-md) var(--space-md) var(--space-md) var(--space-md); overflow-x: auto; max-width: 100%;
+    font: 400 13.5px/1.7 var(--mono); white-space: pre; tab-size: 4; font-variant-ligatures: none; color: var(--code-ink); background: transparent; }
+  .ai-pre:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+  /* Walkthrough diagram: full width on desktop; on phones it keeps a readable size and scrolls sideways. */
+  .ai-story-svg { display: block; width: 100%; height: auto; }
+  @media (max-width: 560px) { .ai-story-scroll { overflow-x: auto; } .ai-story-svg { min-width: 620px; } }
+  /* Try-it labs (tools/ai_lessons/labs.py): controls on the left, the live result on the right. */
+  .lab-grid { display: grid; gap: var(--space-md); margin-top: var(--space-md); min-width: 0; }
+  @media (min-width: 900px) { .lab-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+  .lab-in { display: grid; gap: var(--space-sm); align-content: start; min-width: 0; }
+  .lab-ctl { min-width: 0; }
+  .lab-ctl label, .lab-lab { display: flex; justify-content: space-between; gap: var(--space-xs); margin: 0 0 var(--space-3xs); font-size: 14px; color: var(--fg-soft); }
+  .lab-ctl output { font-family: var(--mono); font-size: 13px; color: var(--fg); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .lab-range { width: 100%; min-height: 32px; accent-color: var(--accent-text); }
+  .lab-range:focus-visible, .lab-check input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+  .lab-seg { justify-content: flex-start; margin: 0; }
+  .lab-check { display: flex; gap: var(--space-xs); align-items: flex-start; min-height: 32px; font-size: 14px; color: var(--fg-soft); cursor: pointer; }
+  .lab-check input { width: 18px; height: 18px; margin: var(--space-3xs) 0 0; flex: none; accent-color: var(--accent-text); }
+  .lab-out { min-width: 0; display: grid; gap: var(--space-xs); align-content: start; padding-top: var(--space-sm); border-top: 2px solid var(--line); }
+  @media (min-width: 900px) { .lab-out { padding: 0 0 0 var(--space-md); border-top: 0; border-left: 2px solid var(--line); } }
+  .lab-head { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.3; color: var(--fg); font-variant-numeric: tabular-nums; }
+  .lab-head.ok { color: var(--good-text); } .lab-head.bad { color: var(--bad-text); }
+  .lab-rows { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-3xs) var(--space-sm); margin: 0; font-size: 14px; }
+  .lab-rows dt { color: var(--muted); min-width: 0; } .lab-rows dd { margin: 0; text-align: right; font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  .lab-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2xs); }
+  .lab-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-3xs) var(--space-xs); font-size: 13.5px; }
+  .lab-bar .w { min-width: 0; overflow-wrap: anywhere; color: var(--fg-soft); }
+  .lab-bar .x { font-family: var(--mono); font-size: 12.5px; color: var(--fg); font-variant-numeric: tabular-nums; }
+  .lab-bar .track { grid-column: 1 / -1; height: 10px; background: var(--panel-2); }
+  .lab-bar .track i { display: block; height: 100%; background: var(--accent-text); transform-origin: left; transform: scaleX(var(--p, 0)); transition: transform 200ms ease-out; }
+  .lab-bar.ok .track i { background: var(--good-text); } .lab-bar.bad .track i { background: var(--red); }
+  .lab-rows:empty, .lab-bars:empty, .lab-checks:empty { display: none; }
+  .lab-checks li { font-family: var(--font-body, inherit); font-size: 14px; }
+  @media (prefers-reduced-motion: reduce) { .lab-bar .track i { transition: none; } }
+  .ai-pre code { font: inherit; color: inherit; background: none; padding: 0; border: 0; border-radius: 0; counter-reset: ln; }
+  .ai-code.is-numbered .ai-pre { padding-left: var(--space-xs); }
+  .ai-code.is-numbered .l::before { counter-increment: ln; content: counter(ln); display: inline-block; width: 3ch; margin-right: var(--space-md);
+    text-align: right; color: var(--code-muted); opacity: 0.7; user-select: none; -webkit-user-select: none; }
+  .ai-pre .t-c { color: var(--code-muted); }
+  .ai-pre .t-s { color: var(--code-str); }
+  .ai-pre .t-n, .ai-pre .t-b { color: var(--code-num); }
+  .ai-pre .t-k { color: var(--code-kw); font-weight: 500; }
+  .ai-pre .t-f { color: var(--code-fn); }
+  .ai-pre .t-d { color: var(--code-kw); }
+  .ai-pre .t-v { color: var(--code-var); }
+  .ai-pre ::selection { background: var(--color-mark); color: var(--color-mark-ink); }
+  @media (max-width: 560px) { .ai-pre { font-size: 12.5px; padding: var(--space-sm); } .ai-code-bar { padding-left: var(--space-sm); } }
+  @media (prefers-reduced-motion: reduce) { .ai-copy { transition: none; } }
+  .ai-step { display: grid; gap: var(--space-sm); min-width: 0; }
+  .ai-step h3, .ai-step .do { margin: 0; }
+  .ai-list { margin: 0; padding-left: var(--space-md); display: grid; gap: var(--space-3xs); }
+  .ai-guide { display: grid; gap: var(--space-md); min-width: 0; }
+  .ai-refs { display: grid; gap: var(--space-sm); min-width: 0; }
+  .ai-cols { display: grid; gap: var(--space-sm); min-width: 0; grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 760px) { .ai-cols { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); } }
+  .ai-col { min-width: 0; padding-top: var(--space-xs); border-top: 2px solid var(--line); }
+  .ai-col h4 { margin: 0 0 var(--space-2xs); }
+  .ai-grid { display: grid; gap: var(--space-sm); min-width: 0; }
+  @media (min-width: 900px) { .ai-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+  .ai-field { width: 100%; min-height: 12rem; font: inherit; color: inherit; background: transparent; border: 1px solid currentColor; padding: var(--space-xs); box-sizing: border-box; border-radius: 0; resize: vertical; }
+  .ai-field:focus-visible, .ai-toggle input:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+  .ai-toggle { display: flex; align-items: center; gap: var(--space-xs); min-height: 44px; }
+  .ai-msg { border-left: 2px solid currentColor; padding: var(--space-2xs) var(--space-sm); margin: var(--space-xs) 0; min-width: 0; }
+  .ai-msg b { display: block; font-size: 14px; opacity: .75; }
+  .ai-msg pre, .ai-code { white-space: pre-wrap; overflow-wrap: anywhere; margin: var(--space-2xs) 0 0; font-size: 14px; }
+  .ai-readout { margin: 0; font-variant-numeric: tabular-nums; }
+  .ai-checks { list-style: none; margin: var(--space-xs) 0 0; padding: 0; display: grid; gap: var(--space-3xs); }
+  .ai-checks li { padding-left: var(--space-md); position: relative; overflow-wrap: anywhere; }
+  .ai-checks li::before { content: "•"; position: absolute; left: 0; }
+  .ai-checks li.ok::before { content: "✓"; }
+  .ai-checks li.bad::before { content: "✕"; }
+  .ai-checks li.ok { font-weight: 700; }
+  .ai-build { display: grid; gap: var(--space-sm); min-width: 0; }
+  .ai-build ol { padding-left: var(--space-md); margin: 0; display: grid; gap: var(--space-xs); }
+  .ai-build li { min-width: 0; overflow-wrap: anywhere; }
+  .ai-done { border: 1px solid currentColor; padding: var(--space-sm) var(--space-md); }
+  .ai-done ul { margin: var(--space-xs) 0 0; padding-left: var(--space-md); }
+  .ai-done li { margin-bottom: var(--space-3xs); }
+  .ai-done li::marker { content: "☐ "; }
+  .ai-pre { white-space: pre; overflow-x: auto; max-width: 100%; border: 1px solid currentColor; padding: var(--space-sm); font-size: 14px; line-height: 1.5; margin: 0; }
+  .ai-pre:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+  .ai-schema { display: grid; gap: var(--space-xs); grid-template-columns: repeat(2, minmax(0, 1fr)); margin: var(--space-sm) 0; }
+  @media (min-width: 900px) { .ai-schema { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  .ai-schema > div { border: 1px solid currentColor; padding: var(--space-sm); min-width: 0; min-height: 9rem; display: grid; gap: var(--space-3xs); align-content: start; }
+  .ai-schema b { font-size: 16px; overflow-wrap: anywhere; }
+  .ai-schema span { font-size: 14px; opacity: .8; }
+
+</style>
+</head>
+<body class="wb">
+<!-- shell:start -->
+<aside class="wb-side" aria-label="Site">
+<a class="wb-mark" href="../index.html" aria-label="See How It Works, home"><span>See How</span><span>It Works</span></a>
+<details class="wb-pages" open data-wb-pages>
+<summary>AI pages</summary>
+<nav aria-label="AI pages">
+<a class="wb-road" href="index.html">AI roadmap</a>
+<details class="wb-g" open><summary>Phase 1: LLM foundations</summary><ul>
+<li><a href="llm-fundamentals.html"><span class="t">How LLMs work</span><span class="n">AI1</span></a></li>
+<li><a href="prompting-structured-output.html" aria-current="page"><span class="t">Prompting &amp; structured output</span><span class="n">AI2</span></a></li>
+<li><a href="calling-models-in-code.html"><span class="t">Calling models in code</span><span class="n">AI3</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 2: Agents with LangChain</summary><ul>
+<li><a href="tools-function-calling.html"><span class="t">Tools &amp; function calling</span><span class="n">AI4</span></a></li>
+<li><a href="agent-loop.html"><span class="t">The agent loop</span><span class="n">AI5</span></a></li>
+<li><a href="memory.html"><span class="t">Memory</span><span class="n">AI6</span></a></li>
+<li><a href="context-engineering.html"><span class="t">Context engineering</span><span class="n">AI7</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 3: RAG</summary><ul>
+<li><a href="embeddings-vector-stores.html"><span class="t">Embeddings &amp; vector stores</span><span class="n">AI8</span></a></li>
+<li><a href="ingestion-chunking.html"><span class="t">Ingestion &amp; chunking</span><span class="n">AI9</span></a></li>
+<li><a href="basic-rag-chain.html"><span class="t">Basic RAG chain</span><span class="n">AI10</span></a></li>
+<li><a href="advanced-retrieval.html"><span class="t">Advanced retrieval</span><span class="n">AI11</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 4: Orchestration with LangGraph</summary><ul>
+<li><a href="langgraph-basics.html"><span class="t">LangGraph basics</span><span class="n">AI12</span></a></li>
+<li><a href="agent-design-patterns.html"><span class="t">Agent design patterns</span><span class="n">AI13</span></a></li>
+<li><a href="human-in-the-loop.html"><span class="t">Human in the loop</span><span class="n">AI14</span></a></li>
+<li><a href="multi-agent-systems.html"><span class="t">Multi-agent systems</span><span class="n">AI15</span></a></li>
+<li><a href="agentic-rag.html"><span class="t">Agentic RAG</span><span class="n">AI16</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 5: Tools &amp; integration</summary><ul>
+<li><a href="mcp.html"><span class="t">MCP</span><span class="n">AI17</span></a></li>
+<li><a href="ai-in-dotnet.html"><span class="t">AI in .NET</span><span class="n">AI18</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 6: Safety, evals &amp; observability</summary><ul>
+<li><a href="guardrails-security.html"><span class="t">Guardrails &amp; security</span><span class="n">AI19</span></a></li>
+<li><a href="evaluation.html"><span class="t">Evaluation</span><span class="n">AI20</span></a></li>
+<li><a href="observability.html"><span class="t">Observability</span><span class="n">AI21</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 7: Production &amp; AI system design</summary><ul>
+<li><a href="serving-ai-app.html"><span class="t">Serving an AI app</span><span class="n">AI22</span></a></li>
+<li><a href="cost-latency.html"><span class="t">Cost &amp; latency</span><span class="n">AI23</span></a></li>
+<li><a href="deploying-aws.html"><span class="t">Deploying on AWS</span><span class="n">AI24</span></a></li>
+<li><a href="ai-system-design-interview.html"><span class="t">AI system design interview</span><span class="n">AI25</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 8: Build</summary><ul>
+<li><a href="capstone-python.html"><span class="t">Capstone 1 (Python)</span><span class="n">AI26</span></a></li>
+<li><a href="capstone-portfolio.html"><span class="t">Capstone 2 (portfolio)</span><span class="n">AI27</span></a></li>
+</ul></details>
+</nav></details>
+<nav class="wb-subjects" aria-label="Subjects"><h2>Subjects</h2><ul>
+<li><a href="../system-design/index.html">System Design<span class="n">39</span></a></li>
+<li><a href="../aws-cloud-practitioner/index.html">AWS<span class="n">100</span></a></li>
+<li><a href="../python-fundamentals/index.html">Python<span class="n">20</span></a></li>
+<li><a href="index.html">Angular<span class="n">15</span></a></li>
+<li><a href="index.html" aria-current="true">AI<span class="n">27</span></a></li></ul></nav>
+</aside>
+<!-- shell:end -->
+
+<div class="wrap explainer">
+  <div class="topbar">
+    <a class="wordmark" href="../index.html" aria-label="See How It Works, home"><span>See How</span><span>It Works</span></a>
+    <a class="back" href="index.html">Back to AI roadmap</a>
+    <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch theme"></button>
+  </div>
+
+  <header>
+    <p class="crumbs">AI2, Phase 1: LLM foundations</p>
+    <h1>Prompting &amp; structured output</h1>
+    <ul class="lede"><li>A prompt is a list of <b>messages</b> with roles. The system message sets the rules; the user message carries the task.</li><li>Ask for <b>JSON</b> and check it against a <b>schema</b>. Never trust a string you have not parsed and validated.</li><li>You will build a ticket <b>triage classifier</b> that returns a typed Python object, and test it against tricky input.</li></ul>
+  </header>
+
+  <section aria-labelledby="storyH">
+    <h2 class="stage-title" id="storyH">Walkthrough: From messages to a checked object</h2>
+    <div class="stage-kind">Use Next ▶ to go one step at a time, or Play all</div>
+    <div class="story" id="story">
+      <div class="scroll ai-story-scroll"><svg class="diagram nf-canvas ai-story-svg" id="storySvg" viewBox="0 0 760 370" role="img" aria-label="From messages to a checked object"></svg></div>
+    </div>
+  </section>
+
+  <h2 class="part-title">Try it yourself</h2>
+  <p class="sub">Experiment first, then build the piece yourself, step by step.</p>
+  <!-- 2. Message builder -->
+  <section aria-labelledby="msgH">
+    <h2 class="stage-title" id="msgH">1. Build the messages</h2>
+    <div class="stage-kind">Tick the parts you want. The list below is what the model receives, in order.</div>
+    <div class="ai-grid">
+      <div>
+        <label class="ai-toggle"><input type="checkbox" id="useSys" checked> System message: the rules and the output format</label>
+        <label class="ai-toggle"><input type="checkbox" id="useShots" checked> Few-shot examples: two solved tickets</label>
+        <label class="ai-toggle"><input type="checkbox" id="useUser" checked> User message: the ticket to classify</label>
+        <p class="hint">Remove the system message and the model is free to answer in any shape. Remove the examples and it has to guess the labels.</p>
+      </div>
+      <div>
+        <div id="msgOut" aria-live="polite"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. JSON checker -->
+  <section aria-labelledby="jsonH">
+    <h2 class="stage-title" id="jsonH">2. Check the output against the schema</h2>
+    <div class="stage-kind">The schema: category (billing, bug or feature), urgency (whole number 1 to 5), summary (120 characters or fewer), needs_human (true or false). Pick a model reply, or edit it.</div>
+    <div class="ai-schema" aria-label="The four fields the reply must have">
+      <div><b>category</b><span>one of billing, bug, feature</span></div>
+      <div><b>urgency</b><span>a whole number, 1 to 5</span></div>
+      <div><b>summary</b><span>text, 120 characters or fewer</span></div>
+      <div><b>needs_human</b><span>true or false</span></div>
+    </div>
+    <div class="ai-grid">
+      <div>
+        <div class="controls" role="group" aria-label="Sample model replies" id="jsonSeg">
+          <button class="btn" type="button" data-v="good" aria-pressed="true">Good reply</button>
+          <button class="btn" type="button" data-v="fence" aria-pressed="false">Wrapped in a code fence</button>
+          <button class="btn" type="button" data-v="string" aria-pressed="false">Urgency as text</button>
+          <button class="btn" type="button" data-v="enum" aria-pressed="false">Invented category</button>
+          <button class="btn" type="button" data-v="missing" aria-pressed="false">Missing field</button>
+        </div>
+        <label for="jsonIn" class="label">Model reply</label>
+        <textarea class="ai-field" id="jsonIn" spellcheck="false"></textarea>
+      </div>
+      <div>
+        <p class="ai-readout" id="jsonVerdict" aria-live="polite"></p>
+        <ul class="ai-checks" id="jsonErrs"></ul>
+        <p class="hint">Real libraries do this for you: Pydantic reports the same kind of error, and LangChain can retry the call with the error text.</p>
+      </div>
+    </div>
+  </section>
+
+
+  <section aria-labelledby="buildH">
+    <h2 class="stage-title" id="buildH">Build it</h2>
+    <div class="stage-kind">Build <span class="mono">triage.py</span> one step at a time. Steps 1, 2 and 4 run offline with Pydantic. Step 3 calls a model and needs an API key.</div>
+    <div class="ai-guide">
+      <article class="card ai-step">
+        <h3>Step 1: Define the shape</h3>
+        <p class="do">Create <span class="mono">triage.py</span>. Each field is a type, with limits. The descriptions are what a model reads when it fills the fields.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">triage.py</span><span class="ai-code-lang">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="triage.py code"><code><span class="l"><span class="t-k">from</span> typing <span class="t-k">import</span> Literal</span>
+<span class="l"><span class="t-k">from</span> pydantic <span class="t-k">import</span> BaseModel, Field</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">class</span> <span class="t-f">Triage</span>(BaseModel):</span>
+<span class="l">    category: Literal[<span class="t-s">"billing"</span>, <span class="t-s">"bug"</span>, <span class="t-s">"feature"</span>]</span>
+<span class="l">    urgency: <span class="t-b">int</span> = <span class="t-f">Field</span>(ge=<span class="t-n">1</span>, le=<span class="t-n">5</span>, description=<span class="t-s">"1 = low, 5 = service is down"</span>)</span>
+<span class="l">    summary: <span class="t-b">str</span> = <span class="t-f">Field</span>(max_length=<span class="t-n">120</span>, description=<span class="t-s">"one sentence, no names"</span>)</span>
+<span class="l">    needs_human: <span class="t-b">bool</span> = <span class="t-f">Field</span>(description=<span class="t-s">"true if a person must act today"</span>)</span>
+<span class="l"></span>
+<span class="l"><span class="t-b">print</span>(Triage.<span class="t-f">model_validate_json</span>(<span class="t-s">'{"category": "billing", "urgency": 4, "summary": "Charged twice", "needs_human": true}'</span>))</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> The model prints as a typed object: <span class="mono">category='billing' urgency=4 ...</span>.</p>
+        <ul class="ai-list"><li>Print <span class="mono">Triage.model_json_schema()</span> and find the field descriptions in it.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 2: Check replies against the shape</h3>
+        <p class="do">Feed the model four replies: a good one, a fenced one, one with an invented category, and one with urgency 9. Read each result.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-k">from</span> pydantic <span class="t-k">import</span> ValidationError</span>
+<span class="l"></span>
+<span class="l">replies = [</span>
+<span class="l">    <span class="t-s">'{"category": "billing", "urgency": 4, "summary": "x", "needs_human": true}'</span>,</span>
+<span class="l">    <span class="t-s">'```json\n{"category": "billing", "urgency": 4, "summary": "x", "needs_human": true}\n```'</span>,</span>
+<span class="l">    <span class="t-s">'{"category": "refund", "urgency": 2, "summary": "x", "needs_human": true}'</span>,</span>
+<span class="l">    <span class="t-s">'{"category": "bug", "urgency": 9, "summary": "x", "needs_human": false}'</span>,</span>
+<span class="l">]</span>
+<span class="l"><span class="t-k">for</span> text <span class="t-k">in</span> replies:</span>
+<span class="l">    <span class="t-k">try</span>:</span>
+<span class="l">        Triage.<span class="t-f">model_validate_json</span>(text)</span>
+<span class="l">        <span class="t-b">print</span>(<span class="t-s">"accepted"</span>)</span>
+<span class="l">    <span class="t-k">except</span> ValidationError <span class="t-k">as</span> e:</span>
+<span class="l">        <span class="t-b">print</span>(<span class="t-s">"rejected:"</span>, e.<span class="t-f">errors</span>()[<span class="t-n">0</span>][<span class="t-s">"type"</span>])</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> accepted, then rejected for the fence, the invented category and the urgency of 9. The fenced reply is not valid JSON, so it fails.</p>
+        <ul class="ai-list"><li>Send the string “four” as urgency, then the string “4”. Pydantic converts “4” to the number 4; explain why “four” is rejected.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 3: Call the model with structured output</h3>
+        <p class="do">Needs an API key. The model is asked to fill the Triage shape, so the reply arrives already checked. Install the provider package, such as <span class="mono">langchain-anthropic</span>, and replace the model name.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-k">from</span> langchain.chat_models <span class="t-k">import</span> init_chat_model</span>
+<span class="l"></span>
+<span class="l">model = <span class="t-f">init_chat_model</span>(<span class="t-s">"anthropic:your-model-name"</span>, temperature=<span class="t-n">0</span>)</span>
+<span class="l">classifier = model.<span class="t-f">with_structured_output</span>(Triage)</span>
+<span class="l">result = classifier.<span class="t-f">invoke</span>(<span class="t-s">"I was charged twice this month and nothing works in the app."</span>)</span>
+<span class="l"><span class="t-b">print</span>(<span class="t-b">type</span>(result).__name__, result.category, result.urgency)</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> A <span class="mono">Triage</span> object, with a category and an urgency as numbers.</p>
+        <ul class="ai-list"><li>Run five tickets: a billing one, an outage, a feature wish, a vague “it’s broken” and a sarcastic one. Note which fields the model gets wrong.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 4: A valid shape can still be wrong</h3>
+        <p class="do">Build a Triage object with the wrong category. Pydantic accepts it, because the shape is right. Only tests against known answers catch this.</p>
+        <figure class="ai-code" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l">wrong = <span class="t-f">Triage</span>(category=<span class="t-s">"billing"</span>, urgency=<span class="t-n">5</span>, summary=<span class="t-s">"App crashes on login"</span>, needs_human=<span class="t-b">False</span>)</span>
+<span class="l"><span class="t-b">print</span>(<span class="t-s">"accepted, but wrong:"</span>, wrong.category)</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> The object is accepted. The shape is valid, the label is not.</p>
+        <ul class="ai-list"><li>Write one test that would catch this: a ticket with a known category, and the expected answer.</li></ul>
+      </article>
+    </div>
+  </section>
+
+  <section aria-labelledby="doneH">
+    <h2 id="doneH">Done when</h2>
+    <div class="card"><ul class="ai-list"><li>Your schema rejects a reply with an invented category or an urgency of 9.</li><li>You can explain why a valid shape does not prove a correct answer.</li><li>You know which step needs a key and which runs offline.</li></ul></div>
+  </section>
+
+  <section aria-labelledby="cheatH">
+    <h2 id="cheatH">Cheat-sheet</h2>
+    <ul class="cheat">
+      <li><span class="if">The model ignores a rule in the system message</span><span class="arrow">→</span><span class="then">Move the rule to the top, make it specific, and show one example of it</span></li>
+      <li><span class="if">The output has a code fence or a sentence before the JSON</span><span class="arrow">→</span><span class="then">Use structured output (a schema) instead of asking nicely for raw JSON</span></li>
+      <li><span class="if">A label is wrong for a kind of input</span><span class="arrow">→</span><span class="then">Add a few-shot example of that input with the right label</span></li>
+      <li><span class="if">The same input gets different fields across runs</span><span class="arrow">→</span><span class="then">Set temperature to 0 for extraction and classification</span></li>
+      <li><span class="if">A field is valid JSON but wrong</span><span class="arrow">→</span><span class="then">A schema checks shape, not truth. Test the values with real examples</span></li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="refH">
+    <h2 id="refH">Reference</h2>
+    <div class="ai-refs">
+      <div class="card ai-ref"><h3>Roles, examples and schemas</h3><p>A prompt is a list of messages with roles. The system message holds the rules; the user message holds the task.</p><ul><li>Few-shot examples show where one label ends and another begins, which a written rule often describes poorly.</li><li>A free-text reply can be fenced or padded. A schema makes the shape a contract.</li><li>A schema checks shape and allowed values. It does not check whether the answer is true.</li></ul></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="quizH">
+    <h2 id="quizH">Check yourself</h2>
+    <p class="sub">Answer before you open each card.</p>
+    <div class="quiz">
+      <details><summary>Why put the rules in the system message and the ticket in the user message?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> The system message sets standing instructions for every turn. The user message carries the input that changes each time. Keeping them apart makes the rules easy to change and the input easy to swap.</p></div></details>
+      <details><summary>The model returns a valid JSON string wrapped in a code fence. What is the fix?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> Use structured output so the provider returns an object that matches the schema. Stripping the fence in your code works too, but it is a patch. Validate whichever you use.</p></div></details>
+      <details><summary>Why are few-shot examples useful for a classifier?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> They show the boundary between labels with real inputs, which a written rule often describes poorly. Each example costs tokens, so keep them few and pick the confusing cases.</p></div></details>
+      <details><summary>A schema says urgency is an integer from 1 to 5. The model returns 4.5. What happens?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> A correct schema rejects it, because 4.5 is not a whole number. Your code must then decide: retry with the error message, fall back to a default, or send the ticket to a person.</p></div></details>
+    </div>
+  </section>
+
+  <footer>Built from the AI tracker, Phase 1 “Prompting and structured output” (Notion). The Python uses LangChain’s <span class="mono">init_chat_model</span> and <span class="mono">with_structured_output</span> with Pydantic models; check the current LangChain docs for the exact provider string before you run it.</footer>
+</div>
+
+<script>
+  /* ===== Walkthrough: request-path diagram (spec in tools/ai_lessons/diagrams.py) ===== */
+  (function () {
+    const D = {"nodes": {"sys": {"x": 70, "y": 90, "icon": "doc", "label": "System message", "sub": "rules + format", "kind": "storage"}, "user": {"x": 70, "y": 250, "icon": "user", "label": "User message", "sub": "the ticket", "kind": "user"}, "model": {"x": 250, "y": 170, "icon": "cpu", "label": "Model", "sub": "", "kind": "compute"}, "reply": {"x": 410, "y": 170, "icon": "doc", "label": "Reply", "sub": "JSON text", "kind": "storage"}, "schema": {"x": 560, "y": 170, "icon": "shield", "label": "Schema check", "sub": "Pydantic", "kind": "sec"}, "obj": {"x": 700, "y": 170, "icon": "box", "label": "Triage object", "sub": "typed", "kind": "compute"}}, "links": [{"a": "sys", "b": "model", "label": "", "via": [], "kind": "pub"}, {"a": "user", "b": "model", "label": "", "via": [], "kind": "pub"}, {"a": "model", "b": "reply", "label": "", "via": [], "kind": "pub"}, {"a": "reply", "b": "schema", "label": "", "via": [], "kind": "pub"}, {"a": "schema", "b": "obj", "label": "", "via": [], "kind": "pub"}, {"a": "schema", "b": "model", "label": "invalid: retry with the error", "via": [[560, 50], [250, 50]], "kind": "dash", "at": [405.0, 42.0]}], "steps": [{"title": "Messages in", "text": "A system message holds the rules and the output format. A user message holds the ticket.", "send": [["sys", "model"], ["user", "model"]], "label": "messages", "tone": "orange", "on": ["sys", "user", "model"], "ok": [], "down": [], "hot": [], "badge": {}, "focus": null}, {"title": "The model replies", "text": "Without a schema, the reply is free text. It may be fenced or have a sentence in front.", "send": [["model", "reply"]], "label": "{ … }", "tone": "orange", "on": ["reply"], "ok": [], "down": [], "hot": [], "badge": {"reply": "text, maybe fenced"}, "focus": null}, {"title": "The reply is checked", "text": "The schema tests each field: the type, the allowed values and the range.", "send": [["reply", "schema"]], "label": "", "tone": "orange", "on": ["schema"], "ok": [], "down": [], "hot": [], "badge": {"schema": "type, enum, range"}, "focus": null}, {"title": "A typed object", "text": "Only a reply that passes becomes an object your code can use.", "send": [["schema", "obj"]], "label": "Triage", "tone": "orange", "on": [], "ok": ["obj"], "down": [], "hot": [], "badge": {"obj": "category=billing"}, "focus": null}]};
+    const svg = Kit.$('storySvg');
+    const net = Kit.net(svg, { nodes: D.nodes, links: D.links });
+    function paint(s) {
+      net.reset();
+      if (s.focus) net.focus(s.focus);
+      s.on.forEach(id => net.state(id, 'on'));
+      s.ok.forEach(id => net.state(id, 'ok'));
+      s.down.forEach(id => net.state(id, 'down'));
+      s.hot.forEach(h => net.link(h[0], h[1], 'hot'));
+      for (const id in s.badge) net.badge(id, s.badge[id]);
+      const ids = s.on.concat(s.ok);                       /* narrow screens scroll sideways: keep the lit tiles in view */
+      const box = svg.parentElement;
+      if (ids.length && box.scrollWidth > box.clientWidth + 4) {
+        const k = svg.clientWidth / svg.viewBox.baseVal.width;
+        const x = ids.reduce((t, id) => t + D.nodes[id].x, 0) / ids.length * k;
+        box.scrollTo({ left: Math.max(0, x - box.clientWidth / 2), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      }
+    }
+    Kit.story({
+      root: Kit.$('story'),
+      show(i) { paint(D.steps[i]); },
+      steps: D.steps.map(s => ({
+        title: s.title, text: s.text,
+        play: s.send.length ? async run => {
+          net.reset();
+          if (s.focus) net.focus(s.focus);
+          for (const r of s.send) await net.send(r, { run, label: s.label, tone: s.tone });
+        } : undefined
+      }))
+    });
+  })();
+  /* ===== Message builder ===== */
+  (function () {
+    const $ = id => document.getElementById(id);
+    const SYS = 'You triage support tickets. Reply only with the requested fields.';
+    const SHOTS = [
+      ['user', 'Refund request for a duplicate payment.'], ['assistant', '{"category": "billing", "urgency": 3, "summary": "Duplicate charge", "needs_human": true}'],
+      ['user', 'The export button shows a blank file.'], ['assistant', '{"category": "bug", "urgency": 2, "summary": "Export gives empty file", "needs_human": false}']
+    ];
+    const TICKET = 'I was charged twice this month and nothing works in the app.';
+    function draw() {
+      const msgs = [];
+      if ($('useSys').checked) msgs.push(['system', SYS]);
+      if ($('useShots').checked) msgs.push(...SHOTS);
+      if ($('useUser').checked) msgs.push(['user', TICKET]);
+      if (!msgs.length) { $('msgOut').innerHTML = '<p class="hint">No messages. Tick at least one part.</p>'; return; }
+      $('msgOut').innerHTML = msgs.map(([r, t]) => `<div class="ai-msg"><b>${r}</b><pre class="ai-code">${t.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</pre></div>`).join('') +
+        `<p class="ai-readout">${msgs.length} messages. ${$('useSys').checked ? '' : 'No rules: the reply shape is a guess. '}${$('useShots').checked ? '' : 'No examples: the labels are a guess. '}</p>`;
+    }
+    ['useSys', 'useShots', 'useUser'].forEach(id => $(id).addEventListener('change', draw));
+    draw();
+  })();
+
+  /* ===== JSON checker ===== */
+  (function () {
+    const $ = id => document.getElementById(id);
+    const SAMPLES = {
+      good: '{"category": "billing", "urgency": 4, "summary": "Customer charged twice this month", "needs_human": true}',
+      fence: '```json\n{"category": "billing", "urgency": 4, "summary": "Customer charged twice", "needs_human": true}\n```',
+      string: '{"category": "bug", "urgency": "4", "summary": "App does not load", "needs_human": false}',
+      enum: '{"category": "refund", "urgency": 2, "summary": "Wants money back", "needs_human": true}',
+      missing: '{"category": "feature", "urgency": 1, "summary": "Dark mode request"}'
+    };
+    const CATS = ['billing', 'bug', 'feature'];
+    const NEED = ['category', 'urgency', 'summary', 'needs_human'];
+    function check(text) {
+      let o;
+      try { o = JSON.parse(text); }
+      catch (e) { return ['Not valid JSON. Remove any text or code fence around the object.']; }
+      if (o === null || typeof o !== 'object' || Array.isArray(o)) return ['The reply must be one JSON object.'];
+      const errs = [];
+      NEED.forEach(k => { if (!(k in o)) errs.push(`${k}: field required`); });
+      Object.keys(o).forEach(k => { if (!NEED.includes(k)) errs.push(`${k}: extra field not allowed`); });
+      if ('category' in o && !CATS.includes(o.category)) errs.push('category: must be billing, bug or feature');
+      if ('urgency' in o && !(Number.isInteger(o.urgency) && o.urgency >= 1 && o.urgency <= 5)) errs.push('urgency: must be a whole number from 1 to 5');
+      if ('summary' in o && (typeof o.summary !== 'string' || o.summary.length > 120)) errs.push('summary: text of 120 characters or fewer');
+      if ('needs_human' in o && typeof o.needs_human !== 'boolean') errs.push('needs_human: must be true or false');
+      return errs;
+    }
+    function draw() {
+      const errs = check($('jsonIn').value);
+      const ok = errs.length === 0;
+      $('jsonVerdict').textContent = ok ? 'Valid. Your code can use this object.' : `${errs.length} problem${errs.length > 1 ? 's' : ''}. Your code must not use this reply as it is.`;
+      $('jsonErrs').innerHTML = ok ? '<li class="ok">All four fields match the schema.</li>' : errs.map(e => `<li class="bad">${e.replace(/</g, '&lt;')}</li>`).join('');
+    }
+    Kit.seg($('jsonSeg'), v => {
+      $('jsonIn').value = SAMPLES[v];
+      $('jsonSeg').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
+      draw();
+    });
+    $('jsonIn').addEventListener('input', draw);
+    $('jsonIn').value = SAMPLES.good;
+    draw();
+  })();
+
+  document.querySelectorAll('[data-copy]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const code = btn.closest('.ai-code').querySelector('pre');
+      const label = btn.querySelector('span');
+      try { await navigator.clipboard.writeText(code.textContent); label.textContent = 'Copied'; btn.classList.add('is-done'); }
+      catch (e) { label.textContent = 'Select and copy'; }
+      setTimeout(() => { label.textContent = 'Copy'; btn.classList.remove('is-done'); }, 1600);
+    });
+  });
+</script>
+</body>
+</html>

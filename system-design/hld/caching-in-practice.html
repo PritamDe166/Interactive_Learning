@@ -65,6 +65,7 @@
 <li><a href="caching-overview.html"><span class="t">Why caching exists</span><span class="n">H15</span></a></li>
 <li><a href="cache-read-strategies.html"><span class="t">Read strategies</span><span class="n">H16</span></a></li>
 <li><a href="cache-write-strategies.html"><span class="t">Write strategies &amp; invalidation</span><span class="n">H17</span></a></li>
+<li><a href="cache-invalidation-scopes.html"><span class="t">Cache invalidation across servers &amp; services</span><span class="n">H17</span></a></li>
 <li><a href="cache-eviction.html"><span class="t">Eviction policies</span><span class="n">H18</span></a></li>
 <li><a href="distributed-caching.html"><span class="t">Distributed caching</span><span class="n">H19</span></a></li>
 <li><a href="redis-cluster-explained.html"><span class="t">Redis from zero: keys, nodes, slots, replicas</span><span class="n">H19</span></a></li>
@@ -99,11 +100,11 @@
 </ul></details>
 </nav></details>
 <nav class="wb-subjects" aria-label="Subjects"><h2>Subjects</h2><ul>
-<li><a href="../index.html" aria-current="true">System Design<span class="n">38</span></a></li>
+<li><a href="../index.html" aria-current="true">System Design<span class="n">39</span></a></li>
 <li><a href="../../aws-cloud-practitioner/index.html">AWS<span class="n">100</span></a></li>
 <li><a href="../../python-fundamentals/index.html">Python<span class="n">20</span></a></li>
 <li><a href="../../angular/index.html">Angular<span class="n">15</span></a></li>
-<li><span class="soon">AI<span class="n">Soon</span></span></li></ul></nav>
+<li><a href="../../ai/index.html">AI<span class="n">0</span></a></li></ul></nav>
 </aside>
 <!-- shell:end -->
 <div class="wrap explainer">
@@ -195,7 +196,7 @@
       <li><span><b>What and why.</b> Which reads are hot, how stale each may be (price: seconds; reviews: minutes), and the read/write ratio.</span></li>
       <li><span><b>Where.</b> Browser and CDN for public, static or shared pages; L1 in-process for tiny hot data; Redis for shared data; DB last.</span></li>
       <li><span><b>Read pattern.</b> Usually cache-aside with a TTL. Name the key, e.g. <code>product:{id}:v3</code>.</span></li>
-      <li><span><b>Write and invalidation.</b> Update the DB, then delete the key. Across servers: pub/sub. Across services: change events (outbox).</span></li>
+      <li><span><b>Write and invalidation.</b> Update the DB, then delete the key. Across servers: pub/sub. Across services: <a href="cache-invalidation-scopes.html">change events (outbox)</a>.</span></li>
       <li><span><b>Size and eviction.</b> Hot data × overhead × replicas ÷ 0.7 headroom; allkeys-lru or LFU; keep values small.</span></li>
       <li><span><b>Failures.</b> Stampede: single-flight or SWR (stale-while-revalidate). Avalanche: TTL jitter. Penetration: cache NULL for missing IDs. Hot key: L1 copy on each server. Cache down: fall back to the DB with rate limits.</span></li>
       <li><span><b>Measure.</b> Hit ratio, evictions, memory, p99, DB load, origin offload at the CDN.</span></li>
@@ -217,8 +218,8 @@
 
     <h3 class="sec-h3">Cheat-sheet</h3>
     <ul class="cheat">
-      <li><span class="if">L1 copies disagree across servers</span><span class="arrow">→</span><span class="then">Pub/sub invalidation + short L1 TTL</span></li>
-      <li><span class="if">Another service caches your data</span><span class="arrow">→</span><span class="then">Outbox + change events; subscriber deletes its key</span></li>
+      <li><span class="if">L1 copies disagree across servers</span><span class="arrow">→</span><span class="then"><a href="cache-invalidation-scopes.html">Pub/sub invalidation</a> + short L1 TTL</span></li>
+      <li><span class="if">Another service caches your data</span><span class="arrow">→</span><span class="then"><a href="cache-invalidation-scopes.html">Outbox + change events</a>; subscriber deletes its key</span></li>
       <li><span class="if">Campaign links lower the CDN hit ratio</span><span class="arrow">→</span><span class="then">Drop <code>utm_*</code> from the cache key</span></li>
       <li><span class="if">Page differs by language</span><span class="arrow">→</span><span class="then"><code>Vary: Accept-Language</code> (never <code>Vary: Cookie</code> on public pages)</span></li>
       <li><span class="if">Logged-in or per-user response</span><span class="arrow">→</span><span class="then"><code>Cache-Control: private</code> or <code>no-store</code></span></li>

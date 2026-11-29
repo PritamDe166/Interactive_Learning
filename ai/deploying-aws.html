@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="../assets/img/logo.svg?v=1" type="image/svg+xml">
+<title>Deploying on AWS</title>
+<meta name="description" content="Package the AI22 service in a container, keep secrets out of the image, call a model through Amazon Bedrock, and choose between Lambda and ECS for hosting.">
+<link rel="stylesheet" href="../assets/css/theme.css?v=20261122">
+<link rel="stylesheet" href="../assets/css/base.css?v=20261122">
+<link rel="stylesheet" href="../assets/css/explainer.css?v=20261122">
+<script src="../assets/js/theme.js?v=20261122"></script>
+<script src="../assets/js/explainer-kit.js?v=20261122"></script>
+<style>
+  /* Code panel: an editor-style block on the near-black field, in both themes. */
+  :root { --code-panel: var(--color-field); --code-bar: oklch(23.5% 0.011 265); --code-rule: oklch(100% 0 0 / 0.1);
+    --code-ink: oklch(93% 0.006 265); --code-muted: oklch(66% 0.014 265); --code-kw: oklch(76% 0.13 264);
+    --code-str: oklch(87% 0.14 120); --code-num: oklch(81% 0.12 65); --code-fn: oklch(84% 0.09 205); --code-var: oklch(80% 0.1 330); }
+  :root[data-theme="dark"] { --code-panel: oklch(12.5% 0.008 265); --code-bar: oklch(17% 0.01 265); --code-rule: oklch(100% 0 0 / 0.12); }
+  .ai-code { margin: 0; min-width: 0; background: var(--code-panel); color: var(--code-ink); box-shadow: inset 0 0 0 1px var(--code-rule); }
+  .ai-code-bar { display: flex; align-items: center; gap: var(--space-sm); min-height: 44px; padding: 0 var(--space-2xs) 0 var(--space-md);
+    background: var(--code-bar); border-bottom: 1px solid var(--code-rule); font: 500 var(--text-xs)/1.2 var(--font-body); }
+  .ai-code-file { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); font-weight: 500; color: var(--code-ink); }
+  .ai-code-lang { color: var(--code-muted); white-space: nowrap; }
+  .ai-copy { margin-left: auto; display: inline-flex; align-items: center; gap: var(--space-xs); min-height: 36px; padding: 0 var(--space-sm);
+    font: 500 var(--text-xs)/1 var(--font-body); color: var(--code-ink); background: transparent; border: 0; border-radius: 0;
+    box-shadow: inset 0 0 0 1px var(--code-rule); cursor: pointer; transition: box-shadow var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out); }
+  .ai-copy:hover { box-shadow: inset 0 0 0 1px var(--code-muted); }
+  .ai-copy:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+  .ai-copy.is-done { color: var(--code-str); box-shadow: inset 0 0 0 1px var(--code-str); }
+  .ai-pre { margin: 0; padding: var(--space-md) var(--space-md) var(--space-md) var(--space-md); overflow-x: auto; max-width: 100%;
+    font: 400 13.5px/1.7 var(--mono); white-space: pre; tab-size: 4; font-variant-ligatures: none; color: var(--code-ink); background: transparent; }
+  .ai-pre:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+  /* Walkthrough diagram: full width on desktop; on phones it keeps a readable size and scrolls sideways. */
+  .ai-story-svg { display: block; width: 100%; height: auto; }
+  @media (max-width: 560px) { .ai-story-scroll { overflow-x: auto; } .ai-story-svg { min-width: 620px; } }
+  /* Try-it labs (tools/ai_lessons/labs.py): controls on the left, the live result on the right. */
+  .lab-grid { display: grid; gap: var(--space-md); margin-top: var(--space-md); min-width: 0; }
+  @media (min-width: 900px) { .lab-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+  .lab-in { display: grid; gap: var(--space-sm); align-content: start; min-width: 0; }
+  .lab-ctl { min-width: 0; }
+  .lab-ctl label, .lab-lab { display: flex; justify-content: space-between; gap: var(--space-xs); margin: 0 0 var(--space-3xs); font-size: 14px; color: var(--fg-soft); }
+  .lab-ctl output { font-family: var(--mono); font-size: 13px; color: var(--fg); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .lab-range { width: 100%; min-height: 32px; accent-color: var(--accent-text); }
+  .lab-range:focus-visible, .lab-check input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+  .lab-seg { justify-content: flex-start; margin: 0; }
+  .lab-check { display: flex; gap: var(--space-xs); align-items: flex-start; min-height: 32px; font-size: 14px; color: var(--fg-soft); cursor: pointer; }
+  .lab-check input { width: 18px; height: 18px; margin: var(--space-3xs) 0 0; flex: none; accent-color: var(--accent-text); }
+  .lab-out { min-width: 0; display: grid; gap: var(--space-xs); align-content: start; padding-top: var(--space-sm); border-top: 2px solid var(--line); }
+  @media (min-width: 900px) { .lab-out { padding: 0 0 0 var(--space-md); border-top: 0; border-left: 2px solid var(--line); } }
+  .lab-head { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.3; color: var(--fg); font-variant-numeric: tabular-nums; }
+  .lab-head.ok { color: var(--good-text); } .lab-head.bad { color: var(--bad-text); }
+  .lab-rows { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-3xs) var(--space-sm); margin: 0; font-size: 14px; }
+  .lab-rows dt { color: var(--muted); min-width: 0; } .lab-rows dd { margin: 0; text-align: right; font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  .lab-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2xs); }
+  .lab-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-3xs) var(--space-xs); font-size: 13.5px; }
+  .lab-bar .w { min-width: 0; overflow-wrap: anywhere; color: var(--fg-soft); }
+  .lab-bar .x { font-family: var(--mono); font-size: 12.5px; color: var(--fg); font-variant-numeric: tabular-nums; }
+  .lab-bar .track { grid-column: 1 / -1; height: 10px; background: var(--panel-2); }
+  .lab-bar .track i { display: block; height: 100%; background: var(--accent-text); transform-origin: left; transform: scaleX(var(--p, 0)); transition: transform 200ms ease-out; }
+  .lab-bar.ok .track i { background: var(--good-text); } .lab-bar.bad .track i { background: var(--red); }
+  .lab-rows:empty, .lab-bars:empty, .lab-checks:empty { display: none; }
+  .lab-checks li { font-family: var(--font-body, inherit); font-size: 14px; }
+  @media (prefers-reduced-motion: reduce) { .lab-bar .track i { transition: none; } }
+  .ai-pre code { font: inherit; color: inherit; background: none; padding: 0; border: 0; border-radius: 0; counter-reset: ln; }
+  .ai-code.is-numbered .ai-pre { padding-left: var(--space-xs); }
+  .ai-code.is-numbered .l::before { counter-increment: ln; content: counter(ln); display: inline-block; width: 3ch; margin-right: var(--space-md);
+    text-align: right; color: var(--code-muted); opacity: 0.7; user-select: none; -webkit-user-select: none; }
+  .ai-pre .t-c { color: var(--code-muted); }
+  .ai-pre .t-s { color: var(--code-str); }
+  .ai-pre .t-n, .ai-pre .t-b { color: var(--code-num); }
+  .ai-pre .t-k { color: var(--code-kw); font-weight: 500; }
+  .ai-pre .t-f { color: var(--code-fn); }
+  .ai-pre .t-d { color: var(--code-kw); }
+  .ai-pre .t-v { color: var(--code-var); }
+  .ai-pre ::selection { background: var(--color-mark); color: var(--color-mark-ink); }
+  @media (max-width: 560px) { .ai-pre { font-size: 12.5px; padding: var(--space-sm); } .ai-code-bar { padding-left: var(--space-sm); } }
+  @media (prefers-reduced-motion: reduce) { .ai-copy { transition: none; } }
+  .ai-step { display: grid; gap: var(--space-sm); min-width: 0; }
+  .ai-step h3, .ai-step .do { margin: 0; }
+  .ai-list { margin: 0; padding-left: var(--space-md); display: grid; gap: var(--space-3xs); }
+  .ai-guide { display: grid; gap: var(--space-md); min-width: 0; }
+  .ai-refs { display: grid; gap: var(--space-sm); min-width: 0; }
+  .ai-cols { display: grid; gap: var(--space-sm); min-width: 0; grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 760px) { .ai-cols { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); } }
+  .ai-col { min-width: 0; padding-top: var(--space-xs); border-top: 2px solid var(--line); }
+  .ai-col h4 { margin: 0 0 var(--space-2xs); }
+
+</style>
+</head>
+<body class="wb">
+<!-- shell:start -->
+<aside class="wb-side" aria-label="Site">
+<a class="wb-mark" href="../index.html" aria-label="See How It Works, home"><span>See How</span><span>It Works</span></a>
+<details class="wb-pages" open data-wb-pages>
+<summary>AI pages</summary>
+<nav aria-label="AI pages">
+<a class="wb-road" href="index.html">AI roadmap</a>
+<details class="wb-g"><summary>Phase 1: LLM foundations</summary><ul>
+<li><a href="llm-fundamentals.html"><span class="t">How LLMs work</span><span class="n">AI1</span></a></li>
+<li><a href="prompting-structured-output.html"><span class="t">Prompting &amp; structured output</span><span class="n">AI2</span></a></li>
+<li><a href="calling-models-in-code.html"><span class="t">Calling models in code</span><span class="n">AI3</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 2: Agents with LangChain</summary><ul>
+<li><a href="tools-function-calling.html"><span class="t">Tools &amp; function calling</span><span class="n">AI4</span></a></li>
+<li><a href="agent-loop.html"><span class="t">The agent loop</span><span class="n">AI5</span></a></li>
+<li><a href="memory.html"><span class="t">Memory</span><span class="n">AI6</span></a></li>
+<li><a href="context-engineering.html"><span class="t">Context engineering</span><span class="n">AI7</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 3: RAG</summary><ul>
+<li><a href="embeddings-vector-stores.html"><span class="t">Embeddings &amp; vector stores</span><span class="n">AI8</span></a></li>
+<li><a href="ingestion-chunking.html"><span class="t">Ingestion &amp; chunking</span><span class="n">AI9</span></a></li>
+<li><a href="basic-rag-chain.html"><span class="t">Basic RAG chain</span><span class="n">AI10</span></a></li>
+<li><a href="advanced-retrieval.html"><span class="t">Advanced retrieval</span><span class="n">AI11</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 4: Orchestration with LangGraph</summary><ul>
+<li><a href="langgraph-basics.html"><span class="t">LangGraph basics</span><span class="n">AI12</span></a></li>
+<li><a href="agent-design-patterns.html"><span class="t">Agent design patterns</span><span class="n">AI13</span></a></li>
+<li><a href="human-in-the-loop.html"><span class="t">Human in the loop</span><span class="n">AI14</span></a></li>
+<li><a href="multi-agent-systems.html"><span class="t">Multi-agent systems</span><span class="n">AI15</span></a></li>
+<li><a href="agentic-rag.html"><span class="t">Agentic RAG</span><span class="n">AI16</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 5: Tools &amp; integration</summary><ul>
+<li><a href="mcp.html"><span class="t">MCP</span><span class="n">AI17</span></a></li>
+<li><a href="ai-in-dotnet.html"><span class="t">AI in .NET</span><span class="n">AI18</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 6: Safety, evals &amp; observability</summary><ul>
+<li><a href="guardrails-security.html"><span class="t">Guardrails &amp; security</span><span class="n">AI19</span></a></li>
+<li><a href="evaluation.html"><span class="t">Evaluation</span><span class="n">AI20</span></a></li>
+<li><a href="observability.html"><span class="t">Observability</span><span class="n">AI21</span></a></li>
+</ul></details>
+<details class="wb-g" open><summary>Phase 7: Production &amp; AI system design</summary><ul>
+<li><a href="serving-ai-app.html"><span class="t">Serving an AI app</span><span class="n">AI22</span></a></li>
+<li><a href="cost-latency.html"><span class="t">Cost &amp; latency</span><span class="n">AI23</span></a></li>
+<li><a href="deploying-aws.html" aria-current="page"><span class="t">Deploying on AWS</span><span class="n">AI24</span></a></li>
+<li><a href="ai-system-design-interview.html"><span class="t">AI system design interview</span><span class="n">AI25</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 8: Build</summary><ul>
+<li><a href="capstone-python.html"><span class="t">Capstone 1 (Python)</span><span class="n">AI26</span></a></li>
+<li><a href="capstone-portfolio.html"><span class="t">Capstone 2 (portfolio)</span><span class="n">AI27</span></a></li>
+</ul></details>
+</nav></details>
+<nav class="wb-subjects" aria-label="Subjects"><h2>Subjects</h2><ul>
+<li><a href="../system-design/index.html">System Design<span class="n">39</span></a></li>
+<li><a href="../aws-cloud-practitioner/index.html">AWS<span class="n">100</span></a></li>
+<li><a href="../python-fundamentals/index.html">Python<span class="n">20</span></a></li>
+<li><a href="index.html">Angular<span class="n">15</span></a></li>
+<li><a href="index.html" aria-current="true">AI<span class="n">27</span></a></li></ul></nav>
+</aside>
+<!-- shell:end -->
+
+<div class="wrap explainer">
+  <div class="topbar">
+    <a class="wordmark" href="../index.html" aria-label="See How It Works, home"><span>See How</span><span>It Works</span></a>
+    <a class="back" href="index.html">Back to AI roadmap</a>
+    <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch theme"></button>
+  </div>
+
+  <header>
+    <p class="crumbs">AI24, Phase 7: Production &amp; AI system design, a code guide</p>
+    <h1>Deploying on AWS</h1>
+    <ul class="lede"><li>Your service runs on your laptop. Deploying it means packaging it so it runs the same everywhere, and giving it the secrets it needs at run time only.</li><li>Docker builds the package. Bedrock gives you models without managing their servers. Lambda or ECS runs the container.</li><li>You will build and run the container locally, check that no secret reached the image, and call Bedrock with a request shape checked offline. The cloud steps need an AWS account, and are marked as such.</li></ul>
+  </header>
+
+  <section aria-labelledby="storyH">
+    <h2 class="stage-title" id="storyH">Walkthrough: From code to a running service</h2>
+    <div class="stage-kind">Use Next ▶ to go one step at a time, or Play all</div>
+    <div class="story" id="story">
+      <div class="scroll ai-story-scroll"><svg class="diagram nf-canvas ai-story-svg" id="storySvg" viewBox="0 0 760 370" role="img" aria-label="From code to a running service"></svg></div>
+    </div>
+  </section>
+
+  <h2 class="part-title">Try it yourself</h2>
+  <p class="sub">Experiment first, then build the piece yourself, step by step.</p>
+  <section class="lab" id="lab" aria-labelledby="labH">
+    <h2 class="stage-title" id="labH">1. Lambda or a container service?</h2>
+    <div class="stage-kind">Pick how your service behaves. Lambda runs each invocation for at most 15 minutes.</div>
+    <div class="lab-grid">
+      <div class="lab-in"><div class="lab-ctl"><label for="lab-dur"><span>Longest request, seconds</span><output id="lab-dur-o" for="lab-dur"></output></label><input class="lab-range" type="range" id="lab-dur" min="1" max="1800" step="1" value="20"></div><div class="lab-ctl"><span class="lab-lab" id="lab-traffic-l">Traffic</span><div class="controls lab-seg" role="group" aria-labelledby="lab-traffic-l" data-seg="traffic"><button class="btn" type="button" data-v="spiky" aria-pressed="true">Spiky, often idle</button><button class="btn" type="button" data-v="steady" aria-pressed="false">Steady, all day</button></div></div><label class="lab-check"><input type="checkbox" id="lab-secret"><span>API key baked into the Docker image</span></label></div>
+      <div class="lab-out" aria-live="polite"><p class="lab-head" id="labHead"></p><dl class="lab-rows" id="labRows"></dl><ul class="lab-bars" id="labBars"></ul><ul class="checks lab-checks" id="labChecks"></ul></div>
+    </div>
+    <p class="hint">The same image runs on both. Decide by request length and traffic shape, not by which one you know.</p>
+  </section>
+
+  <section aria-labelledby="buildH">
+    <h2 class="stage-title" id="buildH">Build it</h2>
+    <div class="stage-kind">Install Docker Desktop (or another container runtime). Use the service from AI22 in its own folder, with <span class="mono">service.py</span>, <span class="mono">requirements.txt</span> and the Dockerfile below. Steps 1, 3 and 5 run locally. Steps 2 and 4 need AWS, and say so.</div>
+    <div class="ai-guide">
+      <article class="card ai-step">
+        <h3>Step 1: Package the service</h3>
+        <p class="do">Create the Dockerfile next to <span class="mono">service.py</span> and <span class="mono">requirements.txt</span>. The base image is small, the dependencies are installed before the code is copied (so rebuilds are fast), and the server listens on all interfaces inside the container.</p>
+        <figure class="ai-code is-numbered" data-lang="dockerfile"><figcaption class="ai-code-bar"><span class="ai-code-file">Dockerfile</span><span class="ai-code-lang">Dockerfile</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Dockerfile code"><code><span class="l"><span class="t-k">FROM</span> python:<span class="t-n">3</span>.<span class="t-n">12</span>-slim</span>
+<span class="l"><span class="t-k">WORKDIR</span> /app</span>
+<span class="l"><span class="t-k">COPY</span> requirements.txt .</span>
+<span class="l"><span class="t-k">RUN</span> pip install --no-cache-dir -r requirements.txt</span>
+<span class="l"><span class="t-k">COPY</span> service.py .</span>
+<span class="l"><span class="t-k">EXPOSE</span> <span class="t-n">8000</span></span>
+<span class="l"><span class="t-k">CMD</span> [<span class="t-s">"uvicorn"</span>, <span class="t-s">"service:app"</span>, <span class="t-s">"--host"</span>, <span class="t-s">"0.0.0.0"</span>, <span class="t-s">"--port"</span>, <span class="t-s">"8000"</span>]</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> Build with <span class="mono">docker build -t ai-service:local .</span>, run with <span class="mono">docker run -d --rm -p 8000:8000 ai-service:local</span>, then curl the <span class="mono">/ask</span> endpoint from AI22. You get the same JSON answer as on your laptop.</p>
+        <ul class="ai-list"><li>Change one line of <span class="mono">service.py</span> and rebuild. Confirm the dependency layer is reused, and say why the order of the Dockerfile lines matters.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 2: Call Bedrock with the Converse request</h3>
+        <p class="do">Needs an AWS account with model access enabled and credentials set up (for example <span class="mono">aws configure</span>). Install <span class="mono">boto3</span>. The Converse call takes a model ID, the messages, and an inference configuration. Replace the model ID with one you have access to in your region. Before you spend anything, the stubbed check below validates the request shape with no network.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-k">import</span> boto3</span>
+<span class="l"><span class="t-k">from</span> botocore.stub <span class="t-k">import</span> Stubber</span>
+<span class="l"></span>
+<span class="l">client = boto3.<span class="t-f">client</span>(<span class="t-s">"bedrock-runtime"</span>, region_name=<span class="t-s">"us-east-1"</span>)</span>
+<span class="l"></span>
+<span class="l"><span class="t-c"># offline check of the request shape: no network, no charge</span></span>
+<span class="l">stub = <span class="t-f">Stubber</span>(client)</span>
+<span class="l">stub.<span class="t-f">add_response</span>(<span class="t-s">"converse"</span>, {</span>
+<span class="l">    <span class="t-s">"output"</span>: {<span class="t-s">"message"</span>: {<span class="t-s">"role"</span>: <span class="t-s">"assistant"</span>, <span class="t-s">"content"</span>: [{<span class="t-s">"text"</span>: <span class="t-s">"ok"</span>}]}},</span>
+<span class="l">    <span class="t-s">"stopReason"</span>: <span class="t-s">"end_turn"</span>,</span>
+<span class="l">    <span class="t-s">"usage"</span>: {<span class="t-s">"inputTokens"</span>: <span class="t-n">5</span>, <span class="t-s">"outputTokens"</span>: <span class="t-n">1</span>, <span class="t-s">"totalTokens"</span>: <span class="t-n">6</span>},</span>
+<span class="l">    <span class="t-s">"metrics"</span>: {<span class="t-s">"latencyMs"</span>: <span class="t-n">10</span>},</span>
+<span class="l">})</span>
+<span class="l">stub.<span class="t-f">activate</span>()</span>
+<span class="l">reply = client.<span class="t-f">converse</span>(</span>
+<span class="l">    modelId=<span class="t-s">"your-model-id"</span>,</span>
+<span class="l">    messages=[{<span class="t-s">"role"</span>: <span class="t-s">"user"</span>, <span class="t-s">"content"</span>: [{<span class="t-s">"text"</span>: <span class="t-s">"How long do refunds take?"</span>}]}],</span>
+<span class="l">    inferenceConfig={<span class="t-s">"maxTokens"</span>: <span class="t-n">300</span>},</span>
+<span class="l">)</span>
+<span class="l"><span class="t-b">print</span>(reply[<span class="t-s">"output"</span>][<span class="t-s">"message"</span>][<span class="t-s">"content"</span>][<span class="t-n">0</span>][<span class="t-s">"text"</span>])</span>
+<span class="l">stub.<span class="t-f">deactivate</span>()</span>
+<span class="l"></span>
+<span class="l"><span class="t-c"># live call (needs credentials and model access): remove the stub lines and run again</span></span></code></pre></figure>
+        <p class="note"><b>You should see.</b> The stubbed run prints <span class="mono">ok</span>, which proves the request shape is valid. The live run, with access, returns a model answer.</p>
+        <ul class="ai-list"><li>Remove <span class="mono">stub.activate()</span> and run with no credentials. Read the error: it should be about credentials, not about the request shape.</li><li>Look up the current Converse API reference for the response fields you use, and check them against the stubbed response above.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 3: Keep secrets out of the image</h3>
+        <p class="do">A secret must come in at run time. Build a deliberately bad image that passes a key as a build argument, then look at its history. The key is there, for anyone who can pull the image.</p>
+        <figure class="ai-code" data-lang="shell"><figcaption class="ai-code-bar"><span class="ai-code-file">Terminal</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Terminal code"><code><span class="l"><span class="t-f">docker</span> build <span class="t-d">-q</span> <span class="t-d">--build-arg</span> SECRET_KEY=sk-demo-123 <span class="t-d">-t</span> ai-service:secret <span class="t-d">-f</span> - . &lt;&lt;<span class="t-s">'EOF'</span></span>
+<span class="l"><span class="t-f">FROM</span> python:3.12-slim</span>
+<span class="l"><span class="t-f">ARG</span> SECRET_KEY</span>
+<span class="l"><span class="t-f">ENV</span> ANTHROPIC_API_KEY=<span class="t-v">$SECRET_KEY</span></span>
+<span class="l"><span class="t-f">CMD</span> [<span class="t-s">"true"</span>]</span>
+<span class="l"><span class="t-f">EOF</span></span>
+<span class="l"><span class="t-f">docker</span> history <span class="t-d">--no-trunc</span> ai-service:secret <span class="t-k">|</span> grep <span class="t-d">-c</span> <span class="t-s">"sk-demo-123"</span></span></code></pre></figure>
+        <p class="note"><b>You should see.</b> A number greater than zero: the value appears in the image history. Build-time values are not secret.</p>
+        <ul class="ai-list"><li>Fix the image: remove the ARG and ENV, and pass the key at run time with <span class="mono">docker run -e ANTHROPIC_API_KEY=...</span>. Rebuild and check that the count is zero.</li><li>In AWS, name the service that stores secrets for ECS or Lambda, and say how the task reads them at start.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 4: Add a health endpoint</h3>
+        <p class="do">Add a <span class="mono">/health</span> route that answers without calling the model. The host uses it to decide whether the container is alive, and a failing health check is a signal to restart the container.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-d">@app.get</span>(<span class="t-s">"/health"</span>)</span>
+<span class="l"><span class="t-k">async</span> <span class="t-k">def</span> <span class="t-f">health</span>():</span>
+<span class="l">    <span class="t-k">return</span> {<span class="t-s">"status"</span>: <span class="t-s">"ok"</span>}</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> After rebuilding and running the container, <span class="mono">curl localhost:8000/health</span> returns <span class="mono">{"status":"ok"}</span> at once, even if the model were slow.</p>
+        <ul class="ai-list"><li>Explain why a health check must not call the model. What does the host conclude if it does and the model is slow?</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 5: Break it: a server that listens only inside the container</h3>
+        <p class="do">Change the host in the CMD to 127.0.0.1, rebuild, and test the published port from your machine. Then explain the result. On Linux, a server bound to 127.0.0.1 inside a container cannot be reached through a published port. On Docker Desktop for Mac, the test in this lesson still answered, so the behaviour depends on the runtime.</p>
+        <figure class="ai-code" data-lang="dockerfile"><figcaption class="ai-code-bar"><span class="ai-code-file">Dockerfile</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Dockerfile code"><code><span class="l"><span class="t-k">CMD</span> [<span class="t-s">"uvicorn"</span>, <span class="t-s">"service:app"</span>, <span class="t-s">"--host"</span>, <span class="t-s">"127.0.0.1"</span>, <span class="t-s">"--port"</span>, <span class="t-s">"8000"</span>]</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> On a Linux host the request fails. On Docker Desktop for Mac, the request may still succeed. Either way, the lesson is the same: bind to 0.0.0.0 in a container, and test from outside it.</p>
+        <ul class="ai-list"><li>Run the test on whatever runtime you use. Write down what you saw, and what that tells you about testing a container from the host.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 6: Lambda or ECS</h3>
+        <p class="do">No code runs here. Choose a host by the shape of the work. Lambda suits short requests with spiky traffic, and it can run a container image. ECS suits a long-running service with steady traffic and needs a load balancer in front. Check the current limits (duration, memory, payload size) in the AWS docs for the option you pick.</p>
+        
+        <p class="note"><b>You should see.</b> A one-paragraph decision you can defend: which host, what traffic you expect, and what limit would make you switch.</p>
+        <ul class="ai-list"><li>Estimate the monthly cost of your service on each host, using the request volume you expect. Write both numbers down.</li></ul>
+      </article>
+    </div>
+  </section>
+
+  <section aria-labelledby="doneH">
+    <h2 id="doneH">Done when</h2>
+    <div class="card"><ul class="ai-list"><li>Your image builds and runs locally, and answers the same way as before.</li><li>You have seen that a secret passed at build time is in the image history, and fixed it.</li><li>You have a health endpoint that does not call the model.</li><li>You can choose between Lambda and ECS, with a reason.</li></ul></div>
+  </section>
+
+  <section aria-labelledby="cheatH">
+    <h2 id="cheatH">Cheat-sheet</h2>
+    <ul class="cheat">
+      <li><span class="if">The image is huge</span><span class="arrow">→</span><span class="then">Use a slim base image, install dependencies in their own layer, and do not copy build tools</span></li>
+      <li><span class="if">A secret is in the repository or the image</span><span class="arrow">→</span><span class="then">Remove it, rotate the key, and move it to a secret store</span></li>
+      <li><span class="if">The container is running but unreachable</span><span class="arrow">→</span><span class="then">Bind to 0.0.0.0 inside the container, and check the port mapping</span></li>
+      <li><span class="if">Bedrock returns an access error</span><span class="arrow">→</span><span class="then">Check model access is enabled in the region you call, and that the credentials allow the call</span></li>
+      <li><span class="if">The host keeps restarting the container</span><span class="arrow">→</span><span class="then">The health check fails or the process exits. Read the container logs first</span></li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="refH">
+    <h2 id="refH">Reference</h2>
+    <div class="ai-refs">
+      <div class="card ai-ref"><h3>Image, secrets, model, host</h3><div class="ai-cols"><div class="ai-col"><h4>Image</h4><ul><li>Everything the service needs, nothing it does not</li><li>Built once, run many times, the same on every machine</li></ul></div><div class="ai-col"><h4>Secrets</h4><ul><li>Passed at run time, from a secret store in the cloud</li><li>Anything written into the image stays in its history</li></ul></div><div class="ai-col"><h4>Host</h4><ul><li>Lambda: pay per request, short calls, scales to zero</li><li>ECS: a long-running service, steady traffic, more control</li></ul></div></div><ul><li>Bedrock is a managed service: your code calls a model by name, and AWS runs the model. You pay per token.</li><li>Check current quotas, regional availability and model access in the AWS console before you design around them.</li></ul></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="quizH">
+    <h2 id="quizH">Check yourself</h2>
+    <p class="sub">Answer before you open each card.</p>
+    <div class="quiz">
+      <details><summary>Why must secrets not be passed as build arguments?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> Build arguments and environment values are recorded in the image history, so anyone who can pull the image can read them.</p></div></details>
+      <details><summary>Why install dependencies before copying the code?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> Docker reuses cached layers. Dependencies change rarely, so putting them first avoids reinstalling them on every code change.</p></div></details>
+      <details><summary>What should a health check never do?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> Call the model. A slow model would make the host think the container is dead, and it would restart a working service.</p></div></details>
+      <details><summary>When is Lambda the wrong choice?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> For long-running work or steady high traffic, where per-request pricing and short time limits make it costly or unsuitable. ECS fits those better.</p></div></details>
+    </div>
+  </section>
+
+  <footer>Sources: the Docker documentation (build arguments and image history, EXPOSE and port publishing); the Amazon Bedrock Converse API reference; the AWS Lambda and Amazon ECS documentation (limits and pricing change: check them). Tested here: the Dockerfile build and run with Docker 29, the Converse request shape with botocore Stubber. Not tested here: a live Bedrock call and an AWS deployment.</footer>
+</div>
+
+<script>
+  /* ===== Walkthrough: request-path diagram (spec in tools/ai_lessons/diagrams.py) ===== */
+  (function () {
+    const D = {"nodes": {"code": {"x": 60, "y": 170, "icon": "code", "label": "Service code", "sub": "", "kind": "plain"}, "image": {"x": 210, "y": 170, "icon": "box", "label": "Docker image", "sub": "no secrets inside", "kind": "storage"}, "host": {"x": 390, "y": 170, "icon": "server", "label": "Lambda or ECS", "sub": "runs the image", "kind": "compute"}, "secrets": {"x": 390, "y": 300, "icon": "key", "label": "Secrets + config", "sub": "at run time", "kind": "sec"}, "bedrock": {"x": 580, "y": 170, "icon": "cloud", "label": "Bedrock", "sub": "the model", "kind": "net"}, "users": {"x": 580, "y": 50, "icon": "users", "label": "Users", "sub": "", "kind": "user"}}, "links": [{"a": "code", "b": "image", "label": "", "via": [], "kind": "pub"}, {"a": "image", "b": "host", "label": "", "via": [], "kind": "pub"}, {"a": "secrets", "b": "host", "label": "", "via": [], "kind": "pub"}, {"a": "host", "b": "bedrock", "label": "Converse", "via": [], "kind": "pub"}, {"a": "users", "b": "host", "label": "", "via": [], "kind": "pub"}], "steps": [{"title": "Image", "text": "The service, its libraries and its runtime, packaged by a Dockerfile.", "send": [["code", "image"]], "label": "build", "tone": "orange", "on": ["image"], "ok": [], "down": [], "hot": [], "badge": {}, "focus": null}, {"title": "Config", "text": "Keys and settings come in at run time, not from the image.", "send": [["image", "host"], ["secrets", "host"]], "label": "env", "tone": "orange", "on": ["secrets", "host"], "ok": [], "down": [], "hot": [], "badge": {}, "focus": null}, {"title": "Model", "text": "Bedrock serves the model. Your code calls it with a standard request.", "send": [["host", "bedrock"], ["bedrock", "host"]], "label": "request", "tone": "orange", "on": ["bedrock"], "ok": [], "down": [], "hot": [], "badge": {}, "focus": null}, {"title": "Host", "text": "Lambda for short requests, ECS for long-running services.", "send": [["users", "host"]], "label": "/ask", "tone": "orange", "on": [], "ok": ["host"], "down": [], "hot": [], "badge": {"host": "short: Lambda, long: ECS"}, "focus": null}]};
+    const svg = Kit.$('storySvg');
+    const net = Kit.net(svg, { nodes: D.nodes, links: D.links });
+    function paint(s) {
+      net.reset();
+      if (s.focus) net.focus(s.focus);
+      s.on.forEach(id => net.state(id, 'on'));
+      s.ok.forEach(id => net.state(id, 'ok'));
+      s.down.forEach(id => net.state(id, 'down'));
+      s.hot.forEach(h => net.link(h[0], h[1], 'hot'));
+      for (const id in s.badge) net.badge(id, s.badge[id]);
+      const ids = s.on.concat(s.ok);                       /* narrow screens scroll sideways: keep the lit tiles in view */
+      const box = svg.parentElement;
+      if (ids.length && box.scrollWidth > box.clientWidth + 4) {
+        const k = svg.clientWidth / svg.viewBox.baseVal.width;
+        const x = ids.reduce((t, id) => t + D.nodes[id].x, 0) / ids.length * k;
+        box.scrollTo({ left: Math.max(0, x - box.clientWidth / 2), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      }
+    }
+    Kit.story({
+      root: Kit.$('story'),
+      show(i) { paint(D.steps[i]); },
+      steps: D.steps.map(s => ({
+        title: s.title, text: s.text,
+        play: s.send.length ? async run => {
+          net.reset();
+          if (s.focus) net.focus(s.focus);
+          for (const r of s.send) await net.send(r, { run, label: s.label, tone: s.tone });
+        } : undefined
+      }))
+    });
+  })();
+  /* ===== Try it: lab (spec in tools/ai_lessons/labs.py) ===== */
+  (function () {
+    const S = {"controls": [{"id": "dur", "type": "range", "step": 1, "unit": ""}, {"id": "traffic", "type": "seg", "step": 1, "unit": ""}, {"id": "secret", "type": "check", "step": 1, "unit": ""}], "key": ""};
+    const n = (x, d = 0) => Number(x).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+    const usd = (x, d = 2) => '$' + n(x, d);
+    const esc = s => String(s).replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[ch]);
+    function compute(v) {
+const c = [];
+let pick;
+if (v.dur > 900) { pick = 'ECS on Fargate'; c.push(['bad', 'Over 15 minutes: Lambda would stop it mid-request']); }
+else if (v.traffic === 'spiky') { pick = 'Lambda'; c.push(['ok', 'Pay per request and scale to zero when idle']); c.push(['info', 'The first request after idle pays a cold start']); }
+else { pick = 'ECS on Fargate'; c.push(['ok', 'Always-on tasks: no cold starts, steady cost']); }
+c.push(v.secret ? ['bad', 'Anyone who can pull the image can read the key. Load it at run time from Secrets Manager or SSM.'] : ['ok', 'Secrets loaded at run time, outside the image']);
+return { head: pick, tone: v.secret ? 'bad' : 'ok', rows: [['Longest request', v.dur >= 60 ? (v.dur / 60).toFixed(1) + ' min' : v.dur + ' s']], checks: c };
+    }
+    const root = Kit.$('lab'), dec = st => (String(st).split('.')[1] || '').length;
+    const store = { get() { try { return JSON.parse(localStorage.getItem(S.key) || 'null'); } catch (e) { return null; } },
+                    set(v) { try { localStorage.setItem(S.key, JSON.stringify(v)); } catch (e) { /* storage blocked */ } } };
+    function read() {
+      const v = {};
+      S.controls.forEach(c => {
+        const el = Kit.$('lab-' + c.id);
+        if (c.type === 'range') { v[c.id] = +el.value; Kit.$('lab-' + c.id + '-o').textContent = n(+el.value, dec(c.step)) + c.unit; }
+        else if (c.type === 'check') v[c.id] = el.checked;
+        else v[c.id] = root.querySelector('[data-seg="' + c.id + '"] [aria-pressed="true"]').dataset.v;
+      });
+      return v;
+    }
+    function draw() {
+      const v = read(), r = compute(v) || {};
+      const head = Kit.$('labHead'); head.textContent = r.head || ''; head.className = 'lab-head ' + (r.tone || '');
+      Kit.$('labRows').innerHTML = (r.rows || []).map(([k, x]) => '<dt>' + esc(k) + '</dt><dd>' + esc(x) + '</dd>').join('');
+      Kit.$('labBars').innerHTML = (r.bars || []).map(([k, f, t, tone]) =>
+        '<li class="lab-bar ' + (tone || '') + '"><span class="w">' + esc(k) + '</span><span class="x">' + esc(t) + '</span><span class="track"><i style="--p:' + Math.max(0, Math.min(1, f || 0)).toFixed(3) + '"></i></span></li>').join('');
+      Kit.$('labChecks').innerHTML = (r.checks || []).map(([tone, t]) => '<li class="' + tone + '">' + esc(t) + '</li>').join('');
+      if (S.key) store.set(v);
+    }
+    if (S.key) {
+      const saved = store.get();
+      if (saved) S.controls.forEach(c => { if (c.type === 'check' && c.id in saved) Kit.$('lab-' + c.id).checked = !!saved[c.id]; });
+    }
+    root.querySelectorAll('.lab-range').forEach(el => el.addEventListener('input', draw));
+    root.querySelectorAll('.lab-check input').forEach(el => el.addEventListener('change', draw));
+    root.querySelectorAll('.lab-seg').forEach(g => g.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      g.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+      draw();
+    }));
+    draw();
+  })();
+
+  document.querySelectorAll('[data-copy]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const code = btn.closest('.ai-code').querySelector('pre');
+      const label = btn.querySelector('span');
+      try { await navigator.clipboard.writeText(code.textContent); label.textContent = 'Copied'; btn.classList.add('is-done'); }
+      catch (e) { label.textContent = 'Select and copy'; }
+      setTimeout(() => { label.textContent = 'Copy'; btn.classList.remove('is-done'); }, 1600);
+    });
+  });
+</script>
+</body>
+</html>

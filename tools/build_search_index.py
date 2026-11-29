@@ -25,6 +25,7 @@ FOLDERS = [
     ("aws-cloud-practitioner", "AWS", None),
     ("python-fundamentals", "Python", None),
     ("angular", "Angular", None),
+    ("ai", "AI", None),
 ]
 
 TITLE = re.compile(r"<title>(.*?)</title>", re.S | re.I)

@@ -98,6 +98,11 @@ def rel(target, page):
     return os.path.relpath(target, os.path.dirname(page)).replace(os.sep, '/')
 
 
+def ai_lessons_ready():
+    """Lessons the AI roadmap marks Ready: the same figure the home page shows."""
+    return len(re.findall(r'class="st">Ready<', read('ai/index.html')))
+
+
 def sidebar(page, subject, tracks, counts):
     e = lambda s: html.escape(s, quote=True)
     name = next(n for k, n, _ in SUBJECTS if k == subject)
@@ -125,7 +130,7 @@ def sidebar(page, subject, tracks, counts):
     for k, n, idx in SUBJECTS:
         cur = ' aria-current="true"' if k == subject else ''
         out.append('<li><a href="%s"%s>%s<span class="n">%d</span></a></li>' % (rel(idx, page), cur, e(n), counts[k]))
-    out.append('<li><span class="soon">AI<span class="n">Soon</span></span></li></ul></nav>')
+    out.append('<li><a href="%s">AI<span class="n">%d</span></a></li></ul></nav>' % (rel('ai/index.html', page), ai_lessons_ready()))
     out.append('</aside>')
     return '\n'.join(out)
 

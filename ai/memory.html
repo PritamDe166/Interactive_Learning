@@ -1,0 +1,515 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="../assets/img/logo.svg?v=1" type="image/svg+xml">
+<title>Memory</title>
+<meta name="description" content="Give an agent memory: keep the conversation in a database, trim and summarise it to fit the window, and store durable facts that survive every trim.">
+<link rel="stylesheet" href="../assets/css/theme.css?v=20261122">
+<link rel="stylesheet" href="../assets/css/base.css?v=20261122">
+<link rel="stylesheet" href="../assets/css/explainer.css?v=20261122">
+<script src="../assets/js/theme.js?v=20261122"></script>
+<script src="../assets/js/explainer-kit.js?v=20261122"></script>
+<style>
+  /* Code panel: an editor-style block on the near-black field, in both themes. */
+  :root { --code-panel: var(--color-field); --code-bar: oklch(23.5% 0.011 265); --code-rule: oklch(100% 0 0 / 0.1);
+    --code-ink: oklch(93% 0.006 265); --code-muted: oklch(66% 0.014 265); --code-kw: oklch(76% 0.13 264);
+    --code-str: oklch(87% 0.14 120); --code-num: oklch(81% 0.12 65); --code-fn: oklch(84% 0.09 205); --code-var: oklch(80% 0.1 330); }
+  :root[data-theme="dark"] { --code-panel: oklch(12.5% 0.008 265); --code-bar: oklch(17% 0.01 265); --code-rule: oklch(100% 0 0 / 0.12); }
+  .ai-code { margin: 0; min-width: 0; background: var(--code-panel); color: var(--code-ink); box-shadow: inset 0 0 0 1px var(--code-rule); }
+  .ai-code-bar { display: flex; align-items: center; gap: var(--space-sm); min-height: 44px; padding: 0 var(--space-2xs) 0 var(--space-md);
+    background: var(--code-bar); border-bottom: 1px solid var(--code-rule); font: 500 var(--text-xs)/1.2 var(--font-body); }
+  .ai-code-file { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); font-weight: 500; color: var(--code-ink); }
+  .ai-code-lang { color: var(--code-muted); white-space: nowrap; }
+  .ai-copy { margin-left: auto; display: inline-flex; align-items: center; gap: var(--space-xs); min-height: 36px; padding: 0 var(--space-sm);
+    font: 500 var(--text-xs)/1 var(--font-body); color: var(--code-ink); background: transparent; border: 0; border-radius: 0;
+    box-shadow: inset 0 0 0 1px var(--code-rule); cursor: pointer; transition: box-shadow var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out); }
+  .ai-copy:hover { box-shadow: inset 0 0 0 1px var(--code-muted); }
+  .ai-copy:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+  .ai-copy.is-done { color: var(--code-str); box-shadow: inset 0 0 0 1px var(--code-str); }
+  .ai-pre { margin: 0; padding: var(--space-md) var(--space-md) var(--space-md) var(--space-md); overflow-x: auto; max-width: 100%;
+    font: 400 13.5px/1.7 var(--mono); white-space: pre; tab-size: 4; font-variant-ligatures: none; color: var(--code-ink); background: transparent; }
+  .ai-pre:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+  /* Walkthrough diagram: full width on desktop; on phones it keeps a readable size and scrolls sideways. */
+  .ai-story-svg { display: block; width: 100%; height: auto; }
+  @media (max-width: 560px) { .ai-story-scroll { overflow-x: auto; } .ai-story-svg { min-width: 620px; } }
+  /* Try-it labs (tools/ai_lessons/labs.py): controls on the left, the live result on the right. */
+  .lab-grid { display: grid; gap: var(--space-md); margin-top: var(--space-md); min-width: 0; }
+  @media (min-width: 900px) { .lab-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+  .lab-in { display: grid; gap: var(--space-sm); align-content: start; min-width: 0; }
+  .lab-ctl { min-width: 0; }
+  .lab-ctl label, .lab-lab { display: flex; justify-content: space-between; gap: var(--space-xs); margin: 0 0 var(--space-3xs); font-size: 14px; color: var(--fg-soft); }
+  .lab-ctl output { font-family: var(--mono); font-size: 13px; color: var(--fg); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .lab-range { width: 100%; min-height: 32px; accent-color: var(--accent-text); }
+  .lab-range:focus-visible, .lab-check input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+  .lab-seg { justify-content: flex-start; margin: 0; }
+  .lab-check { display: flex; gap: var(--space-xs); align-items: flex-start; min-height: 32px; font-size: 14px; color: var(--fg-soft); cursor: pointer; }
+  .lab-check input { width: 18px; height: 18px; margin: var(--space-3xs) 0 0; flex: none; accent-color: var(--accent-text); }
+  .lab-out { min-width: 0; display: grid; gap: var(--space-xs); align-content: start; padding-top: var(--space-sm); border-top: 2px solid var(--line); }
+  @media (min-width: 900px) { .lab-out { padding: 0 0 0 var(--space-md); border-top: 0; border-left: 2px solid var(--line); } }
+  .lab-head { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.3; color: var(--fg); font-variant-numeric: tabular-nums; }
+  .lab-head.ok { color: var(--good-text); } .lab-head.bad { color: var(--bad-text); }
+  .lab-rows { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-3xs) var(--space-sm); margin: 0; font-size: 14px; }
+  .lab-rows dt { color: var(--muted); min-width: 0; } .lab-rows dd { margin: 0; text-align: right; font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  .lab-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2xs); }
+  .lab-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-3xs) var(--space-xs); font-size: 13.5px; }
+  .lab-bar .w { min-width: 0; overflow-wrap: anywhere; color: var(--fg-soft); }
+  .lab-bar .x { font-family: var(--mono); font-size: 12.5px; color: var(--fg); font-variant-numeric: tabular-nums; }
+  .lab-bar .track { grid-column: 1 / -1; height: 10px; background: var(--panel-2); }
+  .lab-bar .track i { display: block; height: 100%; background: var(--accent-text); transform-origin: left; transform: scaleX(var(--p, 0)); transition: transform 200ms ease-out; }
+  .lab-bar.ok .track i { background: var(--good-text); } .lab-bar.bad .track i { background: var(--red); }
+  .lab-rows:empty, .lab-bars:empty, .lab-checks:empty { display: none; }
+  .lab-checks li { font-family: var(--font-body, inherit); font-size: 14px; }
+  @media (prefers-reduced-motion: reduce) { .lab-bar .track i { transition: none; } }
+  .ai-pre code { font: inherit; color: inherit; background: none; padding: 0; border: 0; border-radius: 0; counter-reset: ln; }
+  .ai-code.is-numbered .ai-pre { padding-left: var(--space-xs); }
+  .ai-code.is-numbered .l::before { counter-increment: ln; content: counter(ln); display: inline-block; width: 3ch; margin-right: var(--space-md);
+    text-align: right; color: var(--code-muted); opacity: 0.7; user-select: none; -webkit-user-select: none; }
+  .ai-pre .t-c { color: var(--code-muted); }
+  .ai-pre .t-s { color: var(--code-str); }
+  .ai-pre .t-n, .ai-pre .t-b { color: var(--code-num); }
+  .ai-pre .t-k { color: var(--code-kw); font-weight: 500; }
+  .ai-pre .t-f { color: var(--code-fn); }
+  .ai-pre .t-d { color: var(--code-kw); }
+  .ai-pre .t-v { color: var(--code-var); }
+  .ai-pre ::selection { background: var(--color-mark); color: var(--color-mark-ink); }
+  @media (max-width: 560px) { .ai-pre { font-size: 12.5px; padding: var(--space-sm); } .ai-code-bar { padding-left: var(--space-sm); } }
+  @media (prefers-reduced-motion: reduce) { .ai-copy { transition: none; } }
+  .ai-step { display: grid; gap: var(--space-sm); min-width: 0; }
+  .ai-step h3, .ai-step .do { margin: 0; }
+  .ai-list { margin: 0; padding-left: var(--space-md); display: grid; gap: var(--space-3xs); }
+  .ai-guide { display: grid; gap: var(--space-md); min-width: 0; }
+  .ai-refs { display: grid; gap: var(--space-sm); min-width: 0; }
+  .ai-cols { display: grid; gap: var(--space-sm); min-width: 0; grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 760px) { .ai-cols { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); } }
+  .ai-col { min-width: 0; padding-top: var(--space-xs); border-top: 2px solid var(--line); }
+  .ai-col h4 { margin: 0 0 var(--space-2xs); }
+
+</style>
+</head>
+<body class="wb">
+<!-- shell:start -->
+<aside class="wb-side" aria-label="Site">
+<a class="wb-mark" href="../index.html" aria-label="See How It Works, home"><span>See How</span><span>It Works</span></a>
+<details class="wb-pages" open data-wb-pages>
+<summary>AI pages</summary>
+<nav aria-label="AI pages">
+<a class="wb-road" href="index.html">AI roadmap</a>
+<details class="wb-g"><summary>Phase 1: LLM foundations</summary><ul>
+<li><a href="llm-fundamentals.html"><span class="t">How LLMs work</span><span class="n">AI1</span></a></li>
+<li><a href="prompting-structured-output.html"><span class="t">Prompting &amp; structured output</span><span class="n">AI2</span></a></li>
+<li><a href="calling-models-in-code.html"><span class="t">Calling models in code</span><span class="n">AI3</span></a></li>
+</ul></details>
+<details class="wb-g" open><summary>Phase 2: Agents with LangChain</summary><ul>
+<li><a href="tools-function-calling.html"><span class="t">Tools &amp; function calling</span><span class="n">AI4</span></a></li>
+<li><a href="agent-loop.html"><span class="t">The agent loop</span><span class="n">AI5</span></a></li>
+<li><a href="memory.html" aria-current="page"><span class="t">Memory</span><span class="n">AI6</span></a></li>
+<li><a href="context-engineering.html"><span class="t">Context engineering</span><span class="n">AI7</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 3: RAG</summary><ul>
+<li><a href="embeddings-vector-stores.html"><span class="t">Embeddings &amp; vector stores</span><span class="n">AI8</span></a></li>
+<li><a href="ingestion-chunking.html"><span class="t">Ingestion &amp; chunking</span><span class="n">AI9</span></a></li>
+<li><a href="basic-rag-chain.html"><span class="t">Basic RAG chain</span><span class="n">AI10</span></a></li>
+<li><a href="advanced-retrieval.html"><span class="t">Advanced retrieval</span><span class="n">AI11</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 4: Orchestration with LangGraph</summary><ul>
+<li><a href="langgraph-basics.html"><span class="t">LangGraph basics</span><span class="n">AI12</span></a></li>
+<li><a href="agent-design-patterns.html"><span class="t">Agent design patterns</span><span class="n">AI13</span></a></li>
+<li><a href="human-in-the-loop.html"><span class="t">Human in the loop</span><span class="n">AI14</span></a></li>
+<li><a href="multi-agent-systems.html"><span class="t">Multi-agent systems</span><span class="n">AI15</span></a></li>
+<li><a href="agentic-rag.html"><span class="t">Agentic RAG</span><span class="n">AI16</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 5: Tools &amp; integration</summary><ul>
+<li><a href="mcp.html"><span class="t">MCP</span><span class="n">AI17</span></a></li>
+<li><a href="ai-in-dotnet.html"><span class="t">AI in .NET</span><span class="n">AI18</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 6: Safety, evals &amp; observability</summary><ul>
+<li><a href="guardrails-security.html"><span class="t">Guardrails &amp; security</span><span class="n">AI19</span></a></li>
+<li><a href="evaluation.html"><span class="t">Evaluation</span><span class="n">AI20</span></a></li>
+<li><a href="observability.html"><span class="t">Observability</span><span class="n">AI21</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 7: Production &amp; AI system design</summary><ul>
+<li><a href="serving-ai-app.html"><span class="t">Serving an AI app</span><span class="n">AI22</span></a></li>
+<li><a href="cost-latency.html"><span class="t">Cost &amp; latency</span><span class="n">AI23</span></a></li>
+<li><a href="deploying-aws.html"><span class="t">Deploying on AWS</span><span class="n">AI24</span></a></li>
+<li><a href="ai-system-design-interview.html"><span class="t">AI system design interview</span><span class="n">AI25</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 8: Build</summary><ul>
+<li><a href="capstone-python.html"><span class="t">Capstone 1 (Python)</span><span class="n">AI26</span></a></li>
+<li><a href="capstone-portfolio.html"><span class="t">Capstone 2 (portfolio)</span><span class="n">AI27</span></a></li>
+</ul></details>
+</nav></details>
+<nav class="wb-subjects" aria-label="Subjects"><h2>Subjects</h2><ul>
+<li><a href="../system-design/index.html">System Design<span class="n">39</span></a></li>
+<li><a href="../aws-cloud-practitioner/index.html">AWS<span class="n">100</span></a></li>
+<li><a href="../python-fundamentals/index.html">Python<span class="n">20</span></a></li>
+<li><a href="index.html">Angular<span class="n">15</span></a></li>
+<li><a href="index.html" aria-current="true">AI<span class="n">27</span></a></li></ul></nav>
+</aside>
+<!-- shell:end -->
+
+<div class="wrap explainer">
+  <div class="topbar">
+    <a class="wordmark" href="../index.html" aria-label="See How It Works, home"><span>See How</span><span>It Works</span></a>
+    <a class="back" href="index.html">Back to AI roadmap</a>
+    <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch theme"></button>
+  </div>
+
+  <header>
+    <p class="crumbs">AI6, Phase 2: Agents with LangChain, a code guide</p>
+    <h1>Memory</h1>
+    <ul class="lede"><li>A model remembers nothing between calls. Every turn, your code sends the history again. “Memory” is the code that decides what to send.</li><li>Short-term memory is the conversation. Long-term memory is facts you store on purpose, outside the conversation.</li><li>You will build both in one small file, then break it by trimming too hard and see what the agent forgets.</li></ul>
+  </header>
+
+  <section aria-labelledby="storyH">
+    <h2 class="stage-title" id="storyH">Walkthrough: Where memory lives</h2>
+    <div class="stage-kind">Use Next ▶ to go one step at a time, or Play all</div>
+    <div class="story" id="story">
+      <div class="scroll ai-story-scroll"><svg class="diagram nf-canvas ai-story-svg" id="storySvg" viewBox="0 0 760 370" role="img" aria-label="Where memory lives"></svg></div>
+    </div>
+  </section>
+
+  <h2 class="part-title">Try it yourself</h2>
+  <p class="sub">Experiment first, then build the piece yourself, step by step.</p>
+  <section class="lab" id="lab" aria-labelledby="labH">
+    <h2 class="stage-title" id="labH">1. Fit the conversation into the budget</h2>
+    <div class="stage-kind">Facts are always sent. The question is what happens to old turns once the conversation outgrows the budget.</div>
+    <div class="lab-grid">
+      <div class="lab-in"><div class="lab-ctl"><label for="lab-turns"><span>Turns so far</span><output id="lab-turns-o" for="lab-turns"></output></label><input class="lab-range" type="range" id="lab-turns" min="1" max="80" step="1" value="30"></div><div class="lab-ctl"><label for="lab-per"><span>Tokens per turn</span><output id="lab-per-o" for="lab-per"></output></label><input class="lab-range" type="range" id="lab-per" min="50" max="600" step="10" value="200"></div><div class="lab-ctl"><label for="lab-budget"><span>Budget for memory, tokens</span><output id="lab-budget-o" for="lab-budget"></output></label><input class="lab-range" type="range" id="lab-budget" min="1000" max="12000" step="250" value="4000"></div><div class="lab-ctl"><span class="lab-lab" id="lab-mode-l">Strategy</span><div class="controls lab-seg" role="group" aria-labelledby="lab-mode-l" data-seg="mode"><button class="btn" type="button" data-v="all" aria-pressed="false">Send everything</button><button class="btn" type="button" data-v="trim" aria-pressed="true">Keep the newest</button><button class="btn" type="button" data-v="sum" aria-pressed="false">Summary + newest</button></div></div></div>
+      <div class="lab-out" aria-live="polite"><p class="lab-head" id="labHead"></p><dl class="lab-rows" id="labRows"></dl><ul class="lab-bars" id="labBars"></ul><ul class="checks lab-checks" id="labChecks"></ul></div>
+    </div>
+    <p class="hint">Facts are cheap and never trimmed. A summary keeps the gist of old turns at a fixed cost; plain trimming is simplest but forgets.</p>
+  </section>
+
+  <section aria-labelledby="buildH">
+    <h2 class="stage-title" id="buildH">Build it</h2>
+    <div class="stage-kind">Build one file, <span class="mono">memory_app.py</span>, one step at a time. Each step adds a function and a self-check. Everything runs offline; the summary step has a fake summariser first and a real one to swap in.</div>
+    <div class="ai-guide">
+      <article class="card ai-step">
+        <h3>Step 1: Save the conversation in a database</h3>
+        <p class="do">Create <span class="mono">memory_app.py</span>. A SQLite file keeps every message per session. The check opens a second connection, to prove the data survives a restart.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">memory_app.py</span><span class="ai-code-lang">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="memory_app.py code"><code><span class="l"><span class="t-k">import</span> math</span>
+<span class="l"><span class="t-k">import</span> sqlite3</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">connect</span>(path=<span class="t-s">"chat.db"</span>):</span>
+<span class="l">    db = sqlite3.<span class="t-f">connect</span>(path)</span>
+<span class="l">    db.<span class="t-f">execute</span>(<span class="t-s">"""CREATE TABLE IF NOT EXISTS messages (</span></span>
+<span class="l"><span class="t-s">        id INTEGER PRIMARY KEY AUTOINCREMENT,</span></span>
+<span class="l"><span class="t-s">        session_id TEXT NOT NULL,</span></span>
+<span class="l"><span class="t-s">        role TEXT NOT NULL,</span></span>
+<span class="l"><span class="t-s">        content TEXT NOT NULL)"""</span>)</span>
+<span class="l">    <span class="t-k">return</span> db</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">save_message</span>(db, session_id, role, content):</span>
+<span class="l">    db.<span class="t-f">execute</span>(<span class="t-s">"INSERT INTO messages (session_id, role, content) VALUES (?, ?, ?)"</span>,</span>
+<span class="l">               (session_id, role, content))</span>
+<span class="l">    db.<span class="t-f">commit</span>()</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">load_messages</span>(db, session_id):</span>
+<span class="l">    rows = db.<span class="t-f">execute</span>(</span>
+<span class="l">        <span class="t-s">"SELECT role, content FROM messages WHERE session_id = ? ORDER BY id"</span>, (session_id,)</span>
+<span class="l">    ).<span class="t-f">fetchall</span>()</span>
+<span class="l">    <span class="t-k">return</span> [{<span class="t-s">"role"</span>: r, <span class="t-s">"content"</span>: c} <span class="t-k">for</span> r, c <span class="t-k">in</span> rows]</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">if</span> __name__ == <span class="t-s">"__main__"</span>:</span>
+<span class="l">    db = <span class="t-f">connect</span>()</span>
+<span class="l">    <span class="t-f">save_message</span>(db, <span class="t-s">"s1"</span>, <span class="t-s">"user"</span>, <span class="t-s">"My name is Asha."</span>)</span>
+<span class="l">    <span class="t-f">save_message</span>(db, <span class="t-s">"s1"</span>, <span class="t-s">"assistant"</span>, <span class="t-s">"Nice to meet you, Asha."</span>)</span>
+<span class="l">    <span class="t-b">print</span>(<span class="t-f">load_messages</span>(<span class="t-f">connect</span>(), <span class="t-s">"s1"</span>))  <span class="t-c"># a new connection: the data survived</span></span></code></pre></figure>
+        <p class="note"><b>You should see.</b> Two messages, in order, printed from a second connection. Delete <span class="mono">chat.db</span> before you run it again, or the messages repeat.</p>
+        <ul class="ai-list"><li>Run it twice without deleting <span class="mono">chat.db</span>. Count the messages, and explain why there are four.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 2: Trim to a token budget</h3>
+        <p class="do">Add <span class="mono">trim_messages</span>. It keeps the system message, then the newest messages that fit. Tokens are estimated with the rule from AI1: about four characters per token.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-k">def</span> <span class="t-f">estimate_tokens</span>(text):</span>
+<span class="l">    <span class="t-k">return</span> math.<span class="t-f">ceil</span>(<span class="t-b">len</span>(text) / <span class="t-n">4</span>)</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">trim_messages</span>(messages, max_tokens):</span>
+<span class="l">    <span class="t-s">"""Keep the system message, then the newest messages that fit in max_tokens."""</span></span>
+<span class="l">    system = [m <span class="t-k">for</span> m <span class="t-k">in</span> messages <span class="t-k">if</span> m[<span class="t-s">"role"</span>] == <span class="t-s">"system"</span>]</span>
+<span class="l">    rest = [m <span class="t-k">for</span> m <span class="t-k">in</span> messages <span class="t-k">if</span> m[<span class="t-s">"role"</span>] != <span class="t-s">"system"</span>]</span>
+<span class="l">    budget = max_tokens - <span class="t-b">sum</span>(<span class="t-f">estimate_tokens</span>(m[<span class="t-s">"content"</span>]) <span class="t-k">for</span> m <span class="t-k">in</span> system)</span>
+<span class="l">    kept = []</span>
+<span class="l">    <span class="t-k">for</span> m <span class="t-k">in</span> <span class="t-f">reversed</span>(rest):</span>
+<span class="l">        cost = <span class="t-f">estimate_tokens</span>(m[<span class="t-s">"content"</span>])</span>
+<span class="l">        <span class="t-k">if</span> cost &gt; budget:</span>
+<span class="l">            <span class="t-k">break</span></span>
+<span class="l">        kept.<span class="t-f">append</span>(m)</span>
+<span class="l">        budget -= cost</span>
+<span class="l">    <span class="t-k">return</span> system + <span class="t-b">list</span>(<span class="t-f">reversed</span>(kept))</span>
+<span class="l"></span>
+<span class="l"><span class="t-c"># self-checks</span></span>
+<span class="l">history = [{<span class="t-s">"role"</span>: <span class="t-s">"system"</span>, <span class="t-s">"content"</span>: <span class="t-s">"Be brief."</span>}] + [{<span class="t-s">"role"</span>: <span class="t-s">"user"</span>, <span class="t-s">"content"</span>: <span class="t-s">"x"</span> * <span class="t-n">400</span>} <span class="t-k">for</span> _ <span class="t-k">in</span> <span class="t-b">range</span>(<span class="t-n">10</span>)]</span>
+<span class="l">trimmed = <span class="t-f">trim_messages</span>(history, max_tokens=<span class="t-n">300</span>)</span>
+<span class="l"><span class="t-k">assert</span> trimmed[<span class="t-n">0</span>][<span class="t-s">"role"</span>] == <span class="t-s">"system"</span></span>
+<span class="l"><span class="t-k">assert</span> <span class="t-b">len</span>(trimmed) &lt; <span class="t-b">len</span>(history)</span>
+<span class="l"><span class="t-k">assert</span> <span class="t-b">sum</span>(<span class="t-f">estimate_tokens</span>(m[<span class="t-s">"content"</span>]) <span class="t-k">for</span> m <span class="t-k">in</span> trimmed) &lt;= <span class="t-n">300</span></span>
+<span class="l"><span class="t-b">print</span>(<span class="t-s">"trim checks passed:"</span>, <span class="t-b">len</span>(history), <span class="t-s">"-&gt;"</span>, <span class="t-b">len</span>(trimmed))</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> <span class="mono">trim checks passed: 11 -&gt; 3</span>. The system message plus the two newest user messages.</p>
+        <ul class="ai-list"><li>Change the budget to 50. Explain what the result contains now, and whether the agent could still answer a follow-up question.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 3: Summarise the old messages</h3>
+        <p class="do">Add <span class="mono">summarise_old</span>. It replaces everything except the newest messages with one summary message. The first version uses a fake summariser so it runs offline. The second version calls a model: it needs an API key, and a model name from your provider’s list.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-k">def</span> <span class="t-f">summarise_old</span>(messages, keep_last=<span class="t-n">4</span>, summariser=<span class="t-b">None</span>):</span>
+<span class="l">    <span class="t-s">"""Replace all but the newest keep_last messages with one summary message."""</span></span>
+<span class="l">    <span class="t-k">if</span> <span class="t-b">len</span>(messages) &lt;= keep_last + <span class="t-n">1</span>:</span>
+<span class="l">        <span class="t-k">return</span> messages</span>
+<span class="l">    old, recent = messages[:-keep_last], messages[-keep_last:]</span>
+<span class="l">    text = <span class="t-f">summariser</span>(old) <span class="t-k">if</span> summariser <span class="t-k">else</span> <span class="t-s">"; "</span>.<span class="t-f">join</span>(m[<span class="t-s">"content"</span>][:<span class="t-n">40</span>] <span class="t-k">for</span> m <span class="t-k">in</span> old)</span>
+<span class="l">    <span class="t-k">return</span> [{<span class="t-s">"role"</span>: <span class="t-s">"user"</span>, <span class="t-s">"content"</span>: <span class="t-s">f"Summary of the earlier conversation: {text}"</span>}] + recent</span>
+<span class="l"></span>
+<span class="l"><span class="t-c"># offline check with the fake summariser</span></span>
+<span class="l">convo = [{<span class="t-s">"role"</span>: <span class="t-s">"user"</span>, <span class="t-s">"content"</span>: <span class="t-s">f"message number {i}"</span>} <span class="t-k">for</span> i <span class="t-k">in</span> <span class="t-b">range</span>(<span class="t-n">10</span>)]</span>
+<span class="l">short = <span class="t-f">summarise_old</span>(convo, keep_last=<span class="t-n">4</span>)</span>
+<span class="l"><span class="t-k">assert</span> <span class="t-b">len</span>(short) == <span class="t-n">5</span> <span class="t-k">and</span> short[<span class="t-n">0</span>][<span class="t-s">"content"</span>].<span class="t-f">startswith</span>(<span class="t-s">"Summary"</span>)</span>
+<span class="l"><span class="t-b">print</span>(<span class="t-s">"summary check passed:"</span>, <span class="t-b">len</span>(convo), <span class="t-s">"-&gt;"</span>, <span class="t-b">len</span>(short))</span>
+<span class="l"></span>
+<span class="l"><span class="t-c"># with a real model, pass a summariser that asks for a short summary (needs an API key):</span></span>
+<span class="l"><span class="t-k">from</span> anthropic <span class="t-k">import</span> Anthropic</span>
+<span class="l"></span>
+<span class="l">client = <span class="t-f">Anthropic</span>()  <span class="t-c"># reads ANTHROPIC_API_KEY from the environment</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">model_summary</span>(old):</span>
+<span class="l">    prompt = <span class="t-s">"Summarise this conversation in three bullet points. Keep names and numbers.\n"</span> +              <span class="t-s">"\n"</span>.<span class="t-f">join</span>(<span class="t-s">f"{m['role']}: {m['content']}"</span> <span class="t-k">for</span> m <span class="t-k">in</span> old)</span>
+<span class="l">    reply = client.messages.<span class="t-f">create</span>(model=<span class="t-s">"your-model-name"</span>, max_tokens=<span class="t-n">300</span>,</span>
+<span class="l">                                   messages=[{<span class="t-s">"role"</span>: <span class="t-s">"user"</span>, <span class="t-s">"content"</span>: prompt}])</span>
+<span class="l">    <span class="t-k">return</span> reply.content[<span class="t-n">0</span>].text</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> <span class="mono">summary check passed: 10 -&gt; 5</span>. The five messages are one summary and the four newest.</p>
+        <ul class="ai-list"><li>Replace the fake summary with the real call from AI3. Compare what each version keeps: the fake one keeps 40 characters of each message, the real one keeps meaning.</li><li>Explain why the summary message is marked as a user message here, and what would change if your provider wanted a system message.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 4: Store facts that must survive the trim</h3>
+        <p class="do">Add a facts table. Facts are stored by key, and the save function refuses anything that looks like a secret. The refusal is in code, so it holds even if a prompt asks for the secret.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l">SECRET_WORDS = (<span class="t-s">"password"</span>, <span class="t-s">"api_key"</span>, <span class="t-s">"token"</span>, <span class="t-s">"secret"</span>)</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">save_fact</span>(db, key, value):</span>
+<span class="l">    text = <span class="t-s">f"{key} {value}"</span>.<span class="t-f">lower</span>()</span>
+<span class="l">    <span class="t-k">if</span> <span class="t-b">any</span>(word <span class="t-k">in</span> text <span class="t-k">for</span> word <span class="t-k">in</span> SECRET_WORDS):</span>
+<span class="l">        <span class="t-k">raise</span> <span class="t-f">ValueError</span>(<span class="t-s">"refusing to store a secret"</span>)</span>
+<span class="l">    db.<span class="t-f">execute</span>(<span class="t-s">"CREATE TABLE IF NOT EXISTS facts (key TEXT PRIMARY KEY, value TEXT NOT NULL)"</span>)</span>
+<span class="l">    db.<span class="t-f">execute</span>(<span class="t-s">"INSERT OR REPLACE INTO facts (key, value) VALUES (?, ?)"</span>, (key, value))</span>
+<span class="l">    db.<span class="t-f">commit</span>()</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">get_facts</span>(db):</span>
+<span class="l">    db.<span class="t-f">execute</span>(<span class="t-s">"CREATE TABLE IF NOT EXISTS facts (key TEXT PRIMARY KEY, value TEXT NOT NULL)"</span>)</span>
+<span class="l">    <span class="t-k">return</span> <span class="t-b">dict</span>(db.<span class="t-f">execute</span>(<span class="t-s">"SELECT key, value FROM facts"</span>).<span class="t-f">fetchall</span>())</span>
+<span class="l"></span>
+<span class="l"><span class="t-c"># self-checks on an in-memory database</span></span>
+<span class="l">mem = sqlite3.<span class="t-f">connect</span>(<span class="t-s">":memory:"</span>)</span>
+<span class="l"><span class="t-f">save_fact</span>(mem, <span class="t-s">"name"</span>, <span class="t-s">"Asha"</span>)</span>
+<span class="l"><span class="t-f">save_fact</span>(mem, <span class="t-s">"name"</span>, <span class="t-s">"Asha K."</span>)          <span class="t-c"># INSERT OR REPLACE: the newer value wins</span></span>
+<span class="l"><span class="t-k">assert</span> <span class="t-f">get_facts</span>(mem) == {<span class="t-s">"name"</span>: <span class="t-s">"Asha K."</span>}</span>
+<span class="l"><span class="t-k">try</span>:</span>
+<span class="l">    <span class="t-f">save_fact</span>(mem, <span class="t-s">"api_key"</span>, <span class="t-s">"sk-123"</span>)</span>
+<span class="l">    <span class="t-k">raise</span> <span class="t-f">SystemExit</span>(<span class="t-s">"FAIL: the secret was stored"</span>)</span>
+<span class="l"><span class="t-k">except</span> ValueError:</span>
+<span class="l">    <span class="t-k">pass</span></span>
+<span class="l"><span class="t-k">try</span>:</span>
+<span class="l">    <span class="t-f">save_fact</span>(mem, <span class="t-s">"login"</span>, <span class="t-s">"password: hunter2"</span>)   <span class="t-c"># the secret is in the value, not the key</span></span>
+<span class="l">    <span class="t-k">raise</span> <span class="t-f">SystemExit</span>(<span class="t-s">"FAIL: a secret in the value was stored"</span>)</span>
+<span class="l"><span class="t-k">except</span> ValueError:</span>
+<span class="l">    <span class="t-b">print</span>(<span class="t-s">"fact checks passed"</span>)</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> <span class="mono">fact checks passed</span>. The name is updated, and the secret is refused.</p>
+        <ul class="ai-list"><li>Save a fact whose key repeats a secret word in capitals (type the word in upper case). The check should still refuse it, because the comparison ignores case. Explain why.</li><li>Name one secret the list does not cover. Decide whether to add it, and say why a list is never complete.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 5: One turn of chat with memory</h3>
+        <p class="do">Add <span class="mono">chat_turn</span>. It saves the user message, loads the history, puts the facts in a system message, trims everything to the budget, calls the model, and saves the reply. The reply function is passed in, so you can test with a fake one.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-k">def</span> <span class="t-f">chat_turn</span>(db, session_id, user_text, reply_fn, budget=<span class="t-n">2000</span>):</span>
+<span class="l">    <span class="t-f">save_message</span>(db, session_id, <span class="t-s">"user"</span>, user_text)</span>
+<span class="l">    facts = <span class="t-f">get_facts</span>(db)</span>
+<span class="l">    system = {<span class="t-s">"role"</span>: <span class="t-s">"system"</span>,</span>
+<span class="l">              <span class="t-s">"content"</span>: <span class="t-s">"Known facts: "</span> + <span class="t-s">"; "</span>.<span class="t-f">join</span>(<span class="t-s">f"{k} = {v}"</span> <span class="t-k">for</span> k, v <span class="t-k">in</span> facts.<span class="t-f">items</span>())}</span>
+<span class="l">    history = <span class="t-f">load_messages</span>(db, session_id)</span>
+<span class="l">    messages = <span class="t-f">trim_messages</span>([system] + history, budget)</span>
+<span class="l">    answer = <span class="t-f">reply_fn</span>(messages)</span>
+<span class="l">    <span class="t-f">save_message</span>(db, session_id, <span class="t-s">"assistant"</span>, answer)</span>
+<span class="l">    <span class="t-k">return</span> answer</span>
+<span class="l"></span>
+<span class="l"><span class="t-c"># offline check with a fake reply function</span></span>
+<span class="l">mem2 = sqlite3.<span class="t-f">connect</span>(<span class="t-s">":memory:"</span>)</span>
+<span class="l">mem2.<span class="t-f">execute</span>(<span class="t-s">"CREATE TABLE messages (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT, role TEXT, content TEXT)"</span>)</span>
+<span class="l"><span class="t-f">save_fact</span>(mem2, <span class="t-s">"name"</span>, <span class="t-s">"Asha"</span>)</span>
+<span class="l"><span class="t-b">print</span>(<span class="t-f">chat_turn</span>(mem2, <span class="t-s">"s1"</span>, <span class="t-s">"What is my name?"</span>, <span class="t-k">lambda</span> msgs: <span class="t-s">f"(read {len(msgs)} messages)"</span>))</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> A line such as <span class="mono">(read 2 messages)</span>: the system message with the facts, and the user message.</p>
+        <ul class="ai-list"><li>Replace the fake reply function with a real call from AI3. Ask “what is my name?” in a new session. The answer should use the stored fact.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 6: Break it: trim too hard</h3>
+        <p class="do">Set the budget very low and ask the agent for a name it was told only in the conversation. Then store the same detail as a fact, and check that it now survives.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l">mem3 = sqlite3.<span class="t-f">connect</span>(<span class="t-s">":memory:"</span>)</span>
+<span class="l">mem3.<span class="t-f">execute</span>(<span class="t-s">"CREATE TABLE messages (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT, role TEXT, content TEXT)"</span>)</span>
+<span class="l"></span>
+<span class="l"><span class="t-f">chat_turn</span>(mem3, <span class="t-s">"s2"</span>, <span class="t-s">"My name is Asha and I need help with order 1042."</span>, <span class="t-k">lambda</span> m: <span class="t-s">"noted"</span>)</span>
+<span class="l"><span class="t-k">for</span> i <span class="t-k">in</span> <span class="t-b">range</span>(<span class="t-n">20</span>):</span>
+<span class="l">    <span class="t-f">chat_turn</span>(mem3, <span class="t-s">"s2"</span>, <span class="t-s">"a long question about shipping "</span> + <span class="t-s">"x"</span> * <span class="t-n">200</span>, <span class="t-k">lambda</span> m: <span class="t-s">"ok"</span>)</span>
+<span class="l"></span>
+<span class="l">seen = <span class="t-f">chat_turn</span>(mem3, <span class="t-s">"s2"</span>, <span class="t-s">"What is my name?"</span>, <span class="t-k">lambda</span> m: <span class="t-s">" "</span>.<span class="t-f">join</span>(x[<span class="t-s">"content"</span>] <span class="t-k">for</span> x <span class="t-k">in</span> m), budget=<span class="t-n">300</span>)</span>
+<span class="l"><span class="t-b">print</span>(<span class="t-s">"name still visible:"</span>, <span class="t-s">"Asha"</span> <span class="t-k">in</span> seen)</span>
+<span class="l"></span>
+<span class="l"><span class="t-f">save_fact</span>(mem3, <span class="t-s">"name"</span>, <span class="t-s">"Asha"</span>)</span>
+<span class="l">seen = <span class="t-f">chat_turn</span>(mem3, <span class="t-s">"s2"</span>, <span class="t-s">"What is my name?"</span>, <span class="t-k">lambda</span> m: <span class="t-s">" "</span>.<span class="t-f">join</span>(x[<span class="t-s">"content"</span>] <span class="t-k">for</span> x <span class="t-k">in</span> m), budget=<span class="t-n">300</span>)</span>
+<span class="l"><span class="t-b">print</span>(<span class="t-s">"name after storing a fact:"</span>, <span class="t-s">"Asha"</span> <span class="t-k">in</span> seen)</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> The first line prints <span class="mono">False</span>: the trim removed the name. The second prints <span class="mono">True</span>: the fact survives every trim.</p>
+        <ul class="ai-list"><li>Explain in one sentence why the fact works where the message did not.</li><li>Decide what a good fact looks like, and write it in one line of your own notes.</li></ul>
+      </article>
+    </div>
+  </section>
+
+  <section aria-labelledby="doneH">
+    <h2 id="doneH">Done when</h2>
+    <div class="card"><ul class="ai-list"><li>You can explain the difference between the conversation store and the facts store.</li><li>Your trim keeps the system message and never exceeds the budget. Your self-checks pass.</li><li>Your facts store refuses secrets in code, and you have tested the refusal.</li><li>You have seen a fact survive a trim that dropped the message it came from.</li></ul></div>
+  </section>
+
+  <section aria-labelledby="cheatH">
+    <h2 id="cheatH">Cheat-sheet</h2>
+    <ul class="cheat">
+      <li><span class="if">The agent forgets something said earlier</span><span class="arrow">→</span><span class="then">It was trimmed. Store it as a fact if it must survive</span></li>
+      <li><span class="if">The answer is worse after summarising</span><span class="arrow">→</span><span class="then">The summary lost detail. Keep names and numbers in the summary prompt, or keep the recent messages intact</span></li>
+      <li><span class="if">Costs grow with every turn</span><span class="arrow">→</span><span class="then">The history is not trimmed. Set a budget and trim before every model call</span></li>
+      <li><span class="if">The memory holds something it should not</span><span class="arrow">→</span><span class="then">Add the rule in code (a check on save), not only in the prompt</span></li>
+      <li><span class="if">Old and new facts disagree</span><span class="arrow">→</span><span class="then">Keep the newest value (INSERT OR REPLACE does this). Add a date column if you need to know when it was set</span></li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="refH">
+    <h2 id="refH">Reference</h2>
+    <div class="ai-refs">
+      <div class="card ai-ref"><h3>Two kinds of memory, and how to keep them small</h3><div class="ai-cols"><div class="ai-col"><h4>Short-term</h4><ul><li>The message history for one session</li><li>Lives in the window, so it must be trimmed or summarised</li><li>Lost when the session is deleted, unless you save it</li></ul></div><div class="ai-col"><h4>Long-term</h4><ul><li>Facts you choose to keep: a name, a preference, an account type</li><li>Stored by key in a database, read every turn</li><li>Must be deliberate. Storing everything stores mistakes too</li></ul></div></div><ul><li><b>Trim</b>: drop the oldest messages until the rest fit. Cheap, but the dropped messages are gone.</li><li><b>Summarise</b>: ask the model to condense old messages into one message. Keeps the gist, costs one extra model call.</li><li>Keep the system message in every case, and the newest messages whenever they fit. Those carry the rules and the current task.</li></ul></div>
+      <div class="card ai-ref"><h3>What a trim can break, and what to store</h3><p>If the user said “my name is Asha” early on, and that message is trimmed, the agent no longer knows her name.</p><ul><li>A fact stored on purpose survives the trim, because facts are sent every turn.</li><li>Keep facts short, so you can check them by reading them.</li><li>Never store secrets: passwords, API keys or tokens. Refuse them in code, not just in the prompt.</li></ul></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="quizH">
+    <h2 id="quizH">Check yourself</h2>
+    <p class="sub">Answer before you open each card.</p>
+    <div class="quiz">
+      <details><summary>Why does the model need the history sent again every turn?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> The model keeps no state between calls. Each request is a fresh read of whatever you send, so memory is your code’s job.</p></div></details>
+      <details><summary>What does trimming lose that summarising keeps?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> Trimming removes old messages entirely. Summarising keeps their gist in one short message, at the cost of an extra model call.</p></div></details>
+      <details><summary>Why keep facts in a database instead of in the conversation?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> Facts are included every turn no matter how the history is trimmed, so the important details survive.</p></div></details>
+      <details><summary>Why refuse secrets in code instead of only telling the model not to store them?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> A prompt is a request, and a request can be ignored or overridden. A check in code cannot be talked around.</p></div></details>
+    </div>
+  </section>
+
+  <footer>Built for the Notion AI tracker, AI6 “Memory”. Memory patterns follow standard chat-history and summarisation practice. LangGraph’s checkpointers (AI12) persist the whole state between turns, which is the production version of step 1.</footer>
+</div>
+
+<script>
+  /* ===== Walkthrough: request-path diagram (spec in tools/ai_lessons/diagrams.py) ===== */
+  (function () {
+    const D = {"nodes": {"user": {"x": 60, "y": 170, "icon": "user", "label": "User", "sub": "", "kind": "user"}, "app": {"x": 210, "y": 170, "icon": "terminal", "label": "Chat turn", "sub": "your code", "kind": "mgmt"}, "convo": {"x": 390, "y": 80, "icon": "db", "label": "Conversation store", "sub": "per session", "kind": "db"}, "trim": {"x": 570, "y": 80, "icon": "layers", "label": "Trim or summarise", "sub": "fit the budget", "kind": "mgmt"}, "facts": {"x": 390, "y": 270, "icon": "key", "label": "Facts store", "sub": "by key", "kind": "db"}, "ctx": {"x": 570, "y": 270, "icon": "doc", "label": "Context", "sub": "facts + history", "kind": "storage"}, "model": {"x": 710, "y": 170, "icon": "cpu", "label": "Model", "sub": "", "kind": "compute"}}, "links": [{"a": "user", "b": "app", "label": "", "via": [], "kind": "pub"}, {"a": "app", "b": "convo", "label": "", "via": [], "kind": "pub"}, {"a": "convo", "b": "trim", "label": "", "via": [], "kind": "pub"}, {"a": "trim", "b": "ctx", "label": "", "via": [], "kind": "pub"}, {"a": "app", "b": "facts", "label": "", "via": [], "kind": "pub"}, {"a": "facts", "b": "ctx", "label": "", "via": [], "kind": "pub"}, {"a": "ctx", "b": "model", "label": "", "via": [], "kind": "pub"}, {"a": "model", "b": "convo", "label": "reply saved", "via": [[710, 20], [390, 20]], "kind": "dash", "at": [550.0, 12.0]}], "steps": [{"title": "Conversation store", "text": "Every message, saved in a database, per session.", "send": [["user", "app", "convo"]], "label": "message", "tone": "orange", "on": ["convo"], "ok": [], "down": [], "hot": [], "badge": {}, "focus": null}, {"title": "Trim or summarise", "text": "Old messages shrink so the newest ones fit the budget.", "send": [["convo", "trim"]], "label": "", "tone": "orange", "on": ["trim"], "ok": [], "down": [], "hot": [], "badge": {"trim": "old turns to summary"}, "focus": null}, {"title": "Facts store", "text": "Durable facts, stored by key, always included.", "send": [["app", "facts"]], "label": "plan: Gold", "tone": "orange", "on": ["facts"], "ok": [], "down": [], "hot": [], "badge": {"facts": "always included"}, "focus": null}, {"title": "Context", "text": "Facts plus trimmed history: what the model actually reads.", "send": [["trim", "ctx"], ["facts", "ctx"]], "label": "", "tone": "orange", "on": ["ctx"], "ok": [], "down": [], "hot": [], "badge": {}, "focus": null}, {"title": "Reply saved", "text": "The answer goes back into the conversation store.", "send": [["ctx", "model"], ["model", "convo"]], "label": "reply", "tone": "orange", "on": ["model", "convo"], "ok": [], "down": [], "hot": [["model", "convo"]], "badge": {}, "focus": null}]};
+    const svg = Kit.$('storySvg');
+    const net = Kit.net(svg, { nodes: D.nodes, links: D.links });
+    function paint(s) {
+      net.reset();
+      if (s.focus) net.focus(s.focus);
+      s.on.forEach(id => net.state(id, 'on'));
+      s.ok.forEach(id => net.state(id, 'ok'));
+      s.down.forEach(id => net.state(id, 'down'));
+      s.hot.forEach(h => net.link(h[0], h[1], 'hot'));
+      for (const id in s.badge) net.badge(id, s.badge[id]);
+      const ids = s.on.concat(s.ok);                       /* narrow screens scroll sideways: keep the lit tiles in view */
+      const box = svg.parentElement;
+      if (ids.length && box.scrollWidth > box.clientWidth + 4) {
+        const k = svg.clientWidth / svg.viewBox.baseVal.width;
+        const x = ids.reduce((t, id) => t + D.nodes[id].x, 0) / ids.length * k;
+        box.scrollTo({ left: Math.max(0, x - box.clientWidth / 2), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      }
+    }
+    Kit.story({
+      root: Kit.$('story'),
+      show(i) { paint(D.steps[i]); },
+      steps: D.steps.map(s => ({
+        title: s.title, text: s.text,
+        play: s.send.length ? async run => {
+          net.reset();
+          if (s.focus) net.focus(s.focus);
+          for (const r of s.send) await net.send(r, { run, label: s.label, tone: s.tone });
+        } : undefined
+      }))
+    });
+  })();
+  /* ===== Try it: lab (spec in tools/ai_lessons/labs.py) ===== */
+  (function () {
+    const S = {"controls": [{"id": "turns", "type": "range", "step": 1, "unit": ""}, {"id": "per", "type": "range", "step": 10, "unit": ""}, {"id": "budget", "type": "range", "step": 250, "unit": ""}, {"id": "mode", "type": "seg", "step": 1, "unit": ""}], "key": ""};
+    const n = (x, d = 0) => Number(x).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+    const usd = (x, d = 2) => '$' + n(x, d);
+    const esc = s => String(s).replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[ch]);
+    function compute(v) {
+const FACTS = 150, SUM = 300, all = v.turns * v.per;
+let kept = v.turns, summary = 0, dropped = 0, over = 0;
+if (v.mode === 'all') { over = Math.max(0, FACTS + all - v.budget); }
+else {
+  summary = v.mode === 'sum' ? SUM : 0;
+  kept = Math.max(0, Math.min(v.turns, Math.floor((v.budget - FACTS - summary) / v.per)));
+  dropped = v.turns - kept;
+  if (!dropped) summary = 0;
+}
+const used = FACTS + summary + kept * v.per;
+const checks = [['ok', 'Facts (name, plan, language): always in']];
+if (v.mode === 'all') checks.push(over ? ['bad', 'Over budget by ' + n(over) + ' tokens: cost and latency grow every turn, then the call fails'] : ['ok', 'Everything fits, for now']);
+else if (dropped && v.mode === 'trim') checks.push(['bad', 'Turns 1 to ' + dropped + ' are gone: anything said only there is forgotten']);
+else if (dropped) checks.push(['ok', 'Turns 1 to ' + dropped + ' live on as a ' + SUM + '-token summary']);
+else checks.push(['ok', 'Nothing dropped yet']);
+return {
+  head: n(v.mode === 'all' ? FACTS + all : used) + ' of ' + n(v.budget) + ' tokens',
+  tone: v.mode === 'all' && over ? 'bad' : 'ok',
+  bars: [['Facts', FACTS / v.budget, n(FACTS)], ['Summary', summary / v.budget, n(summary)],
+         ['Recent turns', Math.min(1, (v.mode === 'all' ? all : kept * v.per) / v.budget), (v.mode === 'all' ? v.turns : kept) + ' turns']],
+  checks };
+    }
+    const root = Kit.$('lab'), dec = st => (String(st).split('.')[1] || '').length;
+    const store = { get() { try { return JSON.parse(localStorage.getItem(S.key) || 'null'); } catch (e) { return null; } },
+                    set(v) { try { localStorage.setItem(S.key, JSON.stringify(v)); } catch (e) { /* storage blocked */ } } };
+    function read() {
+      const v = {};
+      S.controls.forEach(c => {
+        const el = Kit.$('lab-' + c.id);
+        if (c.type === 'range') { v[c.id] = +el.value; Kit.$('lab-' + c.id + '-o').textContent = n(+el.value, dec(c.step)) + c.unit; }
+        else if (c.type === 'check') v[c.id] = el.checked;
+        else v[c.id] = root.querySelector('[data-seg="' + c.id + '"] [aria-pressed="true"]').dataset.v;
+      });
+      return v;
+    }
+    function draw() {
+      const v = read(), r = compute(v) || {};
+      const head = Kit.$('labHead'); head.textContent = r.head || ''; head.className = 'lab-head ' + (r.tone || '');
+      Kit.$('labRows').innerHTML = (r.rows || []).map(([k, x]) => '<dt>' + esc(k) + '</dt><dd>' + esc(x) + '</dd>').join('');
+      Kit.$('labBars').innerHTML = (r.bars || []).map(([k, f, t, tone]) =>
+        '<li class="lab-bar ' + (tone || '') + '"><span class="w">' + esc(k) + '</span><span class="x">' + esc(t) + '</span><span class="track"><i style="--p:' + Math.max(0, Math.min(1, f || 0)).toFixed(3) + '"></i></span></li>').join('');
+      Kit.$('labChecks').innerHTML = (r.checks || []).map(([tone, t]) => '<li class="' + tone + '">' + esc(t) + '</li>').join('');
+      if (S.key) store.set(v);
+    }
+    if (S.key) {
+      const saved = store.get();
+      if (saved) S.controls.forEach(c => { if (c.type === 'check' && c.id in saved) Kit.$('lab-' + c.id).checked = !!saved[c.id]; });
+    }
+    root.querySelectorAll('.lab-range').forEach(el => el.addEventListener('input', draw));
+    root.querySelectorAll('.lab-check input').forEach(el => el.addEventListener('change', draw));
+    root.querySelectorAll('.lab-seg').forEach(g => g.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      g.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+      draw();
+    }));
+    draw();
+  })();
+
+  document.querySelectorAll('[data-copy]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const code = btn.closest('.ai-code').querySelector('pre');
+      const label = btn.querySelector('span');
+      try { await navigator.clipboard.writeText(code.textContent); label.textContent = 'Copied'; btn.classList.add('is-done'); }
+      catch (e) { label.textContent = 'Select and copy'; }
+      setTimeout(() => { label.textContent = 'Copy'; btn.classList.remove('is-done'); }, 1600);
+    });
+  });
+</script>
+</body>
+</html>

@@ -25,6 +25,7 @@
       ['caching-overview.html', 'H15 Why cache', 'Why caching exists'],
       ['cache-read-strategies.html', 'H16 Read', 'Read strategies'],
       ['cache-write-strategies.html', 'H17 Write', 'Write strategies & invalidation'],
+      ['cache-invalidation-scopes.html', 'H17 Across servers', 'Cache invalidation across servers & services'],
       ['cache-eviction.html', 'H18 Eviction', 'Eviction policies'],
       ['distributed-caching.html', 'H19 Distributed', 'Distributed caching'],
       ['redis-cluster-explained.html', 'H19 Redis deep dive', 'Redis from zero: keys, nodes, slots, replicas'],

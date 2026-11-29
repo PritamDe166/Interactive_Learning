@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="../assets/img/logo.svg?v=1" type="image/svg+xml">
+<title>MCP</title>
+<meta name="description" content="Expose your tools through the Model Context Protocol: a server that lists and runs tools, a client that calls them, and an agent that uses them through LangChain.">
+<link rel="stylesheet" href="../assets/css/theme.css?v=20261122">
+<link rel="stylesheet" href="../assets/css/base.css?v=20261122">
+<link rel="stylesheet" href="../assets/css/explainer.css?v=20261122">
+<script src="../assets/js/theme.js?v=20261122"></script>
+<script src="../assets/js/explainer-kit.js?v=20261122"></script>
+<style>
+  /* Code panel: an editor-style block on the near-black field, in both themes. */
+  :root { --code-panel: var(--color-field); --code-bar: oklch(23.5% 0.011 265); --code-rule: oklch(100% 0 0 / 0.1);
+    --code-ink: oklch(93% 0.006 265); --code-muted: oklch(66% 0.014 265); --code-kw: oklch(76% 0.13 264);
+    --code-str: oklch(87% 0.14 120); --code-num: oklch(81% 0.12 65); --code-fn: oklch(84% 0.09 205); --code-var: oklch(80% 0.1 330); }
+  :root[data-theme="dark"] { --code-panel: oklch(12.5% 0.008 265); --code-bar: oklch(17% 0.01 265); --code-rule: oklch(100% 0 0 / 0.12); }
+  .ai-code { margin: 0; min-width: 0; background: var(--code-panel); color: var(--code-ink); box-shadow: inset 0 0 0 1px var(--code-rule); }
+  .ai-code-bar { display: flex; align-items: center; gap: var(--space-sm); min-height: 44px; padding: 0 var(--space-2xs) 0 var(--space-md);
+    background: var(--code-bar); border-bottom: 1px solid var(--code-rule); font: 500 var(--text-xs)/1.2 var(--font-body); }
+  .ai-code-file { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); font-weight: 500; color: var(--code-ink); }
+  .ai-code-lang { color: var(--code-muted); white-space: nowrap; }
+  .ai-copy { margin-left: auto; display: inline-flex; align-items: center; gap: var(--space-xs); min-height: 36px; padding: 0 var(--space-sm);
+    font: 500 var(--text-xs)/1 var(--font-body); color: var(--code-ink); background: transparent; border: 0; border-radius: 0;
+    box-shadow: inset 0 0 0 1px var(--code-rule); cursor: pointer; transition: box-shadow var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out); }
+  .ai-copy:hover { box-shadow: inset 0 0 0 1px var(--code-muted); }
+  .ai-copy:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+  .ai-copy.is-done { color: var(--code-str); box-shadow: inset 0 0 0 1px var(--code-str); }
+  .ai-pre { margin: 0; padding: var(--space-md) var(--space-md) var(--space-md) var(--space-md); overflow-x: auto; max-width: 100%;
+    font: 400 13.5px/1.7 var(--mono); white-space: pre; tab-size: 4; font-variant-ligatures: none; color: var(--code-ink); background: transparent; }
+  .ai-pre:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+  /* Walkthrough diagram: full width on desktop; on phones it keeps a readable size and scrolls sideways. */
+  .ai-story-svg { display: block; width: 100%; height: auto; }
+  @media (max-width: 560px) { .ai-story-scroll { overflow-x: auto; } .ai-story-svg { min-width: 620px; } }
+  /* Try-it labs (tools/ai_lessons/labs.py): controls on the left, the live result on the right. */
+  .lab-grid { display: grid; gap: var(--space-md); margin-top: var(--space-md); min-width: 0; }
+  @media (min-width: 900px) { .lab-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+  .lab-in { display: grid; gap: var(--space-sm); align-content: start; min-width: 0; }
+  .lab-ctl { min-width: 0; }
+  .lab-ctl label, .lab-lab { display: flex; justify-content: space-between; gap: var(--space-xs); margin: 0 0 var(--space-3xs); font-size: 14px; color: var(--fg-soft); }
+  .lab-ctl output { font-family: var(--mono); font-size: 13px; color: var(--fg); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .lab-range { width: 100%; min-height: 32px; accent-color: var(--accent-text); }
+  .lab-range:focus-visible, .lab-check input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+  .lab-seg { justify-content: flex-start; margin: 0; }
+  .lab-check { display: flex; gap: var(--space-xs); align-items: flex-start; min-height: 32px; font-size: 14px; color: var(--fg-soft); cursor: pointer; }
+  .lab-check input { width: 18px; height: 18px; margin: var(--space-3xs) 0 0; flex: none; accent-color: var(--accent-text); }
+  .lab-out { min-width: 0; display: grid; gap: var(--space-xs); align-content: start; padding-top: var(--space-sm); border-top: 2px solid var(--line); }
+  @media (min-width: 900px) { .lab-out { padding: 0 0 0 var(--space-md); border-top: 0; border-left: 2px solid var(--line); } }
+  .lab-head { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.3; color: var(--fg); font-variant-numeric: tabular-nums; }
+  .lab-head.ok { color: var(--good-text); } .lab-head.bad { color: var(--bad-text); }
+  .lab-rows { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-3xs) var(--space-sm); margin: 0; font-size: 14px; }
+  .lab-rows dt { color: var(--muted); min-width: 0; } .lab-rows dd { margin: 0; text-align: right; font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  .lab-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2xs); }
+  .lab-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-3xs) var(--space-xs); font-size: 13.5px; }
+  .lab-bar .w { min-width: 0; overflow-wrap: anywhere; color: var(--fg-soft); }
+  .lab-bar .x { font-family: var(--mono); font-size: 12.5px; color: var(--fg); font-variant-numeric: tabular-nums; }
+  .lab-bar .track { grid-column: 1 / -1; height: 10px; background: var(--panel-2); }
+  .lab-bar .track i { display: block; height: 100%; background: var(--accent-text); transform-origin: left; transform: scaleX(var(--p, 0)); transition: transform 200ms ease-out; }
+  .lab-bar.ok .track i { background: var(--good-text); } .lab-bar.bad .track i { background: var(--red); }
+  .lab-rows:empty, .lab-bars:empty, .lab-checks:empty { display: none; }
+  .lab-checks li { font-family: var(--font-body, inherit); font-size: 14px; }
+  @media (prefers-reduced-motion: reduce) { .lab-bar .track i { transition: none; } }
+  .ai-pre code { font: inherit; color: inherit; background: none; padding: 0; border: 0; border-radius: 0; counter-reset: ln; }
+  .ai-code.is-numbered .ai-pre { padding-left: var(--space-xs); }
+  .ai-code.is-numbered .l::before { counter-increment: ln; content: counter(ln); display: inline-block; width: 3ch; margin-right: var(--space-md);
+    text-align: right; color: var(--code-muted); opacity: 0.7; user-select: none; -webkit-user-select: none; }
+  .ai-pre .t-c { color: var(--code-muted); }
+  .ai-pre .t-s { color: var(--code-str); }
+  .ai-pre .t-n, .ai-pre .t-b { color: var(--code-num); }
+  .ai-pre .t-k { color: var(--code-kw); font-weight: 500; }
+  .ai-pre .t-f { color: var(--code-fn); }
+  .ai-pre .t-d { color: var(--code-kw); }
+  .ai-pre .t-v { color: var(--code-var); }
+  .ai-pre ::selection { background: var(--color-mark); color: var(--color-mark-ink); }
+  @media (max-width: 560px) { .ai-pre { font-size: 12.5px; padding: var(--space-sm); } .ai-code-bar { padding-left: var(--space-sm); } }
+  @media (prefers-reduced-motion: reduce) { .ai-copy { transition: none; } }
+  .ai-step { display: grid; gap: var(--space-sm); min-width: 0; }
+  .ai-step h3, .ai-step .do { margin: 0; }
+  .ai-list { margin: 0; padding-left: var(--space-md); display: grid; gap: var(--space-3xs); }
+  .ai-guide { display: grid; gap: var(--space-md); min-width: 0; }
+  .ai-refs { display: grid; gap: var(--space-sm); min-width: 0; }
+  .ai-cols { display: grid; gap: var(--space-sm); min-width: 0; grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 760px) { .ai-cols { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); } }
+  .ai-col { min-width: 0; padding-top: var(--space-xs); border-top: 2px solid var(--line); }
+  .ai-col h4 { margin: 0 0 var(--space-2xs); }
+
+</style>
+</head>
+<body class="wb">
+<!-- shell:start -->
+<aside class="wb-side" aria-label="Site">
+<a class="wb-mark" href="../index.html" aria-label="See How It Works, home"><span>See How</span><span>It Works</span></a>
+<details class="wb-pages" open data-wb-pages>
+<summary>AI pages</summary>
+<nav aria-label="AI pages">
+<a class="wb-road" href="index.html">AI roadmap</a>
+<details class="wb-g"><summary>Phase 1: LLM foundations</summary><ul>
+<li><a href="llm-fundamentals.html"><span class="t">How LLMs work</span><span class="n">AI1</span></a></li>
+<li><a href="prompting-structured-output.html"><span class="t">Prompting &amp; structured output</span><span class="n">AI2</span></a></li>
+<li><a href="calling-models-in-code.html"><span class="t">Calling models in code</span><span class="n">AI3</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 2: Agents with LangChain</summary><ul>
+<li><a href="tools-function-calling.html"><span class="t">Tools &amp; function calling</span><span class="n">AI4</span></a></li>
+<li><a href="agent-loop.html"><span class="t">The agent loop</span><span class="n">AI5</span></a></li>
+<li><a href="memory.html"><span class="t">Memory</span><span class="n">AI6</span></a></li>
+<li><a href="context-engineering.html"><span class="t">Context engineering</span><span class="n">AI7</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 3: RAG</summary><ul>
+<li><a href="embeddings-vector-stores.html"><span class="t">Embeddings &amp; vector stores</span><span class="n">AI8</span></a></li>
+<li><a href="ingestion-chunking.html"><span class="t">Ingestion &amp; chunking</span><span class="n">AI9</span></a></li>
+<li><a href="basic-rag-chain.html"><span class="t">Basic RAG chain</span><span class="n">AI10</span></a></li>
+<li><a href="advanced-retrieval.html"><span class="t">Advanced retrieval</span><span class="n">AI11</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 4: Orchestration with LangGraph</summary><ul>
+<li><a href="langgraph-basics.html"><span class="t">LangGraph basics</span><span class="n">AI12</span></a></li>
+<li><a href="agent-design-patterns.html"><span class="t">Agent design patterns</span><span class="n">AI13</span></a></li>
+<li><a href="human-in-the-loop.html"><span class="t">Human in the loop</span><span class="n">AI14</span></a></li>
+<li><a href="multi-agent-systems.html"><span class="t">Multi-agent systems</span><span class="n">AI15</span></a></li>
+<li><a href="agentic-rag.html"><span class="t">Agentic RAG</span><span class="n">AI16</span></a></li>
+</ul></details>
+<details class="wb-g" open><summary>Phase 5: Tools &amp; integration</summary><ul>
+<li><a href="mcp.html" aria-current="page"><span class="t">MCP</span><span class="n">AI17</span></a></li>
+<li><a href="ai-in-dotnet.html"><span class="t">AI in .NET</span><span class="n">AI18</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 6: Safety, evals &amp; observability</summary><ul>
+<li><a href="guardrails-security.html"><span class="t">Guardrails &amp; security</span><span class="n">AI19</span></a></li>
+<li><a href="evaluation.html"><span class="t">Evaluation</span><span class="n">AI20</span></a></li>
+<li><a href="observability.html"><span class="t">Observability</span><span class="n">AI21</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 7: Production &amp; AI system design</summary><ul>
+<li><a href="serving-ai-app.html"><span class="t">Serving an AI app</span><span class="n">AI22</span></a></li>
+<li><a href="cost-latency.html"><span class="t">Cost &amp; latency</span><span class="n">AI23</span></a></li>
+<li><a href="deploying-aws.html"><span class="t">Deploying on AWS</span><span class="n">AI24</span></a></li>
+<li><a href="ai-system-design-interview.html"><span class="t">AI system design interview</span><span class="n">AI25</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 8: Build</summary><ul>
+<li><a href="capstone-python.html"><span class="t">Capstone 1 (Python)</span><span class="n">AI26</span></a></li>
+<li><a href="capstone-portfolio.html"><span class="t">Capstone 2 (portfolio)</span><span class="n">AI27</span></a></li>
+</ul></details>
+</nav></details>
+<nav class="wb-subjects" aria-label="Subjects"><h2>Subjects</h2><ul>
+<li><a href="../system-design/index.html">System Design<span class="n">39</span></a></li>
+<li><a href="../aws-cloud-practitioner/index.html">AWS<span class="n">100</span></a></li>
+<li><a href="../python-fundamentals/index.html">Python<span class="n">20</span></a></li>
+<li><a href="index.html">Angular<span class="n">15</span></a></li>
+<li><a href="index.html" aria-current="true">AI<span class="n">27</span></a></li></ul></nav>
+</aside>
+<!-- shell:end -->
+
+<div class="wrap explainer">
+  <div class="topbar">
+    <a class="wordmark" href="../index.html" aria-label="See How It Works, home"><span>See How</span><span>It Works</span></a>
+    <a class="back" href="index.html">Back to AI roadmap</a>
+    <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch theme"></button>
+  </div>
+
+  <header>
+    <p class="crumbs">AI17, Phase 5: Tools &amp; integration, a code guide</p>
+    <h1>MCP</h1>
+    <ul class="lede"><li>MCP is a standard way for a model host to discover tools and call them. A tool written once works in any MCP client.</li><li>It separates two roles: a server owns the tools and their data; a client connects, lists the tools, and calls them.</li><li>You will build a small server in Python, call it with the official client, then use it from LangChain. Everything runs on your machine.</li></ul>
+  </header>
+
+  <section aria-labelledby="storyH">
+    <h2 class="stage-title" id="storyH">Walkthrough: One tool, three layers</h2>
+    <div class="stage-kind">Use Next ▶ to go one step at a time, or Play all</div>
+    <div class="story" id="story">
+      <div class="scroll ai-story-scroll"><svg class="diagram nf-canvas ai-story-svg" id="storySvg" viewBox="0 0 760 370" role="img" aria-label="One tool, three layers"></svg></div>
+    </div>
+  </section>
+
+  <h2 class="part-title">Try it yourself</h2>
+  <p class="sub">Experiment first, then build the piece yourself, step by step.</p>
+  <section class="lab" id="lab" aria-labelledby="labH">
+    <h2 class="stage-title" id="labH">1. Pick a transport</h2>
+    <div class="stage-kind">The same MCP server code can speak stdio or HTTP. Where it runs decides which one works.</div>
+    <div class="lab-grid">
+      <div class="lab-in"><div class="lab-ctl"><span class="lab-lab" id="lab-tr-l">Transport</span><div class="controls lab-seg" role="group" aria-labelledby="lab-tr-l" data-seg="tr"><button class="btn" type="button" data-v="stdio" aria-pressed="true">stdio</button><button class="btn" type="button" data-v="http" aria-pressed="false">Streamable HTTP</button></div></div><div class="lab-ctl"><span class="lab-lab" id="lab-where-l">Where the server runs</span><div class="controls lab-seg" role="group" aria-labelledby="lab-where-l" data-seg="where"><button class="btn" type="button" data-v="local" aria-pressed="true">Started by the client, same machine</button><button class="btn" type="button" data-v="remote" aria-pressed="false">On another machine</button></div></div><label class="lab-check"><input type="checkbox" id="lab-many"><span>Several clients should share one server</span></label></div>
+      <div class="lab-out" aria-live="polite"><p class="lab-head" id="labHead"></p><dl class="lab-rows" id="labRows"></dl><ul class="lab-bars" id="labBars"></ul><ul class="checks lab-checks" id="labChecks"></ul></div>
+    </div>
+    <p class="hint">stdio for a tool you run next to the agent; HTTP when the tool is a service others connect to.</p>
+  </section>
+
+  <section aria-labelledby="buildH">
+    <h2 class="stage-title" id="buildH">Build it</h2>
+    <div class="stage-kind">Install the packages first: <span class="mono">pip install "mcp" langchain-mcp-adapters</span>. Create one folder with <span class="mono">orders_server.py</span> and <span class="mono">client_check.py</span>. Steps 1 to 4 need no API key; step 5 uses a model.</div>
+    <div class="ai-guide">
+      <article class="card ai-step">
+        <h3>Step 1: A server with one tool</h3>
+        <p class="do">Create <span class="mono">orders_server.py</span>. The decorator turns a function into an MCP tool. Its docstring becomes the description the client sees, and its type hints become the input schema.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">orders_server.py</span><span class="ai-code-lang">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="orders_server.py code"><code><span class="l"><span class="t-k">from</span> mcp.server.fastmcp <span class="t-k">import</span> FastMCP</span>
+<span class="l"></span>
+<span class="l">mcp = <span class="t-f">FastMCP</span>(<span class="t-s">"orders"</span>)</span>
+<span class="l">ORDERS = {<span class="t-s">"1042"</span>: <span class="t-s">"shipped, arriving Thursday"</span>, <span class="t-s">"1043"</span>: <span class="t-s">"processing, ships in 2 days"</span>}</span>
+<span class="l"></span>
+<span class="l"><span class="t-d">@mcp.tool</span>()</span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">get_order_status</span>(order_id: <span class="t-b">str</span>) -&gt; <span class="t-b">str</span>:</span>
+<span class="l">    <span class="t-s">"""Look up the shipping status of a customer order by its order ID."""</span></span>
+<span class="l">    <span class="t-k">return</span> ORDERS.<span class="t-f">get</span>(order_id, <span class="t-s">f"error: no order with id {order_id}"</span>)</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">if</span> __name__ == <span class="t-s">"__main__"</span>:</span>
+<span class="l">    mcp.<span class="t-f">run</span>()  <span class="t-c"># stdio transport by default</span></span></code></pre></figure>
+        <p class="note"><b>You should see.</b> Nothing is printed. The server is waiting for a client on its standard input. Stop it with Ctrl+C.</p>
+        <ul class="ai-list"><li>Run <span class="mono">python orders_server.py</span>, see that it waits, then stop it.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 2: Call the server with the official client</h3>
+        <p class="do">Create <span class="mono">client_check.py</span>. It starts the server as a child process, lists its tools, and calls one. This is the protocol with no framework on top.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">client_check.py</span><span class="ai-code-lang">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="client_check.py code"><code><span class="l"><span class="t-k">import</span> asyncio, sys</span>
+<span class="l"><span class="t-k">from</span> mcp <span class="t-k">import</span> ClientSession, StdioServerParameters</span>
+<span class="l"><span class="t-k">from</span> mcp.client.stdio <span class="t-k">import</span> stdio_client</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">async</span> <span class="t-k">def</span> <span class="t-f">main</span>():</span>
+<span class="l">    params = <span class="t-f">StdioServerParameters</span>(command=sys.executable, args=[<span class="t-s">"orders_server.py"</span>])</span>
+<span class="l">    <span class="t-k">async</span> <span class="t-k">with</span> <span class="t-f">stdio_client</span>(params) <span class="t-k">as</span> (read, write):</span>
+<span class="l">        <span class="t-k">async</span> <span class="t-k">with</span> <span class="t-f">ClientSession</span>(read, write) <span class="t-k">as</span> session:</span>
+<span class="l">            <span class="t-k">await</span> session.<span class="t-f">initialize</span>()</span>
+<span class="l">            tools = <span class="t-k">await</span> session.<span class="t-f">list_tools</span>()</span>
+<span class="l">            <span class="t-b">print</span>(<span class="t-s">"tools:"</span>, [t.name <span class="t-k">for</span> t <span class="t-k">in</span> tools.tools])</span>
+<span class="l">            result = <span class="t-k">await</span> session.<span class="t-f">call_tool</span>(<span class="t-s">"get_order_status"</span>, {<span class="t-s">"order_id"</span>: <span class="t-s">"1042"</span>})</span>
+<span class="l">            <span class="t-b">print</span>(<span class="t-s">"result:"</span>, result.content[<span class="t-n">0</span>].text)</span>
+<span class="l"></span>
+<span class="l">asyncio.<span class="t-f">run</span>(<span class="t-f">main</span>())</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> <span class="mono">tools: ['get_order_status']</span> and <span class="mono">result: shipped, arriving Thursday</span>.</p>
+        <ul class="ai-list"><li>Call the tool with <span class="mono">"9999"</span>. Confirm the error text comes back as a normal result, not as an exception.</li><li>Print <span class="mono">tools.tools[0].inputSchema</span>. Find the <span class="mono">order_id</span> field and check that its type comes from your type hint.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 3: Use the same server from LangChain</h3>
+        <p class="do">Use <span class="mono">langchain-mcp-adapters</span> to turn the server’s tools into LangChain tools. An agent can then bind them to a model like any other tool (AI4).</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-k">import</span> asyncio, sys</span>
+<span class="l"><span class="t-k">from</span> langchain_mcp_adapters.client <span class="t-k">import</span> MultiServerMCPClient</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">async</span> <span class="t-k">def</span> <span class="t-f">main</span>():</span>
+<span class="l">    client = <span class="t-f">MultiServerMCPClient</span>({</span>
+<span class="l">        <span class="t-s">"orders"</span>: {<span class="t-s">"command"</span>: sys.executable, <span class="t-s">"args"</span>: [<span class="t-s">"orders_server.py"</span>], <span class="t-s">"transport"</span>: <span class="t-s">"stdio"</span>},</span>
+<span class="l">    })</span>
+<span class="l">    tools = <span class="t-k">await</span> client.<span class="t-f">get_tools</span>()</span>
+<span class="l">    <span class="t-b">print</span>(<span class="t-s">"tools:"</span>, [t.name <span class="t-k">for</span> t <span class="t-k">in</span> tools])</span>
+<span class="l">    <span class="t-b">print</span>(<span class="t-s">"call:"</span>, <span class="t-k">await</span> tools[<span class="t-n">0</span>].<span class="t-f">ainvoke</span>({<span class="t-s">"order_id"</span>: <span class="t-s">"1042"</span>}))</span>
+<span class="l"></span>
+<span class="l">asyncio.<span class="t-f">run</span>(<span class="t-f">main</span>())</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> The tool name, then the call result. The adapter returns the content as a list of blocks, so the text sits inside the first block.</p>
+        <ul class="ai-list"><li>Print the <span class="mono">description</span> of the tool, and confirm it matches the docstring in step 1.</li><li>Explain what the adapter does that the raw client in step 2 did not: it converts the tools into the form a LangChain agent expects.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 4: Add a second tool that validates input</h3>
+        <p class="do">Add a tool that checks its input before it touches any data. The server is the right place for that check, because every client gets it.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-d">@mcp.tool</span>()</span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">cancel_order</span>(order_id: <span class="t-b">str</span>) -&gt; <span class="t-b">str</span>:</span>
+<span class="l">    <span class="t-s">"""Cancel a customer order if it has not shipped yet. Use only with a numeric order ID."""</span></span>
+<span class="l">    <span class="t-k">if</span> <span class="t-k">not</span> order_id.<span class="t-f">isdigit</span>():</span>
+<span class="l">        <span class="t-k">return</span> <span class="t-s">"error: order IDs are numbers, for example 1042"</span></span>
+<span class="l">    status = ORDERS.<span class="t-f">get</span>(order_id)</span>
+<span class="l">    <span class="t-k">if</span> status <span class="t-k">is</span> <span class="t-b">None</span>:</span>
+<span class="l">        <span class="t-k">return</span> <span class="t-s">f"error: no order with id {order_id}"</span></span>
+<span class="l">    <span class="t-k">if</span> status.<span class="t-f">startswith</span>(<span class="t-s">"shipped"</span>):</span>
+<span class="l">        <span class="t-k">return</span> <span class="t-s">"error: this order has already shipped and cannot be cancelled"</span></span>
+<span class="l">    <span class="t-k">return</span> <span class="t-s">f"order {order_id} cancelled"</span></span></code></pre></figure>
+        <p class="note"><b>You should see.</b> After adding this to <span class="mono">orders_server.py</span>, <span class="mono">tools</span> lists two names. Calling <span class="mono">cancel_order</span> with <span class="mono">1043</span> cancels it; with <span class="mono">1042</span> it refuses, because it shipped.</p>
+        <ul class="ai-list"><li>Call <span class="mono">cancel_order</span> with <span class="mono">"abc"</span>. Confirm the server refuses it before any lookup.</li><li>Write the description so a model would use this tool only when the user really wants a cancellation. Explain why the description is part of the safety.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 5: Let a model choose the tools</h3>
+        <p class="do">Bind the adapter’s tools to a model and ask a question that needs one. This needs an API key and a model name from your provider’s list. Install the provider package, such as <span class="mono">langchain-anthropic</span>, and set the key.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-k">import</span> asyncio, sys</span>
+<span class="l"><span class="t-k">from</span> langchain.chat_models <span class="t-k">import</span> init_chat_model</span>
+<span class="l"><span class="t-k">from</span> langchain_mcp_adapters.client <span class="t-k">import</span> MultiServerMCPClient</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">async</span> <span class="t-k">def</span> <span class="t-f">main</span>():</span>
+<span class="l">    client = <span class="t-f">MultiServerMCPClient</span>({</span>
+<span class="l">        <span class="t-s">"orders"</span>: {<span class="t-s">"command"</span>: sys.executable, <span class="t-s">"args"</span>: [<span class="t-s">"orders_server.py"</span>], <span class="t-s">"transport"</span>: <span class="t-s">"stdio"</span>},</span>
+<span class="l">    })</span>
+<span class="l">    tools = <span class="t-k">await</span> client.<span class="t-f">get_tools</span>()</span>
+<span class="l">    model = <span class="t-f">init_chat_model</span>(<span class="t-s">"anthropic:your-model-name"</span>, temperature=<span class="t-n">0</span>).<span class="t-f">bind_tools</span>(tools)</span>
+<span class="l">    reply = <span class="t-k">await</span> model.<span class="t-f">ainvoke</span>(<span class="t-s">"Where is order 1042?"</span>)</span>
+<span class="l">    <span class="t-b">print</span>(reply.tool_calls)</span>
+<span class="l"></span>
+<span class="l">asyncio.<span class="t-f">run</span>(<span class="t-f">main</span>())</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> A tool call naming <span class="mono">get_order_status</span> with <span class="mono">order_id</span> set to 1042. The model asked; the server ran the tool.</p>
+        <ul class="ai-list"><li>Ask a question no tool can answer. Confirm the model answers in text, with no tool call.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 6: Break it: print to standard output</h3>
+        <p class="do">Add a debugging print inside a tool, and run the client again. Read the result, then decide where logs should go.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-d">@mcp.tool</span>()</span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">get_order_status</span>(order_id: <span class="t-b">str</span>) -&gt; <span class="t-b">str</span>:</span>
+<span class="l">    <span class="t-s">"""Look up the shipping status of a customer order by its order ID."""</span></span>
+<span class="l">    <span class="t-b">print</span>(<span class="t-s">"debug: looking up"</span>, order_id)     <span class="t-c"># on stdio, this goes into the protocol stream</span></span>
+<span class="l">    <span class="t-k">return</span> ORDERS.<span class="t-f">get</span>(order_id, <span class="t-s">f"error: no order with id {order_id}"</span>)</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> In the version tested for this lesson, the client still got the right result, which hides the problem. The print shares the stream the protocol uses, so it can corrupt messages in other clients or versions.</p>
+        <ul class="ai-list"><li>Change the print to <span class="mono">print(..., file=sys.stderr)</span> (import <span class="mono">sys</span>), and confirm the logs still appear without touching the protocol stream.</li><li>Explain why a silent problem is worse than a crash in a protocol like this.</li></ul>
+      </article>
+    </div>
+  </section>
+
+  <section aria-labelledby="doneH">
+    <h2 id="doneH">Done when</h2>
+    <div class="card"><ul class="ai-list"><li>Your server lists its tools and runs them, and the official client calls them.</li><li>Your LangChain agent gets the same tools through the adapter.</li><li>Input checks live in the server, so every client gets them.</li><li>You know to write logs to stderr on a stdio server.</li></ul></div>
+  </section>
+
+  <section aria-labelledby="cheatH">
+    <h2 id="cheatH">Cheat-sheet</h2>
+    <ul class="cheat">
+      <li><span class="if">The client sees no tools</span><span class="arrow">→</span><span class="then">The tool is not registered, or the server exited at start. Run the server by itself and read its error</span></li>
+      <li><span class="if">The tool is called with the wrong arguments</span><span class="arrow">→</span><span class="then">The type hints and the docstring define the schema. Print the input schema from step 2</span></li>
+      <li><span class="if">The client hangs on a call</span><span class="arrow">→</span><span class="then">The server printed to stdout, or a tool is blocked. Log to stderr, and add timeouts in the tool</span></li>
+      <li><span class="if">The model never calls the tool</span><span class="arrow">→</span><span class="then">The description is too vague, or the question does not need the tool. Improve the description first</span></li>
+      <li><span class="if">The tool does something dangerous</span><span class="arrow">→</span><span class="then">Validate inputs in the server, and require confirmation for actions that change data</span></li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="refH">
+    <h2 id="refH">Reference</h2>
+    <div class="ai-refs">
+      <div class="card ai-ref"><h3>What MCP standardises</h3><div class="ai-cols"><div class="ai-col"><h4>Server</h4><ul><li>Declares each tool with a name, a description and an input schema</li><li>Runs the tool and returns text or structured results</li></ul></div><div class="ai-col"><h4>Client</h4><ul><li>Lists the server’s tools, then calls them by name</li><li>Does not need to know what the tool does inside</li></ul></div></div><ul><li><b>stdio</b> runs the server as a local process, and talks over its standard input and output. Simple, and only for local use.</li><li><b>Streamable HTTP</b> runs the server as a web service, for remote or shared tools. Check the current docs for setup.</li><li>Standard input and output belong to the protocol on stdio. Write logs to stderr, not stdout.</li></ul></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="quizH">
+    <h2 id="quizH">Check yourself</h2>
+    <p class="sub">Answer before you open each card.</p>
+    <div class="quiz">
+      <details><summary>What does the server define, and what does the client do?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> The server defines and runs the tools. The client connects, lists them, and calls them by name.</p></div></details>
+      <details><summary>Why does MCP matter for a team with several agents?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> A tool written once as an MCP server works in any client that speaks MCP. You do not rewrite it per agent.</p></div></details>
+      <details><summary>Why put input validation in the server rather than in the agent?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> The server is shared by every client. A check there protects all of them, including clients you have not written yet.</p></div></details>
+      <details><summary>Why is stdout special on a stdio server?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> It carries the protocol messages. Anything else written there can corrupt the stream, so logs go to stderr.</p></div></details>
+    </div>
+  </section>
+
+  <footer>Sources: the Model Context Protocol specification and the official Python SDK (FastMCP, stdio client); the langchain-mcp-adapters package. Versions tested: mcp 1.30 and langchain-mcp-adapters 0.3. Check current package versions before you install. Community guides warn that the MCP Python SDK v2 may change the import path for FastMCP, so confirm the version you install matches the import.</footer>
+</div>
+
+<script>
+  /* ===== Walkthrough: request-path diagram (spec in tools/ai_lessons/diagrams.py) ===== */
+  (function () {
+    const D = {"nodes": {"server": {"x": 100, "y": 170, "icon": "server", "label": "MCP server", "sub": "owns the tool", "kind": "compute"}, "transport": {"x": 290, "y": 170, "icon": "pipe", "label": "Transport", "sub": "stdio or HTTP", "kind": "net"}, "client": {"x": 480, "y": 170, "icon": "terminal", "label": "MCP client", "sub": "list + call", "kind": "mgmt"}, "agent": {"x": 670, "y": 170, "icon": "cpu", "label": "Agent", "sub": "model chooses", "kind": "compute"}}, "links": [{"a": "server", "b": "transport", "label": "", "via": [], "kind": "pub"}, {"a": "transport", "b": "client", "label": "", "via": [], "kind": "pub"}, {"a": "client", "b": "agent", "label": "", "via": [], "kind": "pub"}], "steps": [{"title": "Server", "text": "Defines the tool and runs it. Speaks MCP over a transport.", "send": [], "label": "", "tone": "orange", "on": ["server"], "ok": [], "down": [], "hot": [], "badge": {"server": "get_order_status"}, "focus": null}, {"title": "Transport", "text": "The pipe between them: stdio for a local process, HTTP for a remote one.", "send": [["server", "transport"]], "label": "JSON-RPC", "tone": "orange", "on": ["transport"], "ok": [], "down": [], "hot": [["server", "transport"], ["transport", "client"]], "badge": {}, "focus": null}, {"title": "Client", "text": "Connects, lists the tools, and sends calls.", "send": [["client", "transport", "server"], ["server", "transport", "client"]], "label": "tools/list", "tone": "orange", "on": ["client"], "ok": [], "down": [], "hot": [], "badge": {"client": "1 tool"}, "focus": null}, {"title": "Agent", "text": "Gets the tools from the client and lets the model choose them.", "send": [["client", "agent"], ["agent", "client", "transport", "server"]], "label": "call 1042", "tone": "orange", "on": [], "ok": ["agent"], "down": [], "hot": [], "badge": {}, "focus": null}]};
+    const svg = Kit.$('storySvg');
+    const net = Kit.net(svg, { nodes: D.nodes, links: D.links });
+    function paint(s) {
+      net.reset();
+      if (s.focus) net.focus(s.focus);
+      s.on.forEach(id => net.state(id, 'on'));
+      s.ok.forEach(id => net.state(id, 'ok'));
+      s.down.forEach(id => net.state(id, 'down'));
+      s.hot.forEach(h => net.link(h[0], h[1], 'hot'));
+      for (const id in s.badge) net.badge(id, s.badge[id]);
+      const ids = s.on.concat(s.ok);                       /* narrow screens scroll sideways: keep the lit tiles in view */
+      const box = svg.parentElement;
+      if (ids.length && box.scrollWidth > box.clientWidth + 4) {
+        const k = svg.clientWidth / svg.viewBox.baseVal.width;
+        const x = ids.reduce((t, id) => t + D.nodes[id].x, 0) / ids.length * k;
+        box.scrollTo({ left: Math.max(0, x - box.clientWidth / 2), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      }
+    }
+    Kit.story({
+      root: Kit.$('story'),
+      show(i) { paint(D.steps[i]); },
+      steps: D.steps.map(s => ({
+        title: s.title, text: s.text,
+        play: s.send.length ? async run => {
+          net.reset();
+          if (s.focus) net.focus(s.focus);
+          for (const r of s.send) await net.send(r, { run, label: s.label, tone: s.tone });
+        } : undefined
+      }))
+    });
+  })();
+  /* ===== Try it: lab (spec in tools/ai_lessons/labs.py) ===== */
+  (function () {
+    const S = {"controls": [{"id": "tr", "type": "seg", "step": 1, "unit": ""}, {"id": "where", "type": "seg", "step": 1, "unit": ""}, {"id": "many", "type": "check", "step": 1, "unit": ""}], "key": ""};
+    const n = (x, d = 0) => Number(x).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+    const usd = (x, d = 2) => '$' + n(x, d);
+    const esc = s => String(s).replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[ch]);
+    function compute(v) {
+const c = [];
+if (v.tr === 'stdio') {
+  if (v.where === 'remote') return { head: 'Won’t connect', tone: 'bad', checks: [['bad', 'stdio is the pipe between a client and a process it starts itself. There is no pipe to another machine.']] };
+  c.push(['ok', 'The client starts the server as a child process and talks over stdin and stdout']);
+  c.push(v.many ? ['bad', 'Each client starts its own copy: no shared state, one process per client'] : ['ok', 'No port, no network, nothing to secure beyond the machine']);
+  return { head: v.many ? 'Works, but not shared' : 'Good fit', tone: v.many ? 'bad' : 'ok', checks: c };
+}
+c.push(['ok', 'The server listens on a URL; clients connect to it']);
+if (v.where === 'remote') c.push(['info', 'It is on the network now: add authentication and HTTPS']);
+if (v.many) c.push(['ok', 'One server, many clients']);
+return { head: 'Good fit', tone: 'ok', checks: c };
+    }
+    const root = Kit.$('lab'), dec = st => (String(st).split('.')[1] || '').length;
+    const store = { get() { try { return JSON.parse(localStorage.getItem(S.key) || 'null'); } catch (e) { return null; } },
+                    set(v) { try { localStorage.setItem(S.key, JSON.stringify(v)); } catch (e) { /* storage blocked */ } } };
+    function read() {
+      const v = {};
+      S.controls.forEach(c => {
+        const el = Kit.$('lab-' + c.id);
+        if (c.type === 'range') { v[c.id] = +el.value; Kit.$('lab-' + c.id + '-o').textContent = n(+el.value, dec(c.step)) + c.unit; }
+        else if (c.type === 'check') v[c.id] = el.checked;
+        else v[c.id] = root.querySelector('[data-seg="' + c.id + '"] [aria-pressed="true"]').dataset.v;
+      });
+      return v;
+    }
+    function draw() {
+      const v = read(), r = compute(v) || {};
+      const head = Kit.$('labHead'); head.textContent = r.head || ''; head.className = 'lab-head ' + (r.tone || '');
+      Kit.$('labRows').innerHTML = (r.rows || []).map(([k, x]) => '<dt>' + esc(k) + '</dt><dd>' + esc(x) + '</dd>').join('');
+      Kit.$('labBars').innerHTML = (r.bars || []).map(([k, f, t, tone]) =>
+        '<li class="lab-bar ' + (tone || '') + '"><span class="w">' + esc(k) + '</span><span class="x">' + esc(t) + '</span><span class="track"><i style="--p:' + Math.max(0, Math.min(1, f || 0)).toFixed(3) + '"></i></span></li>').join('');
+      Kit.$('labChecks').innerHTML = (r.checks || []).map(([tone, t]) => '<li class="' + tone + '">' + esc(t) + '</li>').join('');
+      if (S.key) store.set(v);
+    }
+    if (S.key) {
+      const saved = store.get();
+      if (saved) S.controls.forEach(c => { if (c.type === 'check' && c.id in saved) Kit.$('lab-' + c.id).checked = !!saved[c.id]; });
+    }
+    root.querySelectorAll('.lab-range').forEach(el => el.addEventListener('input', draw));
+    root.querySelectorAll('.lab-check input').forEach(el => el.addEventListener('change', draw));
+    root.querySelectorAll('.lab-seg').forEach(g => g.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      g.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+      draw();
+    }));
+    draw();
+  })();
+
+  document.querySelectorAll('[data-copy]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const code = btn.closest('.ai-code').querySelector('pre');
+      const label = btn.querySelector('span');
+      try { await navigator.clipboard.writeText(code.textContent); label.textContent = 'Copied'; btn.classList.add('is-done'); }
+      catch (e) { label.textContent = 'Select and copy'; }
+      setTimeout(() => { label.textContent = 'Copy'; btn.classList.remove('is-done'); }, 1600);
+    });
+  });
+</script>
+</body>
+</html>

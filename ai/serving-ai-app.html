@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="../assets/img/logo.svg?v=1" type="image/svg+xml">
+<title>Serving an AI app</title>
+<meta name="description" content="Serve an AI feature as an HTTP API: validate requests, stream the answer, limit each client, and stop calls that run too long. Test each endpoint with curl.">
+<link rel="stylesheet" href="../assets/css/theme.css?v=20261122">
+<link rel="stylesheet" href="../assets/css/base.css?v=20261122">
+<link rel="stylesheet" href="../assets/css/explainer.css?v=20261122">
+<script src="../assets/js/theme.js?v=20261122"></script>
+<script src="../assets/js/explainer-kit.js?v=20261122"></script>
+<style>
+  /* Code panel: an editor-style block on the near-black field, in both themes. */
+  :root { --code-panel: var(--color-field); --code-bar: oklch(23.5% 0.011 265); --code-rule: oklch(100% 0 0 / 0.1);
+    --code-ink: oklch(93% 0.006 265); --code-muted: oklch(66% 0.014 265); --code-kw: oklch(76% 0.13 264);
+    --code-str: oklch(87% 0.14 120); --code-num: oklch(81% 0.12 65); --code-fn: oklch(84% 0.09 205); --code-var: oklch(80% 0.1 330); }
+  :root[data-theme="dark"] { --code-panel: oklch(12.5% 0.008 265); --code-bar: oklch(17% 0.01 265); --code-rule: oklch(100% 0 0 / 0.12); }
+  .ai-code { margin: 0; min-width: 0; background: var(--code-panel); color: var(--code-ink); box-shadow: inset 0 0 0 1px var(--code-rule); }
+  .ai-code-bar { display: flex; align-items: center; gap: var(--space-sm); min-height: 44px; padding: 0 var(--space-2xs) 0 var(--space-md);
+    background: var(--code-bar); border-bottom: 1px solid var(--code-rule); font: 500 var(--text-xs)/1.2 var(--font-body); }
+  .ai-code-file { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); font-weight: 500; color: var(--code-ink); }
+  .ai-code-lang { color: var(--code-muted); white-space: nowrap; }
+  .ai-copy { margin-left: auto; display: inline-flex; align-items: center; gap: var(--space-xs); min-height: 36px; padding: 0 var(--space-sm);
+    font: 500 var(--text-xs)/1 var(--font-body); color: var(--code-ink); background: transparent; border: 0; border-radius: 0;
+    box-shadow: inset 0 0 0 1px var(--code-rule); cursor: pointer; transition: box-shadow var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out); }
+  .ai-copy:hover { box-shadow: inset 0 0 0 1px var(--code-muted); }
+  .ai-copy:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+  .ai-copy.is-done { color: var(--code-str); box-shadow: inset 0 0 0 1px var(--code-str); }
+  .ai-pre { margin: 0; padding: var(--space-md) var(--space-md) var(--space-md) var(--space-md); overflow-x: auto; max-width: 100%;
+    font: 400 13.5px/1.7 var(--mono); white-space: pre; tab-size: 4; font-variant-ligatures: none; color: var(--code-ink); background: transparent; }
+  .ai-pre:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+  /* Walkthrough diagram: full width on desktop; on phones it keeps a readable size and scrolls sideways. */
+  .ai-story-svg { display: block; width: 100%; height: auto; }
+  @media (max-width: 560px) { .ai-story-scroll { overflow-x: auto; } .ai-story-svg { min-width: 620px; } }
+  /* Try-it labs (tools/ai_lessons/labs.py): controls on the left, the live result on the right. */
+  .lab-grid { display: grid; gap: var(--space-md); margin-top: var(--space-md); min-width: 0; }
+  @media (min-width: 900px) { .lab-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+  .lab-in { display: grid; gap: var(--space-sm); align-content: start; min-width: 0; }
+  .lab-ctl { min-width: 0; }
+  .lab-ctl label, .lab-lab { display: flex; justify-content: space-between; gap: var(--space-xs); margin: 0 0 var(--space-3xs); font-size: 14px; color: var(--fg-soft); }
+  .lab-ctl output { font-family: var(--mono); font-size: 13px; color: var(--fg); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .lab-range { width: 100%; min-height: 32px; accent-color: var(--accent-text); }
+  .lab-range:focus-visible, .lab-check input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+  .lab-seg { justify-content: flex-start; margin: 0; }
+  .lab-check { display: flex; gap: var(--space-xs); align-items: flex-start; min-height: 32px; font-size: 14px; color: var(--fg-soft); cursor: pointer; }
+  .lab-check input { width: 18px; height: 18px; margin: var(--space-3xs) 0 0; flex: none; accent-color: var(--accent-text); }
+  .lab-out { min-width: 0; display: grid; gap: var(--space-xs); align-content: start; padding-top: var(--space-sm); border-top: 2px solid var(--line); }
+  @media (min-width: 900px) { .lab-out { padding: 0 0 0 var(--space-md); border-top: 0; border-left: 2px solid var(--line); } }
+  .lab-head { margin: 0; font-size: 20px; font-weight: 600; line-height: 1.3; color: var(--fg); font-variant-numeric: tabular-nums; }
+  .lab-head.ok { color: var(--good-text); } .lab-head.bad { color: var(--bad-text); }
+  .lab-rows { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-3xs) var(--space-sm); margin: 0; font-size: 14px; }
+  .lab-rows dt { color: var(--muted); min-width: 0; } .lab-rows dd { margin: 0; text-align: right; font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  .lab-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2xs); }
+  .lab-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-3xs) var(--space-xs); font-size: 13.5px; }
+  .lab-bar .w { min-width: 0; overflow-wrap: anywhere; color: var(--fg-soft); }
+  .lab-bar .x { font-family: var(--mono); font-size: 12.5px; color: var(--fg); font-variant-numeric: tabular-nums; }
+  .lab-bar .track { grid-column: 1 / -1; height: 10px; background: var(--panel-2); }
+  .lab-bar .track i { display: block; height: 100%; background: var(--accent-text); transform-origin: left; transform: scaleX(var(--p, 0)); transition: transform 200ms ease-out; }
+  .lab-bar.ok .track i { background: var(--good-text); } .lab-bar.bad .track i { background: var(--red); }
+  .lab-rows:empty, .lab-bars:empty, .lab-checks:empty { display: none; }
+  .lab-checks li { font-family: var(--font-body, inherit); font-size: 14px; }
+  @media (prefers-reduced-motion: reduce) { .lab-bar .track i { transition: none; } }
+  .ai-pre code { font: inherit; color: inherit; background: none; padding: 0; border: 0; border-radius: 0; counter-reset: ln; }
+  .ai-code.is-numbered .ai-pre { padding-left: var(--space-xs); }
+  .ai-code.is-numbered .l::before { counter-increment: ln; content: counter(ln); display: inline-block; width: 3ch; margin-right: var(--space-md);
+    text-align: right; color: var(--code-muted); opacity: 0.7; user-select: none; -webkit-user-select: none; }
+  .ai-pre .t-c { color: var(--code-muted); }
+  .ai-pre .t-s { color: var(--code-str); }
+  .ai-pre .t-n, .ai-pre .t-b { color: var(--code-num); }
+  .ai-pre .t-k { color: var(--code-kw); font-weight: 500; }
+  .ai-pre .t-f { color: var(--code-fn); }
+  .ai-pre .t-d { color: var(--code-kw); }
+  .ai-pre .t-v { color: var(--code-var); }
+  .ai-pre ::selection { background: var(--color-mark); color: var(--color-mark-ink); }
+  @media (max-width: 560px) { .ai-pre { font-size: 12.5px; padding: var(--space-sm); } .ai-code-bar { padding-left: var(--space-sm); } }
+  @media (prefers-reduced-motion: reduce) { .ai-copy { transition: none; } }
+  .ai-step { display: grid; gap: var(--space-sm); min-width: 0; }
+  .ai-step h3, .ai-step .do { margin: 0; }
+  .ai-list { margin: 0; padding-left: var(--space-md); display: grid; gap: var(--space-3xs); }
+  .ai-guide { display: grid; gap: var(--space-md); min-width: 0; }
+  .ai-refs { display: grid; gap: var(--space-sm); min-width: 0; }
+  .ai-cols { display: grid; gap: var(--space-sm); min-width: 0; grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 760px) { .ai-cols { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); } }
+  .ai-col { min-width: 0; padding-top: var(--space-xs); border-top: 2px solid var(--line); }
+  .ai-col h4 { margin: 0 0 var(--space-2xs); }
+
+</style>
+</head>
+<body class="wb">
+<!-- shell:start -->
+<aside class="wb-side" aria-label="Site">
+<a class="wb-mark" href="../index.html" aria-label="See How It Works, home"><span>See How</span><span>It Works</span></a>
+<details class="wb-pages" open data-wb-pages>
+<summary>AI pages</summary>
+<nav aria-label="AI pages">
+<a class="wb-road" href="index.html">AI roadmap</a>
+<details class="wb-g"><summary>Phase 1: LLM foundations</summary><ul>
+<li><a href="llm-fundamentals.html"><span class="t">How LLMs work</span><span class="n">AI1</span></a></li>
+<li><a href="prompting-structured-output.html"><span class="t">Prompting &amp; structured output</span><span class="n">AI2</span></a></li>
+<li><a href="calling-models-in-code.html"><span class="t">Calling models in code</span><span class="n">AI3</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 2: Agents with LangChain</summary><ul>
+<li><a href="tools-function-calling.html"><span class="t">Tools &amp; function calling</span><span class="n">AI4</span></a></li>
+<li><a href="agent-loop.html"><span class="t">The agent loop</span><span class="n">AI5</span></a></li>
+<li><a href="memory.html"><span class="t">Memory</span><span class="n">AI6</span></a></li>
+<li><a href="context-engineering.html"><span class="t">Context engineering</span><span class="n">AI7</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 3: RAG</summary><ul>
+<li><a href="embeddings-vector-stores.html"><span class="t">Embeddings &amp; vector stores</span><span class="n">AI8</span></a></li>
+<li><a href="ingestion-chunking.html"><span class="t">Ingestion &amp; chunking</span><span class="n">AI9</span></a></li>
+<li><a href="basic-rag-chain.html"><span class="t">Basic RAG chain</span><span class="n">AI10</span></a></li>
+<li><a href="advanced-retrieval.html"><span class="t">Advanced retrieval</span><span class="n">AI11</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 4: Orchestration with LangGraph</summary><ul>
+<li><a href="langgraph-basics.html"><span class="t">LangGraph basics</span><span class="n">AI12</span></a></li>
+<li><a href="agent-design-patterns.html"><span class="t">Agent design patterns</span><span class="n">AI13</span></a></li>
+<li><a href="human-in-the-loop.html"><span class="t">Human in the loop</span><span class="n">AI14</span></a></li>
+<li><a href="multi-agent-systems.html"><span class="t">Multi-agent systems</span><span class="n">AI15</span></a></li>
+<li><a href="agentic-rag.html"><span class="t">Agentic RAG</span><span class="n">AI16</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 5: Tools &amp; integration</summary><ul>
+<li><a href="mcp.html"><span class="t">MCP</span><span class="n">AI17</span></a></li>
+<li><a href="ai-in-dotnet.html"><span class="t">AI in .NET</span><span class="n">AI18</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 6: Safety, evals &amp; observability</summary><ul>
+<li><a href="guardrails-security.html"><span class="t">Guardrails &amp; security</span><span class="n">AI19</span></a></li>
+<li><a href="evaluation.html"><span class="t">Evaluation</span><span class="n">AI20</span></a></li>
+<li><a href="observability.html"><span class="t">Observability</span><span class="n">AI21</span></a></li>
+</ul></details>
+<details class="wb-g" open><summary>Phase 7: Production &amp; AI system design</summary><ul>
+<li><a href="serving-ai-app.html" aria-current="page"><span class="t">Serving an AI app</span><span class="n">AI22</span></a></li>
+<li><a href="cost-latency.html"><span class="t">Cost &amp; latency</span><span class="n">AI23</span></a></li>
+<li><a href="deploying-aws.html"><span class="t">Deploying on AWS</span><span class="n">AI24</span></a></li>
+<li><a href="ai-system-design-interview.html"><span class="t">AI system design interview</span><span class="n">AI25</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 8: Build</summary><ul>
+<li><a href="capstone-python.html"><span class="t">Capstone 1 (Python)</span><span class="n">AI26</span></a></li>
+<li><a href="capstone-portfolio.html"><span class="t">Capstone 2 (portfolio)</span><span class="n">AI27</span></a></li>
+</ul></details>
+</nav></details>
+<nav class="wb-subjects" aria-label="Subjects"><h2>Subjects</h2><ul>
+<li><a href="../system-design/index.html">System Design<span class="n">39</span></a></li>
+<li><a href="../aws-cloud-practitioner/index.html">AWS<span class="n">100</span></a></li>
+<li><a href="../python-fundamentals/index.html">Python<span class="n">20</span></a></li>
+<li><a href="index.html">Angular<span class="n">15</span></a></li>
+<li><a href="index.html" aria-current="true">AI<span class="n">27</span></a></li></ul></nav>
+</aside>
+<!-- shell:end -->
+
+<div class="wrap explainer">
+  <div class="topbar">
+    <a class="wordmark" href="../index.html" aria-label="See How It Works, home"><span>See How</span><span>It Works</span></a>
+    <a class="back" href="index.html">Back to AI roadmap</a>
+    <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch theme"></button>
+  </div>
+
+  <header>
+    <p class="crumbs">AI22, Phase 7: Production &amp; AI system design, a code guide</p>
+    <h1>Serving an AI app</h1>
+    <ul class="lede"><li>A model call is slow and costly. The API around it must protect the model, the budget and the user.</li><li>Four habits do most of the work: validate input, stream output, limit each client, and time out every call.</li><li>You will build a FastAPI service around a fake model, run it with uvicorn, and test each habit with curl. No key is needed.</li></ul>
+  </header>
+
+  <section aria-labelledby="storyH">
+    <h2 class="stage-title" id="storyH">Walkthrough: One request through the service</h2>
+    <div class="stage-kind">Use Next ▶ to go one step at a time, or Play all</div>
+    <div class="story" id="story">
+      <div class="scroll ai-story-scroll"><svg class="diagram nf-canvas ai-story-svg" id="storySvg" viewBox="0 0 760 370" role="img" aria-label="One request through the service"></svg></div>
+    </div>
+  </section>
+
+  <h2 class="part-title">Try it yourself</h2>
+  <p class="sub">Experiment first, then build the piece yourself, step by step.</p>
+  <section class="lab" id="lab" aria-labelledby="labH">
+    <h2 class="stage-title" id="labH">1. What status does the client get?</h2>
+    <div class="stage-kind">The checks run in order: validate, rate limit, then the model call with a 30 s timeout. The limit is 60 requests a minute per client.</div>
+    <div class="lab-grid">
+      <div class="lab-in"><label class="lab-check"><input type="checkbox" id="lab-body" checked><span>Request body has a question</span></label><div class="lab-ctl"><label for="lab-rate"><span>This client’s requests this minute</span><output id="lab-rate-o" for="lab-rate"></output></label><input class="lab-range" type="range" id="lab-rate" min="1" max="120" step="1" value="20"></div><div class="lab-ctl"><label for="lab-secs"><span>Model takes, seconds</span><output id="lab-secs-o" for="lab-secs"></output></label><input class="lab-range" type="range" id="lab-secs" min="1" max="45" step="1" value="6"></div><div class="lab-ctl"><span class="lab-lab" id="lab-mode-l">Response</span><div class="controls lab-seg" role="group" aria-labelledby="lab-mode-l" data-seg="mode"><button class="btn" type="button" data-v="stream" aria-pressed="true">Stream</button><button class="btn" type="button" data-v="json" aria-pressed="false">Plain JSON</button></div></div></div>
+      <div class="lab-out" aria-live="polite"><p class="lab-head" id="labHead"></p><dl class="lab-rows" id="labRows"></dl><ul class="lab-bars" id="labBars"></ul><ul class="checks lab-checks" id="labChecks"></ul></div>
+    </div>
+    <p class="hint">Cheap checks first: a bad body or an over-limit client should never cost you a model call.</p>
+  </section>
+
+  <section aria-labelledby="buildH">
+    <h2 class="stage-title" id="buildH">Build it</h2>
+    <div class="stage-kind">Install the packages first: <span class="mono">pip install fastapi uvicorn</span>. Create <span class="mono">service.py</span> and run it with <span class="mono">uvicorn service:app --reload</span>. Each step adds to the same file. The model is a fake, so no key is needed.</div>
+    <div class="ai-guide">
+      <article class="card ai-step">
+        <h3>Step 1: A validated JSON endpoint</h3>
+        <p class="do">Create <span class="mono">service.py</span>. A Pydantic model describes the request. FastAPI rejects a body that does not match, before your code runs, so a bad request costs no model call.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">service.py</span><span class="ai-code-lang">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="service.py code"><code><span class="l"><span class="t-k">import</span> asyncio</span>
+<span class="l"><span class="t-k">from</span> fastapi <span class="t-k">import</span> FastAPI</span>
+<span class="l"><span class="t-k">from</span> pydantic <span class="t-k">import</span> BaseModel, Field</span>
+<span class="l"></span>
+<span class="l">app = <span class="t-f">FastAPI</span>()</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">class</span> <span class="t-f">AskRequest</span>(BaseModel):</span>
+<span class="l">    question: <span class="t-b">str</span> = <span class="t-f">Field</span>(min_length=<span class="t-n">3</span>, max_length=<span class="t-n">500</span>)</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">async</span> <span class="t-k">def</span> <span class="t-f">fake_model</span>(question: <span class="t-b">str</span>) -&gt; <span class="t-b">str</span>:</span>
+<span class="l">    <span class="t-k">await</span> asyncio.<span class="t-f">sleep</span>(<span class="t-n">0.05</span>)                 <span class="t-c"># stands in for a real model call</span></span>
+<span class="l">    <span class="t-k">return</span> <span class="t-s">f"Refunds take 5 business days. (you asked: {question})"</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-d">@app.post</span>(<span class="t-s">"/ask"</span>)</span>
+<span class="l"><span class="t-k">async</span> <span class="t-k">def</span> <span class="t-f">ask</span>(req: AskRequest):</span>
+<span class="l">    <span class="t-k">return</span> {<span class="t-s">"answer"</span>: <span class="t-k">await</span> <span class="t-f">fake_model</span>(req.question)}</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> Run <span class="mono">uvicorn service:app</span>, then <span class="mono">curl -s -X POST localhost:8000/ask -H "Content-Type: application/json" -d '{"question": "refunds?"}'</span> returns a JSON answer. A question of one character returns HTTP 422 with the reason.</p>
+        <ul class="ai-list"><li>Send <span class="mono">{"question": "x"}</span> and read the 422 response. Explain why it never reached the model.</li><li>Send 600 characters. Confirm the limit rejects it.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 2: Stream the answer</h3>
+        <p class="do">Add a streaming endpoint. The model yields pieces, and the response sends each piece as it arrives. The first piece reaches the client while the rest is still being produced.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-k">from</span> fastapi.responses <span class="t-k">import</span> StreamingResponse</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">async</span> <span class="t-k">def</span> <span class="t-f">fake_stream</span>(question: <span class="t-b">str</span>):</span>
+<span class="l">    <span class="t-k">for</span> word <span class="t-k">in</span> [<span class="t-s">"Refunds"</span>, <span class="t-s">"take"</span>, <span class="t-s">"5"</span>, <span class="t-s">"business"</span>, <span class="t-s">"days."</span>]:</span>
+<span class="l">        <span class="t-k">await</span> asyncio.<span class="t-f">sleep</span>(<span class="t-n">0.05</span>)</span>
+<span class="l">        <span class="t-k">yield</span> word + <span class="t-s">" "</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-d">@app.post</span>(<span class="t-s">"/ask/stream"</span>)</span>
+<span class="l"><span class="t-k">async</span> <span class="t-k">def</span> <span class="t-f">ask_stream</span>(req: AskRequest):</span>
+<span class="l">    <span class="t-k">return</span> <span class="t-f">StreamingResponse</span>(<span class="t-f">fake_stream</span>(req.question), media_type=<span class="t-s">"text/plain"</span>)</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> <span class="mono">curl -N -X POST localhost:8000/ask/stream -H "Content-Type: application/json" -d '{"question": "refunds?"}'</span> prints the words one at a time, with the flag <span class="mono">-N</span> turning off curl’s own buffering.</p>
+        <ul class="ai-list"><li>Remove <span class="mono">-N</span> from the curl command and run again. Explain what you see, and why the server did not change.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 3: A limit per client</h3>
+        <p class="do">Add a fixed-window limit: at most five requests per client per minute. A real service stores this in a shared store such as Redis, so every server instance agrees. This version keeps it in memory.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-k">import</span> time</span>
+<span class="l"><span class="t-k">from</span> collections <span class="t-k">import</span> defaultdict</span>
+<span class="l"><span class="t-k">from</span> fastapi <span class="t-k">import</span> HTTPException, Request</span>
+<span class="l"></span>
+<span class="l">WINDOW_S, MAX_REQUESTS = <span class="t-n">60</span>, <span class="t-n">5</span></span>
+<span class="l">hits = <span class="t-f">defaultdict</span>(<span class="t-b">list</span>)</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">def</span> <span class="t-f">check_rate</span>(client_id: <span class="t-b">str</span>) -&gt; <span class="t-b">None</span>:</span>
+<span class="l">    now = time.<span class="t-f">time</span>()</span>
+<span class="l">    recent = [t <span class="t-k">for</span> t <span class="t-k">in</span> hits[client_id] <span class="t-k">if</span> now - t &lt; WINDOW_S]</span>
+<span class="l">    <span class="t-k">if</span> <span class="t-b">len</span>(recent) &gt;= MAX_REQUESTS:</span>
+<span class="l">        <span class="t-k">raise</span> <span class="t-f">HTTPException</span>(status_code=<span class="t-n">429</span>, detail=<span class="t-s">"too many requests, try again in a minute"</span>)</span>
+<span class="l">    recent.<span class="t-f">append</span>(now)</span>
+<span class="l">    hits[client_id] = recent</span>
+<span class="l"></span>
+<span class="l"><span class="t-d">@app.post</span>(<span class="t-s">"/ask/limited"</span>)</span>
+<span class="l"><span class="t-k">async</span> <span class="t-k">def</span> <span class="t-f">ask_limited</span>(req: AskRequest, request: Request):</span>
+<span class="l">    <span class="t-f">check_rate</span>(request.client.host)</span>
+<span class="l">    <span class="t-k">return</span> {<span class="t-s">"answer"</span>: <span class="t-k">await</span> <span class="t-f">fake_model</span>(req.question)}</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> The first five requests return an answer. The sixth returns HTTP 429 with the message.</p>
+        <ul class="ai-list"><li>Make the limit per API key, not per IP address. Explain which one is better when many users share one office network.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 4: A timeout on every model call</h3>
+        <p class="do">Wrap the model call in a deadline. If the model is slow, the client gets a clear 504 instead of waiting, and the server frees the worker. Add a slow path to test it.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-k">async</span> <span class="t-k">def</span> <span class="t-f">slow_model</span>(question: <span class="t-b">str</span>) -&gt; <span class="t-b">str</span>:</span>
+<span class="l">    <span class="t-k">await</span> asyncio.<span class="t-f">sleep</span>(<span class="t-n">10</span>)                   <span class="t-c"># a model that takes too long</span></span>
+<span class="l">    <span class="t-k">return</span> <span class="t-s">"too late"</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-d">@app.post</span>(<span class="t-s">"/ask/timed"</span>)</span>
+<span class="l"><span class="t-k">async</span> <span class="t-k">def</span> <span class="t-f">ask_timed</span>(req: AskRequest):</span>
+<span class="l">    <span class="t-k">try</span>:</span>
+<span class="l">        answer = <span class="t-k">await</span> asyncio.<span class="t-f">wait_for</span>(<span class="t-f">slow_model</span>(req.question), timeout=<span class="t-n">2.0</span>)</span>
+<span class="l">    <span class="t-k">except</span> asyncio.TimeoutError:</span>
+<span class="l">        <span class="t-k">raise</span> <span class="t-f">HTTPException</span>(status_code=<span class="t-n">504</span>, detail=<span class="t-s">"the model did not answer in time"</span>)</span>
+<span class="l">    <span class="t-k">return</span> {<span class="t-s">"answer"</span>: answer}</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> After about two seconds, HTTP 504 with the message. The request did not wait ten seconds.</p>
+        <ul class="ai-list"><li>Pick a timeout for your own product. Write down what it is based on: the normal latency of the model, plus a margin.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 5: Break it: a blocking call in an async endpoint</h3>
+        <p class="do">Replace the async sleep in the fake model with a blocking sleep, and send two requests at once. Watch whether the second waits for the first.</p>
+        <figure class="ai-code is-numbered" data-lang="python"><figcaption class="ai-code-bar"><span class="ai-code-file">Python</span><button class="ai-copy" type="button" data-copy><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5.5" y="5.5" width="8" height="8"/><path d="M10.5 5.5v-3h-8v8h3"/></svg><span>Copy</span></button></figcaption><pre class="ai-pre" tabindex="0" aria-label="Python code"><code><span class="l"><span class="t-k">import</span> time <span class="t-k">as</span> blocking_time</span>
+<span class="l"></span>
+<span class="l"><span class="t-k">async</span> <span class="t-k">def</span> <span class="t-f">blocking_model</span>(question: <span class="t-b">str</span>) -&gt; <span class="t-b">str</span>:</span>
+<span class="l">    blocking_time.<span class="t-f">sleep</span>(<span class="t-n">2</span>)                    <span class="t-c"># blocks the whole worker, not just this request</span></span>
+<span class="l">    <span class="t-k">return</span> <span class="t-s">"done"</span></span>
+<span class="l"></span>
+<span class="l"><span class="t-d">@app.post</span>(<span class="t-s">"/ask/blocking"</span>)</span>
+<span class="l"><span class="t-k">async</span> <span class="t-k">def</span> <span class="t-f">ask_blocking</span>(req: AskRequest):</span>
+<span class="l">    <span class="t-k">return</span> {<span class="t-s">"answer"</span>: <span class="t-k">await</span> <span class="t-f">blocking_model</span>(req.question)}</span></code></pre></figure>
+        <p class="note"><b>You should see.</b> Two requests started together take about four seconds in total, not two. The blocking call held the event loop, so the second request waited.</p>
+        <ul class="ai-list"><li>Move the blocking call into <span class="mono">await asyncio.to_thread(blocking_time.sleep, 2)</span>. Run the same two requests and confirm they overlap.</li></ul>
+      </article>
+      <article class="card ai-step">
+        <h3>Step 6: Long jobs return a job id</h3>
+        <p class="do">No code runs here. A report or a batch of documents can take minutes. Do not hold a request open for that. Accept the job, return an id at once, run the work in a queue or background worker, and let the client poll for the result. Queues such as Celery, RQ or a cloud queue are common choices; pick one from its current docs.</p>
+        
+        <p class="note"><b>You should see.</b> You can draw the flow: submit, get an id, poll, receive the result. Each arrow is a separate request.</p>
+        <ul class="ai-list"><li>Write the three endpoints for a report: submit, status, and result. Name the status values a job can have.</li></ul>
+      </article>
+    </div>
+  </section>
+
+  <section aria-labelledby="doneH">
+    <h2 id="doneH">Done when</h2>
+    <div class="card"><ul class="ai-list"><li>Your service rejects bad input before any model call.</li><li>You have streamed an answer and seen it arrive in pieces.</li><li>You have seen a client hit the limit and get a 429.</li><li>You have seen a timeout return a 504, and can say how to choose the timeout.</li><li>You can explain why a blocking call in an async endpoint hurts every request.</li></ul></div>
+  </section>
+
+  <section aria-labelledby="cheatH">
+    <h2 id="cheatH">Cheat-sheet</h2>
+    <ul class="cheat">
+      <li><span class="if">Users wait with nothing on the screen</span><span class="arrow">→</span><span class="then">Stream the answer, and flush early</span></li>
+      <li><span class="if">One user runs up the bill</span><span class="arrow">→</span><span class="then">Add a per-client limit, and a budget per day</span></li>
+      <li><span class="if">Requests pile up and time out</span><span class="arrow">→</span><span class="then">A blocking call holds the worker. Keep calls async, or move work to threads or a queue</span></li>
+      <li><span class="if">A long report times out the connection</span><span class="arrow">→</span><span class="then">Use a job id and a status endpoint, not one long request</span></li>
+      <li><span class="if">Two servers apply different limits</span><span class="arrow">→</span><span class="then">Keep the limit counts in a shared store, not in memory</span></li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="refH">
+    <h2 id="refH">Reference</h2>
+    <div class="ai-refs">
+      <div class="card ai-ref"><h3>Why each habit exists</h3><div class="ai-cols"><div class="ai-col"><h4>Validate and limit</h4><ul><li>Bad or huge input costs money before it fails</li><li>One client can use the whole budget without a limit</li></ul></div><div class="ai-col"><h4>Stream and time out</h4><ul><li>Streaming shows the first words early, which feels faster</li><li>A call without a deadline holds a connection and a worker</li></ul></div></div><ul><li>Keep the model call async. A blocking call inside an async endpoint stops every other request on that worker.</li><li>A long job (a report, a batch) should not hold an HTTP request. Accept it, return a job id, and let the client poll (step 6).</li></ul><div class="ai-cols"><div class="ai-col"><h4>In the web layer</h4><ul><li>Request models and status codes</li><li>Streaming responses</li></ul></div><div class="ai-col"><h4>In the model client</h4><ul><li>A deadline on every call</li><li>Async calls, or threads for a blocking SDK</li></ul></div><div class="ai-col"><h4>In shared infrastructure</h4><ul><li>Rate-limit counts that every instance sees</li><li>A queue for work that takes minutes</li></ul></div></div></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="quizH">
+    <h2 id="quizH">Check yourself</h2>
+    <p class="sub">Answer before you open each card.</p>
+    <div class="quiz">
+      <details><summary>Why validate with a request model before the model call?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> Bad input costs nothing to reject, and a model call costs time and money. Validation keeps the expensive call for valid requests.</p></div></details>
+      <details><summary>Why does streaming help even when the total time is the same?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> The first words arrive early, so the user sees progress. The total time may be unchanged; the wait feels shorter.</p></div></details>
+      <details><summary>Why is a timeout needed on a model call?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> Without one, a slow call holds a connection and a worker until it finishes, and a stuck model can exhaust the server.</p></div></details>
+      <details><summary>Why keep rate-limit counts in a shared store in production?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Answer.</b> With several server instances, an in-memory count is per instance, so a client could send more requests than the limit by spreading them out.</p></div></details>
+    </div>
+  </section>
+
+  <footer>Sources: the FastAPI documentation (request bodies with Pydantic, StreamingResponse, HTTPException); the Python asyncio documentation (wait_for, to_thread). Tested with fastapi 0.165 and uvicorn 0.55 using curl.</footer>
+</div>
+
+<script>
+  /* ===== Walkthrough: request-path diagram (spec in tools/ai_lessons/diagrams.py) ===== */
+  (function () {
+    const D = {"nodes": {"client": {"x": 60, "y": 170, "icon": "user", "label": "Client", "sub": "", "kind": "user"}, "val": {"x": 210, "y": 170, "icon": "shield", "label": "Validate", "sub": "request body", "kind": "sec"}, "lim": {"x": 370, "y": 170, "icon": "clock", "label": "Rate limit", "sub": "per client", "kind": "sec"}, "call": {"x": 530, "y": 170, "icon": "cpu", "label": "Model call", "sub": "with a timeout", "kind": "compute"}, "out": {"x": 690, "y": 170, "icon": "doc", "label": "Response", "sub": "stream or JSON", "kind": "compute"}}, "links": [{"a": "client", "b": "val", "label": "", "via": [], "kind": "pub"}, {"a": "val", "b": "lim", "label": "", "via": [], "kind": "pub"}, {"a": "lim", "b": "call", "label": "", "via": [], "kind": "pub"}, {"a": "call", "b": "out", "label": "", "via": [], "kind": "pub"}, {"a": "out", "b": "client", "label": "tokens back", "via": [[690, 50], [60, 50]], "kind": "dash", "at": [375.0, 42.0]}], "steps": [{"title": "Validate", "text": "Reject a bad body before any model work starts.", "send": [["client", "val"]], "label": "POST /ask", "tone": "orange", "on": ["val"], "ok": [], "down": [], "hot": [], "badge": {"val": "422 if bad"}, "focus": null}, {"title": "Limit", "text": "Refuse a client that sends too many requests in a window.", "send": [["val", "lim"]], "label": "", "tone": "orange", "on": ["lim"], "ok": [], "down": [], "hot": [], "badge": {"lim": "429 if too many"}, "focus": null}, {"title": "Call with a timeout", "text": "The model call has a deadline, so it cannot hang the server.", "send": [["lim", "call"]], "label": "", "tone": "orange", "on": ["call"], "ok": [], "down": [], "hot": [], "badge": {"call": "deadline"}, "focus": null}, {"title": "Stream or return", "text": "Send tokens as they arrive, or one JSON answer.", "send": [["call", "out", "client"]], "label": "tokens…", "tone": "orange", "on": [], "ok": ["out"], "down": [], "hot": [], "badge": {}, "focus": null}]};
+    const svg = Kit.$('storySvg');
+    const net = Kit.net(svg, { nodes: D.nodes, links: D.links });
+    function paint(s) {
+      net.reset();
+      if (s.focus) net.focus(s.focus);
+      s.on.forEach(id => net.state(id, 'on'));
+      s.ok.forEach(id => net.state(id, 'ok'));
+      s.down.forEach(id => net.state(id, 'down'));
+      s.hot.forEach(h => net.link(h[0], h[1], 'hot'));
+      for (const id in s.badge) net.badge(id, s.badge[id]);
+      const ids = s.on.concat(s.ok);                       /* narrow screens scroll sideways: keep the lit tiles in view */
+      const box = svg.parentElement;
+      if (ids.length && box.scrollWidth > box.clientWidth + 4) {
+        const k = svg.clientWidth / svg.viewBox.baseVal.width;
+        const x = ids.reduce((t, id) => t + D.nodes[id].x, 0) / ids.length * k;
+        box.scrollTo({ left: Math.max(0, x - box.clientWidth / 2), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      }
+    }
+    Kit.story({
+      root: Kit.$('story'),
+      show(i) { paint(D.steps[i]); },
+      steps: D.steps.map(s => ({
+        title: s.title, text: s.text,
+        play: s.send.length ? async run => {
+          net.reset();
+          if (s.focus) net.focus(s.focus);
+          for (const r of s.send) await net.send(r, { run, label: s.label, tone: s.tone });
+        } : undefined
+      }))
+    });
+  })();
+  /* ===== Try it: lab (spec in tools/ai_lessons/labs.py) ===== */
+  (function () {
+    const S = {"controls": [{"id": "body", "type": "check", "step": 1, "unit": ""}, {"id": "rate", "type": "range", "step": 1, "unit": ""}, {"id": "secs", "type": "range", "step": 1, "unit": ""}, {"id": "mode", "type": "seg", "step": 1, "unit": ""}], "key": ""};
+    const n = (x, d = 0) => Number(x).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+    const usd = (x, d = 2) => '$' + n(x, d);
+    const esc = s => String(s).replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[ch]);
+    function compute(v) {
+if (!v.body) return { head: '422 Unprocessable Entity', tone: 'bad', checks: [['bad', 'Stopped at validation: {"detail": "question: field required"}. No model call, no cost.']] };
+if (v.rate > 60) return { head: '429 Too Many Requests', tone: 'bad', checks: [['bad', 'Over 60 this minute. Retry-After tells the client when to try again. No model call.']] };
+if (v.secs > 30) return { head: v.mode === 'stream' ? '200, then the stream ends with an error event' : '504 Gateway Timeout', tone: 'bad', checks: [
+  ['bad', 'The model call passed the 30 s deadline and was cancelled.'],
+  ['info', v.mode === 'stream' ? 'Headers were already sent, so the status can’t change: send an error event the client understands.' : 'The client gets a clear error instead of a hanging request.']] };
+return { head: '200 OK', tone: 'ok', rows: [['First text on screen', v.mode === 'stream' ? 'about 0.5 s' : v.secs + ' s'], ['Full answer', v.secs + ' s']],
+  checks: [['ok', v.mode === 'stream' ? 'Streaming: the user reads while the model writes' : 'JSON: simple for other services, slow to feel for people']] };
+    }
+    const root = Kit.$('lab'), dec = st => (String(st).split('.')[1] || '').length;
+    const store = { get() { try { return JSON.parse(localStorage.getItem(S.key) || 'null'); } catch (e) { return null; } },
+                    set(v) { try { localStorage.setItem(S.key, JSON.stringify(v)); } catch (e) { /* storage blocked */ } } };
+    function read() {
+      const v = {};
+      S.controls.forEach(c => {
+        const el = Kit.$('lab-' + c.id);
+        if (c.type === 'range') { v[c.id] = +el.value; Kit.$('lab-' + c.id + '-o').textContent = n(+el.value, dec(c.step)) + c.unit; }
+        else if (c.type === 'check') v[c.id] = el.checked;
+        else v[c.id] = root.querySelector('[data-seg="' + c.id + '"] [aria-pressed="true"]').dataset.v;
+      });
+      return v;
+    }
+    function draw() {
+      const v = read(), r = compute(v) || {};
+      const head = Kit.$('labHead'); head.textContent = r.head || ''; head.className = 'lab-head ' + (r.tone || '');
+      Kit.$('labRows').innerHTML = (r.rows || []).map(([k, x]) => '<dt>' + esc(k) + '</dt><dd>' + esc(x) + '</dd>').join('');
+      Kit.$('labBars').innerHTML = (r.bars || []).map(([k, f, t, tone]) =>
+        '<li class="lab-bar ' + (tone || '') + '"><span class="w">' + esc(k) + '</span><span class="x">' + esc(t) + '</span><span class="track"><i style="--p:' + Math.max(0, Math.min(1, f || 0)).toFixed(3) + '"></i></span></li>').join('');
+      Kit.$('labChecks').innerHTML = (r.checks || []).map(([tone, t]) => '<li class="' + tone + '">' + esc(t) + '</li>').join('');
+      if (S.key) store.set(v);
+    }
+    if (S.key) {
+      const saved = store.get();
+      if (saved) S.controls.forEach(c => { if (c.type === 'check' && c.id in saved) Kit.$('lab-' + c.id).checked = !!saved[c.id]; });
+    }
+    root.querySelectorAll('.lab-range').forEach(el => el.addEventListener('input', draw));
+    root.querySelectorAll('.lab-check input').forEach(el => el.addEventListener('change', draw));
+    root.querySelectorAll('.lab-seg').forEach(g => g.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      g.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+      draw();
+    }));
+    draw();
+  })();
+
+  document.querySelectorAll('[data-copy]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const code = btn.closest('.ai-code').querySelector('pre');
+      const label = btn.querySelector('span');
+      try { await navigator.clipboard.writeText(code.textContent); label.textContent = 'Copied'; btn.classList.add('is-done'); }
+      catch (e) { label.textContent = 'Select and copy'; }
+      setTimeout(() => { label.textContent = 'Copy'; btn.classList.remove('is-done'); }, 1600);
+    });
+  });
+</script>
+</body>
+</html>
