@@ -71,7 +71,7 @@ Interactive_explainations/
 1. Copy `_template/explainer.html` into the subject folder and rename it (lowercase, hyphens).
 2. Fill in the content and the page's own script.
 3. Link it from the subject's `index.html` (for System Design HLD, add `file:"name.html"` to its H-session in `system-design/hld/index.html`; for LLD, add `file` to its L-topic in `PARTS` in `system-design/lld/index.html`). System Design pages also go into `system-design/sd-series.js` so they get the week strip and previous / next links.
-4. In the root `index.html`, bump `pages` (explainer files) for the subject, and add an entry to the top of `RECENT` (give it a `fig` to show it as a card).
+4. In the root `index.html`, bump `pages` (explainer files) for the subject and the track count `n`.
 5. Run `python3 tools/build_shell.py` (adds the sidebar to the new page and lists it on every page of the subject) and `python3 tools/build_search_index.py`.
 6. Commit and push. The deploy runs on every push to `main`.
 
