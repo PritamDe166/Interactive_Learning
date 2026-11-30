@@ -8,7 +8,7 @@
 <meta name="description" content="High-level design (HLD): interactive, animated explainers for the 147-session (H1–H147) system design roadmap.">
 <link rel="stylesheet" href="../../assets/css/theme.css?v=20261122">
 <link rel="stylesheet" href="../../assets/css/base.css?v=20261122">
-<link rel="stylesheet" href="../../assets/css/hub.css?v=20261122">
+<link rel="stylesheet" href="../../assets/css/hub.css?v=20261129">
 <script src="../../assets/js/theme.js?v=20261122"></script>
 </head>
 <body class="wb">
@@ -117,7 +117,7 @@
       <div class="stat"><b id="sDays">0</b><span>Sessions planned</span></div>
       <div class="stat"><b id="sNext">…</b><span>Next up</span></div>
       <div class="meter">
-        <div class="row"><span>Roadmap covered</span><span id="sPct">0%</span></div>
+        <div class="row"><span>Sessions covered</span><span id="sPct">0%</span></div>
         <div class="track"><i id="bar" style="width:0"></i></div>
       </div>
     </div>
@@ -338,7 +338,9 @@ const $=id=>document.getElementById(id);
 const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const allDays=ROADMAP.flatMap(p=>p.weeks.flatMap(w=>w.days));
 const live=allDays.filter(d=>d.file);
-$('sLive').textContent=live.length;
+/* explainers = distinct pages (a page can cover several sessions; deep dives and atlases cover none) */
+const pages=new Set([...live.map(d=>d.file.split('#')[0]),...ROADMAP.flatMap(p=>p.weeks.flatMap(w=>w.atlas?[].concat(w.atlas).map(a=>a.file):[]))]);
+$('sLive').textContent=pages.size;
 $('sDays').textContent=allDays.length;
 const lastLive=live.length?Math.max(...live.map(d=>d.d)):0;
 const next=allDays.find(d=>d.d>lastLive&&!d.file);

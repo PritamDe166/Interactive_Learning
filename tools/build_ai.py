@@ -156,7 +156,7 @@ def sidebar(lid, lessons, phases):
            '<details class="wb-pages" open data-wb-pages>',
            '<summary>AI pages</summary>',
            '<nav aria-label="AI pages">',
-           '<a class="wb-road" href="index.html">AI roadmap</a>',
+           '<a class="wb-road" href="index.html"' + (' aria-current="page"' if lid is None else '') + '>AI roadmap</a>',
            '<a class="wb-road" href="workshop.html"' + (' aria-current="page"' if lid == 'WORKSHOP' else '') + '>Agent workshop</a>']
     for name, _, ids in phases:
         here = lid in ids
@@ -714,7 +714,7 @@ def render_index(phases, lessons):
 <meta name="description" content="Agentic AI roadmap: LLM basics, LangChain agents, RAG, LangGraph, MCP, evals, production and AWS. {len(all_ids)} lessons, each an interactive explainer with a walkthrough and something to build.">
 <link rel="stylesheet" href="../assets/css/theme.css?v=20261122">
 <link rel="stylesheet" href="../assets/css/base.css?v=20261122">
-<link rel="stylesheet" href="../assets/css/hub.css?v=20261122">
+<link rel="stylesheet" href="../assets/css/hub.css?v=20261129">
 <script src="../assets/js/theme.js?v=20261122"></script>
 <style>.day-card .adds{{font-size:12.5px;color:var(--muted);line-height:1.4;margin:var(--space-3xs) 0 var(--space-2xs)}}</style>
 </head>
