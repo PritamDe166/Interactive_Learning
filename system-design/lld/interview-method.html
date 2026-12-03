@@ -1,0 +1,711 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="../../assets/img/logo.svg?v=1" type="image/svg+xml">
+<title>The LLD Interview Method</title>
+<meta name="description" content="L5: an eight-step method for low-level design interviews, from requirements to working C# classes, worked on a clinic booking system: time budgets, finding entities, class diagram, core code, a double-booking race, and the classes-tables-endpoints answer.">
+<link rel="stylesheet" href="../../assets/css/theme.css?v=20261122">
+<link rel="stylesheet" href="../../assets/css/base.css?v=20261122">
+<link rel="stylesheet" href="../../assets/css/explainer.css?v=20261122">
+<script src="../../assets/js/theme.js?v=20261122"></script>
+<script src="../../assets/js/explainer-kit.js?v=20261122"></script>
+<script src="../sd-series.js"></script>
+<style>
+  /* ribbon of the eight steps */
+  .im-seg rect { fill: var(--panel); stroke: var(--line); stroke-width: 1; transition: fill .25s; }
+  .im-seg text { fill: var(--muted); font-family: var(--mono) !important; font-size: 11.5px; font-weight: 600; text-anchor: middle; }
+  .im-seg.done rect { fill: color-mix(in srgb, var(--teal) 22%, transparent); }
+  .im-seg.now rect { fill: var(--accent-text); stroke: var(--accent-text); }
+  .im-seg.now text { fill: var(--bg); }
+  .im-now { fill: var(--fg); font-family: var(--display) !important; font-size: 13px; font-weight: 700; }
+  .im-now tspan.m { fill: var(--muted); font-weight: 400; }
+  /* text panels */
+  .im-h { fill: var(--fg); font-family: var(--display) !important; font-size: 14px; font-weight: 700; }
+  .im-t { fill: var(--fg-soft); font-family: var(--display) !important; font-size: 13px; }
+  .im-t.mono { font-family: var(--mono) !important; font-size: 12px; }
+  .im-box { fill: var(--panel); stroke: var(--line); stroke-width: 1; }
+  .im-box.out { stroke-dasharray: 5 4; }
+  .im-noun { fill: var(--cyan); font-weight: 700; }
+  .im-field { fill: var(--muted); font-style: italic; }
+  .im-verb { fill: var(--orange); font-weight: 700; }
+  .im-tag rect { stroke: none; }
+  .im-tag.c rect { fill: color-mix(in srgb, var(--cyan) 18%, transparent); }
+  .im-tag.f rect { fill: color-mix(in srgb, var(--fg-soft) 14%, transparent); }
+  .im-tag.v rect { fill: color-mix(in srgb, var(--orange) 18%, transparent); }
+  .im-tag text { fill: var(--fg); font-family: var(--mono) !important; font-size: 12px; text-anchor: middle; }
+  .im-mult { fill: var(--accent-text); font-family: var(--mono) !important; font-size: 12px; font-weight: 600; text-anchor: middle; paint-order: stroke; stroke: var(--bg); stroke-width: 4px; }
+  .im-note { fill: var(--accent-text); font-family: var(--display) !important; font-size: 12px; font-weight: 700; text-anchor: middle; paint-order: stroke; stroke: var(--bg); stroke-width: 4px; }
+  .im-note.bad { fill: var(--bad-text); } .im-note.ok { fill: var(--good-text); }
+  .im-layer { transition: opacity .3s; }
+  .im-hide { opacity: 0; pointer-events: none; }
+  .uml-row.im-gone { opacity: 0; }
+  .im-th { fill: var(--muted); font-family: var(--display) !important; font-size: 12px; font-weight: 700; }
+  .im-row rect { fill: var(--panel); }
+  .im-row.hot rect { fill: var(--teal-wash); }
+  /* noun hunter */
+  .im-para { font-size: 17px; line-height: 2.1; margin: var(--space-sm) 0 0; }
+  .im-w { font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--fg); padding: 1px 6px; cursor: pointer; border-radius: 0; }
+  .im-w[data-k="Class"] { background: color-mix(in srgb, var(--cyan) 22%, var(--panel)); border-color: var(--cyan); }
+  .im-w[data-k="Field"] { background: color-mix(in srgb, var(--fg-soft) 16%, var(--panel)); border-style: dashed; }
+  .im-w[data-k="Method"] { background: color-mix(in srgb, var(--orange) 22%, var(--panel)); border-color: var(--orange); }
+  .im-w[data-k="Ignore"] { text-decoration: line-through; color: var(--muted); }
+  .im-w.right { outline: 2px solid var(--teal); outline-offset: 1px; }
+  .im-w.wrong { outline: 2px solid var(--red); outline-offset: 1px; }
+  .im-w sup { font-size: 10px; color: var(--muted); margin-left: 3px; }
+  .im-legend { display: flex; flex-wrap: wrap; gap: var(--space-xs) var(--space-md); font-size: 13px; color: var(--muted); margin-top: var(--space-xs); }
+  .im-res { background: var(--panel); padding: var(--space-sm) var(--space-md); margin-top: var(--space-sm); color: var(--fg-soft); }
+  .im-res ul { margin: var(--space-2xs) 0 0; padding-left: 1.1em; }
+  /* clock */
+  .im-clock { display: flex; width: 100%; height: 46px; margin-top: var(--space-sm); }
+  .im-clock div { display: grid; place-items: center; font: 600 12px var(--mono); color: var(--fg); background: var(--panel); border-right: 2px solid var(--bg); overflow: hidden; white-space: nowrap; min-width: 0; }
+  .im-clock div.now { background: var(--accent-text); color: var(--bg); }
+  .im-clock div.done { background: color-mix(in srgb, var(--teal) 24%, var(--panel)); }
+</style>
+</head>
+<body class="wb">
+<!-- shell:start -->
+<aside class="wb-side" aria-label="Site">
+<a class="wb-mark" href="../../index.html" aria-label="See How It Works, home"><span>See How</span><span>It Works</span></a>
+<details class="wb-pages" open data-wb-pages>
+<summary>System Design pages</summary>
+<nav aria-label="System Design pages">
+<h2 class="wb-track">HLD</h2>
+<a class="wb-road" href="../hld/index.html">HLD roadmap</a>
+<details class="wb-g"><summary>Week 1: Networking</summary><ul>
+<li><a href="../hld/client-server-dns.html"><span class="t">Client-server &amp; DNS</span><span class="n">H1</span></a></li>
+<li><a href="../hld/http.html"><span class="t">HTTP</span><span class="n">H2</span></a></li>
+<li><a href="../hld/tcp-udp.html"><span class="t">TCP &amp; UDP</span><span class="n">H3</span></a></li>
+<li><a href="../hld/https-tls.html"><span class="t">HTTPS &amp; TLS</span><span class="n">H4</span></a></li>
+<li><a href="../hld/latency-throughput.html"><span class="t">Latency &amp; throughput</span><span class="n">H5</span></a></li>
+<li><a href="../hld/availability-slos.html"><span class="t">Availability, SLOs &amp; recovery</span><span class="n">H6</span></a></li>
+<li><a href="../hld/week-1-review.html"><span class="t">Review: journey of a request</span><span class="n">H7</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Week 2: Scaling</summary><ul>
+<li><a href="../hld/scaling.html"><span class="t">Vertical vs horizontal scaling</span><span class="n">H8</span></a></li>
+<li><a href="../hld/stateless.html"><span class="t">Stateless applications</span><span class="n">H9</span></a></li>
+<li><a href="../hld/proxy-lb-gateway.html"><span class="t">Reverse proxy, API gateway &amp; load balancers</span><span class="n">H10–12</span></a></li>
+<li><a href="../hld/load-balancing-algorithms.html"><span class="t">Load-balancing algorithms</span><span class="n">H13</span></a></li>
+<li><a href="../hld/scale-web-app.html"><span class="t">Design: scale a web app to millions</span><span class="n">H14</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Week 3: Caching</summary><ul>
+<li><a href="../hld/caching-overview.html"><span class="t">Why caching exists</span><span class="n">H15</span></a></li>
+<li><a href="../hld/cache-read-strategies.html"><span class="t">Read strategies</span><span class="n">H16</span></a></li>
+<li><a href="../hld/cache-write-strategies.html"><span class="t">Write strategies &amp; invalidation</span><span class="n">H17</span></a></li>
+<li><a href="../hld/cache-invalidation-scopes.html"><span class="t">Cache invalidation across servers &amp; services</span><span class="n">H17</span></a></li>
+<li><a href="../hld/cache-eviction.html"><span class="t">Eviction policies</span><span class="n">H18</span></a></li>
+<li><a href="../hld/distributed-caching.html"><span class="t">Distributed caching</span><span class="n">H19</span></a></li>
+<li><a href="../hld/redis-cluster-explained.html"><span class="t">Redis from zero: keys, nodes, slots, replicas</span><span class="n">H19</span></a></li>
+<li><a href="../hld/redis-hash-slots.html"><span class="t">How a key becomes a hash slot (CRC16)</span><span class="n">H19</span></a></li>
+<li><a href="../hld/cache-failure-modes.html"><span class="t">Caching failure modes</span><span class="n">H20</span></a></li>
+<li><a href="../hld/cdn-http-caching.html"><span class="t">CDN &amp; HTTP caching</span><span class="n">H21</span></a></li>
+<li><a href="../hld/caching-in-practice.html"><span class="t">Caching in practice: the interview playbook</span></a></li>
+<li><a href="../hld/caching-patterns-atlas.html"><span class="t">All caching patterns at a glance</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Week 4: Estimation &amp; interview method</summary><ul>
+<li><a href="../hld/numbers-to-know.html"><span class="t">Numbers to know</span><span class="n">H22</span></a></li>
+<li><a href="../hld/traffic-storage.html"><span class="t">Traffic &amp; storage estimation</span><span class="n">H23</span></a></li>
+</ul></details>
+<h2 class="wb-track">LLD</h2>
+<a class="wb-road" href="index.html">LLD roadmap</a>
+<details class="wb-g" open><summary>Phase 1: Foundations</summary><ul>
+<li><a href="oop-pillars.html"><span class="t">OOP pillars in C#</span><span class="n">L1</span></a></li>
+<li><a href="relationships.html"><span class="t">Class relationships</span><span class="n">L2</span></a></li>
+<li><a href="uml.html"><span class="t">UML: class &amp; sequence diagrams</span><span class="n">L3</span></a></li>
+<li><a href="design-principles.html"><span class="t">Design principles: DRY, KISS, YAGNI &amp; more</span><span class="n">L4</span></a></li>
+<li><a href="interview-method.html" aria-current="page"><span class="t">The LLD interview method</span><span class="n">L5</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 2: SOLID</summary><ul>
+<li><a href="solid.html"><span class="t">SOLID overview</span><span class="n">L6</span></a></li>
+<li><a href="solid-srp.html"><span class="t">S: Single responsibility</span><span class="n">L7</span></a></li>
+<li><a href="solid-ocp.html"><span class="t">O: Open-closed</span><span class="n">L8</span></a></li>
+<li><a href="solid-lsp.html"><span class="t">L: Liskov substitution</span><span class="n">L9</span></a></li>
+<li><a href="solid-isp.html"><span class="t">I: Interface segregation</span><span class="n">L10</span></a></li>
+<li><a href="solid-dip.html"><span class="t">D: Dependency inversion</span><span class="n">L11</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 3: Creational patterns</summary><ul>
+<li><a href="singleton.html"><span class="t">Singleton</span><span class="n">L12</span></a></li>
+<li><a href="factory-method.html"><span class="t">Simple factory &amp; factory method</span><span class="n">L13</span></a></li>
+<li><a href="abstract-factory.html"><span class="t">Abstract factory</span><span class="n">L14</span></a></li>
+<li><a href="builder.html"><span class="t">Builder</span><span class="n">L15</span></a></li>
+<li><a href="prototype.html"><span class="t">Prototype</span><span class="n">L16</span></a></li>
+</ul></details>
+</nav></details>
+<nav class="wb-subjects" aria-label="Subjects"><h2>Subjects</h2><ul>
+<li><a href="../index.html" aria-current="true">System Design<span class="n">42</span></a></li>
+<li><a href="../../aws-cloud-practitioner/index.html">AWS<span class="n">100</span></a></li>
+<li><a href="../../python-fundamentals/index.html">Python<span class="n">20</span></a></li>
+<li><a href="../../angular/index.html">Angular<span class="n">15</span></a></li>
+<li><a href="../../ai/index.html">AI<span class="n">28</span></a></li></ul></nav>
+</aside>
+<!-- shell:end -->
+<div class="wrap explainer">
+  <div class="topbar">
+    <a class="wordmark" href="../../index.html" aria-label="See How It Works, home"><span>See How</span><span>It Works</span></a>
+<a class="back" href="index.html">LLD roadmap</a>
+    <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch theme"></button>
+  </div>
+
+  <header>
+    <p class="crumbs">System Design / LLD / Foundations / L5</p>
+    <h1>The LLD Interview Method</h1>
+    <ul class="lede">
+      <li>A low-level design round turns a one-line prompt ("design a parking lot") into <b>working, extensible classes</b>, against the clock.</li>
+      <li>Eight steps, in order: <b>clarify → entities → relationships → class diagram → interfaces & enums → patterns that fit → core code → concurrency & edge cases</b>.</li>
+      <li>Find classes from the <b>nouns</b> that hold state or enforce rules; find methods from the <b>verbs</b>. Everything else is a field.</li>
+      <li>Keep each rule with the data it protects, code the core flow first, then trace it and attack it with edge cases and races.</li>
+      <li>Senior answers connect the classes to <b>database tables and API endpoints</b>.</li>
+    </ul>
+  </header>
+
+  <nav id="series"></nav>
+  <nav id="pageNav"></nav>
+
+  <section id="learn" data-nav="Learn">
+    <h2 class="sec-h"><span class="sec-n">1</span>Learn: one prompt, eight steps</h2>
+    <p class="sec-sub">The prompt: <b>"Design an appointment booking system for a clinic."</b> The bar on top is a 45-minute discussion round; the highlighted block is where you are. The code under the diagram is the real C# for each step, run on .NET 10.</p>
+    <div class="story wide" id="story">
+      <div class="scroll"><svg class="diagram" id="storySvg" style="min-width:0" viewBox="0 0 760 500" role="img" aria-label="The eight-step LLD method applied to a clinic booking system: requirements, nouns and verbs, a class diagram of BookingService, Slot, Doctor, Appointment, Patient, INotifier and AppointmentStatus, the booking flow, a double-booking race and the mapping to tables and endpoints"></svg></div>
+    </div>
+    <div id="code" style="margin-top:12px"></div>
+  </section>
+
+  <section id="compare" data-nav="Compare">
+    <h2 class="sec-h"><span class="sec-n">2</span>Compare: two kinds of LLD round</h2>
+    <p class="sec-sub">Same method, different clocks. Many product companies in India run a <b>machine coding round</b>: about 90 minutes to write running code, then a review where you explain and extend it.</p>
+    <div class="card scroll"><table>
+      <thead><tr><th>Step</th><th>Discussion round (45–60 min)</th><th>Machine coding round (90 min)</th></tr></thead>
+      <tbody>
+        <tr><td>1 · Clarify requirements</td><td>~5 min, out loud</td><td>~10 min, written down before any code</td></tr>
+        <tr><td>2–3 · Entities & relationships</td><td>~3–5 min</td><td>~5 min on paper</td></tr>
+        <tr><td>4–6 · Class diagram, interfaces, patterns</td><td>~10–15 min; boxes are enough, UML only if asked</td><td>~5–10 min on paper</td></tr>
+        <tr><td>7 · Code the core flows</td><td>~10–15 min; pseudo-code or real code</td><td>~50–60 min: models, a service, in-memory store, a demo <span class="mono">Main</span></td></tr>
+        <tr><td>8 · Edge cases, concurrency, extensions</td><td>~5–10 min, often led by the interviewer</td><td>~10 min validation, ~5 min run and tidy</td></tr>
+        <tr><td>What is scored</td><td>Object model, reasoning, trade-offs</td><td>Code that compiles and runs, structure, extensibility</td></tr>
+      </tbody></table></div>
+    <div class="cards">
+      <div class="card"><h3>Is it a class or a field?</h3><p>A noun is a <b>class</b> if it holds changing state or enforces rules (Slot, Appointment). If it is only a value attached to something else, it is a <b>field</b> (a doctor's name, a slot's start time). Actors outside the system and UI words are ignored.</p></div>
+      <div class="card"><h3>Where does a rule live?</h3><p><b>Workflow rules</b> ("can this run now?") live in the orchestrator. <b>Data rules</b> ("is this slot free?") live in the class that owns the data. That is encapsulation, or "tell, don't ask".</p></div>
+      <div class="card"><h3>When is a pattern worth it?</h3><p>Only when a requirement needs it: several channels → Strategy / Observer; behaviour by state → State; complex construction → Builder. Say why you <b>didn't</b> add one, too.</p></div>
+    </div>
+  </section>
+
+  <section id="try" data-nav="Try it">
+    <h2 class="sec-h"><span class="sec-n">3</span>Try it yourself</h2>
+    <div class="sub-block" aria-labelledby="nounH">
+      <h3 class="stage-title sub" id="nounH">1. Noun hunter: a new prompt</h3>
+      <div class="stage-kind">Click each marked word to cycle it: Class → Field → Method → Ignore · then check</div>
+      <p class="im-para" id="para"></p>
+      <div class="im-legend"><span>Class: holds state or rules</span><span>Field: a value on a class</span><span>Method: an action (verb)</span><span>Ignore: outside the system</span></div>
+      <div class="controls"><button class="btn primary" type="button" id="nCheck">Check my answers</button><button class="btn" type="button" id="nShow">Show the answer</button><button class="btn" type="button" id="nReset">Reset</button></div>
+      <div class="im-res" id="nRes" aria-live="polite">Start with the nouns: which ones change over time?</div>
+    </div>
+
+    <div class="sub-block" aria-labelledby="clockH">
+      <h3 class="stage-title sub" id="clockH">2. The interview clock</h3>
+      <div class="stage-kind">Pick the round · drag the minute hand · see where you should be</div>
+      <div class="seg" id="fmt" role="group" aria-label="Round format"><button type="button" data-v="45" aria-pressed="true">45-min discussion</button><button type="button" data-v="60" aria-pressed="false">60-min discussion</button><button type="button" data-v="90" aria-pressed="false">90-min machine coding</button></div>
+      <div class="ranges"><div class="range"><label for="minute">Minutes gone <output id="minuteOut"></output></label><input type="range" id="minute" min="0" max="45" step="1" value="12"></div></div>
+      <div class="im-clock" id="clock" aria-hidden="true"></div>
+      <div class="im-res" id="clockRes" aria-live="polite"></div>
+    </div>
+
+    <div class="sub-block" aria-labelledby="raceH">
+      <h3 class="stage-title sub" id="raceH">3. Double-booking lab</h3>
+      <div class="stage-kind">Two receptionists book slot 103 at the same moment · choose the protection, predict, then run</div>
+      <div class="seg" id="mode" role="group" aria-label="Protection"><button type="button" data-v="none" aria-pressed="true">No lock</button><button type="button" data-v="lock" aria-pressed="false">lock in Slot, 1 server</button><button type="button" data-v="lock3" aria-pressed="false">lock in Slot, 3 API servers</button><button type="button" data-v="db" aria-pressed="false">Unique index in the database</button></div>
+      <div class="scroll"><svg class="diagram" id="raceSvg" viewBox="0 0 760 230" role="img" aria-label="Two receptionists send Book requests through API servers to slot 103 and the database"></svg></div>
+      <div class="controls"><button class="btn primary" type="button" id="raceGo">Book slot 103 from both</button></div>
+      <div class="info-grid">
+        <div class="card"><div class="label">What happened</div><p id="raceOut" style="margin:0">Pick a protection, guess the outcome, then press the button.</p></div>
+        <div class="side"><div class="card"><div class="label">Event log · newest first</div><ul class="log" id="raceLog" aria-live="polite"><li>Waiting for the first run.</li></ul></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="revise" data-nav="Revise">
+    <h2 class="sec-h"><span class="sec-n">4</span>Revise in two minutes</h2>
+    <h3 class="sec-h3">Cheat-sheet</h3>
+    <ul class="cheat">
+      <li><span class="if">Prompt is one vague sentence</span><span class="arrow">→</span><span class="then">Ask: actions, rules, errors, scope; write 4–6 requirements + out of scope</span></li>
+      <li><span class="if">Noun that changes over time or enforces a rule</span><span class="arrow">→</span><span class="then">Class</span></li>
+      <li><span class="if">Noun that is just a value</span><span class="arrow">→</span><span class="then">Field (or an enum)</span></li>
+      <li><span class="if">The class that drives the main flow</span><span class="arrow">→</span><span class="then">Orchestrator: BookingService, Game, ParkingLot</span></li>
+      <li><span class="if">Something that will vary (channels, pricing, storage)</span><span class="arrow">→</span><span class="then">Interface</span></li>
+      <li><span class="if">"Should I add a pattern here?"</span><span class="arrow">→</span><span class="then">Only if a requirement needs it; say why not otherwise</span></li>
+      <li><span class="if">Time to code</span><span class="arrow">→</span><span class="then">The main action + state change, happy path first, then edge cases</span></li>
+      <li><span class="if">Check, then set</span><span class="arrow">→</span><span class="then">Make it one atomic step (lock, Interlocked, unique index)</span></li>
+      <li><span class="if">"How would this look in production?"</span><span class="arrow">→</span><span class="then">Classes ↔ tables ↔ endpoints; the database referees races; 409 to the loser</span></li>
+    </ul>
+    <h3 class="sec-h3">Phrases that show the method</h3>
+    <div class="notes">
+      <div class="note"><p>"Before designing, let me pin down the requirements and what's out of scope."</p></div>
+      <div class="note"><p>"These nouns hold state, so they're classes; these are only fields."</p></div>
+      <div class="note"><p>"The double-booking rule lives in <span class="mono">Slot</span>, because Slot owns that data."</p></div>
+      <div class="note"><p>"I'm not adding a factory: there's one kind of slot. If we add video consultations, a factory would earn its place."</p></div>
+      <div class="note"><p>"Let me trace one booking end to end, then try to break it: unknown ids, cancelling twice, two people at once."</p></div>
+    </div>
+    <h3 class="sec-h3">Common mistakes</h3>
+    <div class="cards">
+      <div class="card"><h3>Coding too early</h3><p>Designing before the requirements are agreed, or building features nobody asked for.</p></div>
+      <div class="card"><h3>God class or empty classes</h3><p>One <span class="mono">BookingManager</span> doing everything, while entities are bags of getters with no behaviour.</p></div>
+      <div class="card"><h3>Inheritance and patterns for show</h3><p>Deep hierarchies (Doctor : Person : Entity) and forced patterns where composition or a plain interface is simpler.</p></div>
+      <div class="card"><h3>No checks</h3><p>Never tracing a scenario; skipping edge cases and races. In machine coding: code that doesn't compile, or no demo <span class="mono">Main</span>.</p></div>
+    </div>
+  </section>
+
+  <section id="test" data-nav="Test">
+    <h2 class="sec-h"><span class="sec-n">5</span>Test yourself</h2>
+    <h3 class="sec-h3">Which step should you be in?</h3>
+    <div id="drill"></div>
+    <h3 class="sec-h3">Explain it out loud</h3>
+    <p class="sub">Answer before you open each card.</p>
+    <div class="quiz">
+      <details><summary>Name the eight steps in order.<span class="go">Show answer</span></summary>
+        <div class="ans"><p>Clarify requirements → entities (nouns, verbs) → relationships → class diagram → interfaces & enums → patterns that fit → code the core flows → concurrency, edge cases, extensions.</p></div></details>
+      <details><summary>Where should "a slot can be booked only once" live, and why?<span class="go">Show answer</span></summary>
+        <div class="ans"><p>In <b>Slot</b> (<span class="mono">TryReserve()</span>): the rule stays with the data it protects, so no caller can check and set separately.</p></div></details>
+      <details><summary>The lock in <span class="mono">Slot</span> works in your demo. Why can two patients still get the same slot in production?<span class="go">Show answer</span></summary>
+        <div class="ans"><p>With several API servers, each process has its own <span class="mono">Slot</span> object and its own lock. The <b>database</b> must referee: a unique index on the booked slot or a conditional <span class="mono">UPDATE … WHERE is_booked = 0</span>; the loser gets 409 Conflict.</p></div></details>
+      <details><summary>Is "phone number" a class or a field? What about "Appointment"?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>Phone number</b> is a field on Patient: it's a value. <b>Appointment</b> is a class: it has a lifecycle (Booked → Cancelled) and rules (can't cancel twice).</p></div></details>
+      <details><summary>The interviewer asks to add email as well as SMS. What changes?<span class="go">Show answer</span></summary>
+        <div class="ans"><p>Add an <span class="mono">EmailNotifier : INotifier</span> and register it. <span class="mono">BookingService</span> already loops over its notifiers, so no existing class changes: open-closed in practice.</p></div></details>
+      <details><summary>How do you split a 90-minute machine coding round?<span class="go">Show answer</span></summary>
+        <div class="ans"><p>~15 min requirements and design on paper, ~60 min coding the core flows with an in-memory store and a demo <span class="mono">Main</span>, ~15 min edge cases, a full run and tidy-up. Finish the must-haves before any bonus feature.</p></div></details>
+    </div>
+  </section>
+
+  <nav id="prevnext"></nav>
+
+  <footer>Sources: Hello Interview, "Low-level design delivery framework"; workat.tech, "Flipkart machine coding round"; candidate reports of 90-minute machine coding rounds; Shrayansh Jain's LLD playlist; refactoring.guru; study notes "LLD Interview Method". C# code and console output from a real run on the .NET 10 SDK; the multi-server and database outcomes in the lab follow from how the code works and are illustrated, not measured. Related: <a href="uml.html">L3 UML</a>, <a href="relationships.html">L2 Relationships</a>, <a href="solid-ocp.html">L8 Open-closed</a>.</footer>
+</div>
+
+<script>
+(function () {
+  const K = Kit, $ = K.$;
+  const sv = $('storySvg');
+  K.umlDefs(sv);
+
+  /* ================= Ribbon ================= */
+  const STEPS = [['Clarify', 5], ['Entities', 3], ['Relations', 2], ['Classes', 7], ['Interfaces', 3], ['Patterns', 2], ['Core code', 15], ['Concurrency & edges', 8]];
+  const RB = K.el('g', {}, sv), segs = [];
+  let x = 20; const PX = 720 / 45;
+  STEPS.forEach(([n, m], i) => {
+    const w = m * PX, g = K.el('g', { class: 'im-seg' }, RB);
+    K.el('rect', { x, y: 8, width: w - 2, height: 26 }, g);
+    K.text(g, x + w / 2 - 1, 25, w > 70 ? `${i + 1} ${n}` : String(i + 1));
+    segs.push(g); x += w;
+  });
+  const nowT = K.el('text', { x: 20, y: 54, class: 'im-now' }, sv);
+  function ribbon(i) {
+    segs.forEach((g, k) => { g.classList.toggle('now', k === Math.min(i, 7)); g.classList.toggle('done', k < i); });
+    const k = Math.min(i, 7), before = STEPS.slice(0, k).reduce((a, s) => a + s[1], 0);
+    nowT.textContent = '';
+    const a = K.el('tspan', {}, nowT); a.textContent = i === 8 ? 'Senior follow-up: ' : `Step ${k + 1}: ${STEPS[k][0]} `;
+    const b = K.el('tspan', { class: 'm' }, nowT); b.textContent = i === 8 ? 'connect classes to tables and endpoints (if time allows)' : `· ~${STEPS[k][1]} min · minutes ${before}–${before + STEPS[k][1]} of 45`;
+  }
+
+  /* ================= Layer 1: requirements ================= */
+  const L1 = K.el('g', { class: 'im-layer' }, sv);
+  (function () {
+    K.el('rect', { x: 20, y: 72, width: 720, height: 40, class: 'im-box' }, L1);
+    K.text(L1, 36, 97, 'Prompt: "Design an appointment booking system for a clinic."', 'im-h').style.textAnchor = 'start';
+    K.el('rect', { x: 20, y: 124, width: 430, height: 250, class: 'im-box' }, L1);
+    const t = (x, y, s, c) => { const e = K.text(L1, x, y, s, c || 'im-t'); e.style.textAnchor = 'start'; return e; };
+    t(36, 148, 'Agreed requirements', 'im-h');
+    ['1. List a doctor\'s free slots for a day.', '2. A patient books a free slot.', '3. A slot can be booked only once.', '4. A patient can cancel; the slot becomes free.', '5. The patient gets an SMS when booked.', '6. Errors: unknown patient or slot, slot taken,', '    cancelling twice → clear error, no crash.'].forEach((s, i) => t(36, 176 + i * 26, s));
+    K.el('rect', { x: 466, y: 124, width: 274, height: 250, class: 'im-box out' }, L1);
+    t(482, 148, 'Out of scope (say it!)', 'im-h');
+    ['Payments', 'UI', 'Login / authentication', 'Database (in-memory for now)', 'Many clinics / branches', 'Waitlists, reminders'].forEach((s, i) => t(482, 176 + i * 26, '✕ ' + s));
+    t(20, 404, 'Ask about four things: core actions · rules · errors · scope.', 'im-h');
+    t(20, 428, 'Then read the list back and get a "yes" before you design.', 'im-t');
+  })();
+
+  /* ================= Layer 2: nouns and verbs ================= */
+  const L2 = K.el('g', { class: 'im-layer' }, sv);
+  (function () {
+    K.el('rect', { x: 20, y: 72, width: 720, height: 112, class: 'im-box' }, L2);
+    const line = (y, parts) => { const e = K.el('text', { x: 36, y, class: 'im-t' }, L2); parts.forEach(([s, c]) => { const sp = K.el('tspan', c ? { class: c } : {}, e); sp.textContent = s; }); };
+    line(100, [['A ', ''], ['patient', 'im-noun'], [' ', ''], ['books', 'im-verb'], [' a free ', ''], ['slot', 'im-noun'], [' with a ', ''], ['doctor', 'im-noun'], ['; each slot has a ', ''], ['start time', 'im-field'], ['.', '']]);
+    line(126, [['A slot can be booked only once. The ', ''], ['appointment', 'im-noun'], [' has a ', ''], ['status', 'im-field'], [' and can be ', ''], ['cancelled', 'im-verb'], ['.', '']]);
+    line(152, [['Patients can ', ''], ['list free slots', 'im-verb'], [' and get an ', ''], ['SMS', 'im-noun'], [' on their ', ''], ['phone', 'im-field'], [' when booked.', '']]);
+    const col = (x, title, items, cls) => {
+      K.text(L2, x, 214, title, 'im-h').style.textAnchor = 'start';
+      items.forEach((s, i) => { const g = K.el('g', { class: 'im-tag ' + cls }, L2); const w = s.length * 7.4 + 18; K.el('rect', { x, y: 228 + i * 32, width: w, height: 24 }, g); K.text(g, x + w / 2, 244 + i * 32, s); });
+    };
+    col(20, 'Classes (state or rules)', ['Patient', 'Doctor', 'Slot', 'Appointment', 'BookingService ← orchestrator', 'INotifier (SMS)'], 'c');
+    col(300, 'Fields (just values)', ['Slot.Start', 'Appointment.Status', 'Patient.Phone', 'Doctor.Speciality'], 'f');
+    col(520, 'Methods (verbs)', ['Book(patient, slot)', 'Cancel(appointment)', 'FreeSlots(doctor, day)', 'Slot.TryReserve()'], 'v');
+    K.text(L2, 20, 440, 'BookingService is not in the sentence: it is the orchestrator that runs the workflow.', 'im-t').style.textAnchor = 'start';
+  })();
+
+  /* ================= Layer 3: class diagram ================= */
+  const L3 = K.el('g', { class: 'im-layer' }, sv);
+  const LK = K.el('g', {}, L3), BX = K.el('g', {}, L3), FX = K.el('g', {}, L3);
+  const B = {
+    svc: K.classBox(BX, 20, 74, 210, { name: 'BookingService', fields: ['- slots, appointments', '- notifiers: INotifier[]'], methods: ['+ FreeSlots(doctorId, day)', '+ Book(patientId, slotId)', '+ Cancel(appointmentId)'] }),
+    slot: K.classBox(BX, 290, 74, 190, { name: 'Slot', fields: ['- Start: DateTime', '- IsBooked: bool'], methods: ['+ TryReserve(): bool', '+ Release()'] }),
+    doc: K.classBox(BX, 560, 74, 180, { name: 'Doctor', fields: ['- Name', '- Speciality'] }),
+    appt: K.classBox(BX, 290, 268, 190, { name: 'Appointment', fields: ['- Slot, Patient', '- Status'], methods: ['+ Cancel()'] }),
+    pat: K.classBox(BX, 560, 268, 180, { name: 'Patient', fields: ['- Name', '- Phone'] }),
+    inot: K.classBox(BX, 20, 300, 210, { name: 'INotifier', stereo: 'interface', methods: ['+ AppointmentBooked(a)'] }, 'iface'),
+    sms: K.classBox(BX, 20, 410, 210, { name: 'SmsNotifier', methods: ['+ AppointmentBooked(a)'] }),
+    stat: K.classBox(BX, 560, 400, 180, { name: 'AppointmentStatus', stereo: 'enumeration', fields: ['Booked', 'Cancelled'] })
+  };
+  const M = (x, y, s) => K.text(LK, x, y, s, 'im-mult');
+  const LN = {
+    svcSlot: { l: K.umlLink(LK, [230, 110], [290, 110], 'associates'), m: [M(278, 102, '*')], s: 2 },
+    slotDoc: { l: K.umlLink(LK, [480, 110], [560, 110], 'associates'), m: [M(494, 102, '*'), M(548, 102, '1')], s: 2 },
+    apptSlot: { l: K.umlLink(LK, [385, 268], [385, 74 + B.slot.h], 'associates'), m: [M(398, 262, '0..1'), M(396, 74 + B.slot.h + 16, '1')], s: 2 },
+    apptPat: { l: K.umlLink(LK, [480, 310], [560, 310], 'associates'), m: [M(494, 302, '*'), M(548, 302, '1')], s: 2 },
+    svcAppt: { l: K.umlLink(LK, [230, 212], [290, 330], 'creates', [[260, 212], [260, 330]]), m: [], s: 2 },
+    svcNot: { l: K.umlLink(LK, [125, 74 + B.svc.h], [125, 300], 'associates'), m: [M(140, 294, '*')], s: 4 },
+    smsNot: { l: K.umlLink(LK, [125, 410], [125, 300 + B.inot.h], 'implements'), m: [], s: 4 },
+    apptStat: { l: K.umlLink(LK, [430, 268 + B.appt.h], [560, 440], 'associates', [[430, 440]]), m: [], s: 4 }
+  };
+  const INTRO = { svc: 2, slot: 2, doc: 2, appt: 2, pat: 2, inot: 4, sms: 4, stat: 4 };
+  const notes = [];
+  const note = (x, y, s, c) => notes.push(K.text(FX, x, y, s, 'im-note ' + (c || '')));
+
+  /* ================= Layer 4: tables and endpoints ================= */
+  const L4 = K.el('g', { class: 'im-layer' }, sv);
+  const MAP = [
+    ['Doctor', 'doctors(id, name, speciality)', 'GET /doctors?speciality='],
+    ['Slot', 'slots(id, doctor_id, start_at, is_booked)', 'GET /doctors/{id}/slots?date='],
+    ['Appointment', 'appointments(id, slot_id, patient_id, status)', 'POST /appointments → 201 / 409'],
+    ['', '+ unique index on slot_id where status = Booked', 'POST /appointments/{id}/cancel'],
+    ['Patient', 'patients(id, name, phone)', 'GET /patients/{id}/appointments']
+  ];
+  const mapRows = [];
+  (function () {
+    const th = (x, s) => K.text(L4, x, 92, s, 'im-th').style.textAnchor = 'start';
+    th(28, 'CLASS'); th(140, 'TABLE'); th(520, 'ENDPOINT');
+    MAP.forEach(([c, t, e], i) => {
+      const g = K.el('g', { class: 'im-row' }, L4), y = 104 + i * 52;
+      K.el('rect', { x: 20, y, width: 720, height: 44 }, g);
+      const a = K.text(g, 28, y + 27, c, 'im-h'); a.style.textAnchor = 'start';
+      const b = K.text(g, 140, y + 27, t, 'im-t mono'); b.style.textAnchor = 'start';
+      const d = K.text(g, 520, y + 27, e, 'im-t mono'); d.style.textAnchor = 'start';
+      mapRows.push(g);
+    });
+    const t = K.text(L4, 20, 396, 'The lock inside Slot protects one process. With several API servers,', 'im-h'); t.style.textAnchor = 'start';
+    const u = K.text(L4, 20, 420, 'the database is the referee: the unique index lets one insert win; the API returns 409 Conflict to the other.', 'im-t'); u.style.textAnchor = 'start';
+  })();
+
+  const PL = K.el('g', {}, sv);
+  const layers = [L1, L2, L3, L4];
+  function layer(n) { layers.forEach((l, k) => l.classList.toggle('im-hide', k !== n)); }
+
+  /* ================= Code per step (real, run on .NET 10) ================= */
+  const CODE = [
+    { file: 'requirements.md', lang: 'txt', code:
+`Design an appointment booking system for a clinic.
+
+Must have
+1. List a doctor's free slots for a day.
+2. A patient books a free slot.
+3. A slot can be booked only once.
+4. A patient can cancel; the slot becomes free.
+5. The patient gets an SMS when booked.
+Errors: unknown patient/slot, slot taken, cancel twice.
+
+Out of scope: payments, UI, auth, persistence (in-memory), many clinics.` },
+    { file: 'entities.md', lang: 'txt', code:
+`Classes  : Patient, Doctor, Slot, Appointment, BookingService (orchestrator), INotifier
+Fields   : Slot.Start, Slot.IsBooked, Appointment.Status, Patient.Phone, Doctor.Speciality
+Methods  : Book, Cancel, FreeSlots, Slot.TryReserve, Slot.Release
+Ignored  : "clinic" (one clinic, out of scope), "receptionist" (an actor using the system)` },
+    { file: 'Domain.cs', marks: { 1: 'hot', 2: 'hot', 6: 'hot', 11: 'hot' }, code:
+`public record Doctor(int Id, string Name, string Speciality);
+public record Patient(int Id, string Name, string Phone);
+
+public class Slot
+{
+    public int DoctorId { get; }          // many slots → one doctor
+    // ...
+}
+
+public class Appointment
+{
+    public Slot Slot { get; }             // exactly one slot
+    public Patient Patient { get; }       // exactly one patient
+    // ...
+}` },
+    { file: 'Domain.cs', marks: { 9: 'hot', 10: 'hot', 11: 'hot', 12: 'hot', 13: 'hot', 14: 'hot', 15: 'hot' }, code:
+`// Slot owns the rule "a slot can be booked only once".
+public class Slot
+{
+    private readonly object _gate = new();
+    public int Id { get; }
+    public int DoctorId { get; }
+    public DateTime Start { get; }
+    public bool IsBooked { get; private set; }
+    public bool TryReserve()
+    {
+        lock (_gate)                       // check and set as one step
+        {
+            if (IsBooked) return false;
+            IsBooked = true;
+            return true;
+        }
+    }
+    public void Release() { lock (_gate) IsBooked = false; }
+}` },
+    { file: 'Domain.cs', marks: { 1: 'hot', 3: 'hot', 5: 'ok' }, code:
+`public enum AppointmentStatus { Booked, Cancelled }
+
+public interface INotifier { void AppointmentBooked(Appointment a); }
+
+public class SmsNotifier : INotifier
+{
+    public void AppointmentBooked(Appointment a) =>
+        Console.WriteLine($"  SMS to {a.Patient.Phone}: booked with doctor {a.Slot.DoctorId} at {a.Slot.Start:HH:mm}");
+}` },
+    { file: 'BookingService.cs', marks: { 4: 'hot', 6: 'hot' }, code:
+`// The orchestrator: owns the workflow, delegates data rules to the entities.
+public class BookingService
+{
+    private readonly IEnumerable<INotifier> _notifiers;   // many channels, one loop
+
+    public BookingService(IEnumerable<INotifier> notifiers) => _notifiers = notifiers;
+    // No Singleton, no Factory, no Repository yet:
+    // one kind of slot, one process, in-memory data. Add them when a requirement needs them.
+}` },
+    { file: 'BookingService.cs', marks: { 3: 'hot', 5: 'hot', 7: 'hot', 10: 'ok', 12: 'ok' }, code:
+`public Appointment Book(int patientId, int slotId)
+{
+    if (!_patients.TryGetValue(patientId, out var patient))
+        throw new KeyNotFoundException($"No patient {patientId}");
+    if (!_slots.TryGetValue(slotId, out var slot))
+        throw new KeyNotFoundException($"No slot {slotId}");
+    if (!slot.TryReserve())
+        throw new InvalidOperationException($"Slot {slotId} is already booked");
+
+    var appt = new Appointment(Interlocked.Increment(ref _nextId), slot, patient);
+    _appointments[appt.Id] = appt;
+    foreach (var n in _notifiers) n.AppointmentBooked(appt);
+    return appt;
+}`, out: ['1) Happy path', '  free: 101@09:00, 102@09:30, 103@10:00', '  SMS to +91-90000-00001: booked with doctor 7 at 09:00', '  appointment 1: Asha, slot 101, Booked', '  free: 102@09:30, 103@10:00', '2) Edge cases', '  rejected: Slot 101 is already booked', '  rejected: No patient 9', '  cancelled 1; slot 101 free again: True', '  rejected: Appointment 1 is already cancelled'] },
+    { file: 'Program.cs (race demo)', marks: { 6: 'bad', 7: 'bad' }, code:
+`// The broken version: the check and the set are two separate steps.
+class NaiveSlot
+{
+    public bool IsBooked { get; private set; }
+    public bool TryReserve()
+    {
+        if (IsBooked) return false;
+        Thread.Sleep(50);              // e.g. a database round trip between check and set
+        IsBooked = true;
+        return true;
+    }
+}`, out: ['3) Two receptionists book slot 103 at the same moment', '  no lock (check, then set): receptionist A booked, B booked', '  lock around check-and-set: receptionist A refused, B booked'] },
+    { file: 'schema.sql', lang: 'txt', code:
+`CREATE TABLE appointments (
+  id          bigint IDENTITY PRIMARY KEY,
+  slot_id     bigint NOT NULL REFERENCES slots(id),
+  patient_id  bigint NOT NULL REFERENCES patients(id),
+  status      varchar(10) NOT NULL,          -- 'Booked' | 'Cancelled'
+  created_at  datetime2 NOT NULL
+);
+-- one Booked appointment per slot, whichever server inserts first
+CREATE UNIQUE INDEX ux_appt_slot_booked ON appointments(slot_id) WHERE status = 'Booked';
+
+-- POST /appointments          → 201 Created, or 409 Conflict on the unique index
+-- POST /appointments/{id}/cancel` }
+  ];
+  const CAPS = ['Write the requirements down; the interviewer agrees before you design.', 'Nouns → classes or fields; verbs → methods.', 'Relationships first; fields and methods come next.', 'The data rule sits inside the class that owns the data.', 'Enums for fixed states, interfaces where things will vary.', 'Name the patterns you use, and the ones you deliberately leave out.', 'The console is the real output of the run.', 'Without the lock both "won" in every run; with it exactly one wins (which one varies).', 'Senior follow-up: storage and API for the same classes. (SQL Server syntax.)'];
+  function code(i) { const c = CODE[i]; K.codeCard($('code'), { file: c.file, lang: c.lang || 'cs', code: c.code, marks: c.marks || {}, out: c.out, caption: CAPS[i] }); }
+
+  /* ================= show ================= */
+  function show(i) {
+    ribbon(i); code(i); PL.textContent = ''; FX.textContent = ''; notes.length = 0;
+    layer(i === 0 ? 0 : i === 1 ? 1 : i === 8 ? 3 : 2);
+    if (i >= 2 && i <= 7) {
+      Object.entries(B).forEach(([k, b]) => {
+        b.g.classList.toggle('gone', INTRO[k] > i);
+        b.g.style.opacity = INTRO[k] > i ? 0 : '';
+        b.g.classList.remove('on', 'dim', 'ok', 'bad');
+        b.rows.forEach(r => { r.classList.toggle('im-gone', i === 2); r.classList.remove('hot', 'bad'); });
+      });
+      Object.values(LN).forEach(o => { const on = o.s <= i; o.l.classList.toggle('gone', !on); o.l.classList.remove('hot', 'dim'); o.m.forEach(t => { t.style.opacity = on ? 1 : 0; }); });
+      if (i === 2) { Object.values(LN).forEach(o => { if (o.s === 2) o.l.classList.add('hot'); }); note(630, 250, 'has-a, with multiplicities'); }
+      if (i === 3) { B.slot.g.classList.add('on'); B.slot.rows[2].classList.add('hot'); B.slot.rows[1].classList.add('hot'); note(620, 250, 'Slot owns IsBooked → owns TryReserve()'); }
+      if (i === 4) { ['inot', 'sms', 'stat'].forEach(k => B[k].g.classList.add('on')); ['svcNot', 'smsNot', 'apptStat'].forEach(k => LN[k].l.classList.add('hot')); }
+      if (i === 5) {
+        Object.entries(B).forEach(([k, b]) => { if (!['svc', 'inot', 'sms'].includes(k)) b.g.classList.add('dim'); });
+        B.inot.g.classList.add('on'); LN.svcNot.l.classList.add('hot');
+        note(125, 272, 'list of notifiers: Observer-style', 'ok');
+        note(340, 470, 'no Factory: one kind of slot', ''); note(650, 250, 'no Singleton: use DI lifetimes', '');
+      }
+      if (i === 6) { B.svc.g.classList.add('on'); B.svc.rows[3].classList.add('hot'); B.slot.rows[2].classList.add('hot'); B.appt.g.classList.add('ok'); B.inot.g.classList.add('ok'); }
+      if (i === 7) {
+        Object.entries(B).forEach(([k, b]) => { if (k !== 'slot') b.g.classList.add('dim'); });
+        B.slot.g.classList.add('ok'); B.slot.rows[2].classList.add('hot');
+        note(620, 250, 'two Book(103) at once: one wins', 'ok');
+      }
+    }
+    if (i === 8) mapRows.forEach((r, k) => r.classList.toggle('hot', k === 2 || k === 3));
+  }
+  const cx = b => [b.cx, b.cy];
+  async function flow(run) {
+    const steps = [[B.svc, 'Book(1, 101)'], [B.slot, 'TryReserve() → true'], [B.appt, 'new Appointment'], [B.inot, 'AppointmentBooked']];
+    let prev = [-40, 160];
+    for (const [b, lab] of steps) { const p = K.pill(PL, lab); await K.move(p, prev, cx(b), 700, run); await K.sleep(350, run); p.remove(); prev = cx(b); }
+  }
+  async function race(run) {
+    const a = K.pill(PL, 'A: Book(103)'), b = K.pill(PL, 'B: Book(103)', 'alt');
+    await Promise.all([K.move(a, [100, 40], [B.slot.cx - 40, B.slot.cy], 900, run), K.move(b, [100, 250], [B.slot.cx + 40, B.slot.cy + 30], 900, run)]);
+    await K.sleep(300, run);
+    a.classList.add('bad'); b.classList.add('ok');
+    await K.sleep(700, run);
+  }
+  K.story({
+    root: $('story'), show, tipLabel: 'Interview tip',
+    steps: [
+      { title: '1 · Clarify requirements', text: ['Turn one vague sentence into 4–6 numbered requirements you both agree on.', 'Ask about core actions, rules, errors and scope.', 'Say what is out of scope out loud: it stops the problem from growing while you design.'], tip: 'Spend about 5 minutes here, never more than 10. Then read the list back: "Is this what you want me to build?"' },
+      { title: '2 · Find entities: nouns and verbs', text: ['Underline the nouns: they are candidate classes. Underline the verbs: they are candidate methods.', 'A noun becomes a class only if it holds changing state or enforces a rule; otherwise it is a field.', 'Add the orchestrator that runs the workflow, even though no sentence names it.'] },
+      { title: '3 · Relationships and multiplicity', text: ['Connect the classes: who holds whom, and how many?', 'One doctor has many slots; an appointment has exactly one slot and one patient; the service creates appointments.', 'Prefer has-a (composition, association) over is-a.'], tip: 'Plain boxes and arrows are fine. Use full UML only if the interviewer asks for it.' },
+      { title: '4 · Class diagram: state and behaviour', text: ['For each class, list what it must remember (fields) and what it can do (methods), orchestrator first.', 'Put each rule next to the data it protects: Slot owns IsBooked, so Slot owns TryReserve().', 'The service then asks the slot to reserve itself instead of checking and setting from outside.'] },
+      { title: '5 · Interfaces and enums', text: ['Use an enum for fixed states: AppointmentStatus is Booked or Cancelled.', 'Put an interface where things will vary: notifications today by SMS, tomorrow by email or WhatsApp.', 'Interfaces are what make the design extensible and testable.'] },
+      { title: '6 · Patterns that fit, and only those', text: ['A list of INotifier implementations is Observer-style: the service tells every subscriber once a booking succeeds.', 'No Factory: there is one kind of slot. No Singleton: a DI lifetime does that job better.', 'Saying why you left a pattern out scores as well as using one.'], tip: 'Forcing patterns is a common way to lose marks. Tie each pattern to a requirement.' },
+      { title: '7 · Code the core flow, then trace it', text: ['Code the method that defines the behaviour: Book. Happy path first, then the edge cases.', 'Book checks the patient and slot exist, asks the slot to reserve itself, creates the appointment and notifies.', 'Finish by tracing one scenario aloud and fixing what you find.'], play: run => flow(run) },
+      { title: '8 · Concurrency, edge cases, extensions', text: ['Two receptionists click Book on the same slot at the same moment: check-then-set lets both win.', 'Making the check and the set one locked step lets exactly one win.', 'Then try the edges (cancel twice, unknown ids) and take the interviewer\'s extension: email notifications = one new class.'], tip: 'Ask yourself at every write: "what if two of these arrive at once?"', play: run => race(run) },
+      { title: 'Senior follow-up: classes ↔ tables ↔ endpoints', text: ['Each core class maps to a table and an API resource.', 'In production, many API servers run at once, so the in-memory lock is not enough.', 'A unique index on the booked slot makes the database the referee; the API turns the violation into 409 Conflict.'] }
+    ]
+  });
+
+  /* ================= Try 1: noun hunter ================= */
+  const TXT = 'A {parking lot|Class} has several {floors|Class}. Each floor has {spots|Class} of three {sizes|Field}: small, medium and large. A {vehicle|Class} {enters|Method} and gets a {ticket|Class} that records the {entry time|Field} and the spot. When the {driver|Ignore} {exits|Method}, they {pay|Method} a {fee|Field} based on the time parked, and the spot is {freed|Method}.';
+  const WHY = {
+    'parking lot': 'The orchestrator: it tracks floors and hands out spots.', floors: 'Each floor holds its own spots.', spots: 'A spot changes state (free / taken) and has a size.',
+    sizes: 'A fixed set of values: a SpotSize enum on Spot.', vehicle: 'It has a type and is parked in a spot (a class, or a small record).', enters: 'ParkingLot.Enter(vehicle) → Ticket.',
+    ticket: 'It has its own lifecycle: issued, paid, closed.', 'entry time': 'A value on Ticket.', driver: 'An actor outside the system: it uses the methods, it isn\'t modelled.',
+    exits: 'ParkingLot.Exit(ticket).', pay: 'Pay(ticket): the fee calculation can be a pricing Strategy.', fee: 'A computed value on the ticket or payment.', freed: 'Spot.Free(): the spot owns its state.'
+  };
+  const ORDER = ['Class', 'Field', 'Method', 'Ignore'];
+  const para = $('para');
+  function renderPara() {
+    para.innerHTML = TXT.replace(/\{([^|]+)\|([^}]+)\}/g, (m, w, k) => `<button type="button" class="im-w" data-w="${w}" data-a="${k}" aria-label="${w}: unmarked">${w}</button>`);
+  }
+  renderPara();
+  para.addEventListener('click', e => {
+    const b = e.target.closest('.im-w'); if (!b) return;
+    const cur = b.dataset.k, nx = ORDER[(ORDER.indexOf(cur) + 1) % ORDER.length] || ORDER[0];
+    b.dataset.k = cur ? nx : 'Class'; b.classList.remove('right', 'wrong');
+    b.setAttribute('aria-label', `${b.dataset.w}: ${b.dataset.k}`);
+  });
+  function check(reveal) {
+    const ws = [...para.querySelectorAll('.im-w')]; let ok = 0; const wrong = [];
+    ws.forEach(b => {
+      if (reveal) { b.dataset.k = b.dataset.a; b.setAttribute('aria-label', `${b.dataset.w}: ${b.dataset.a}`); }
+      const r = b.dataset.k === b.dataset.a; if (r) ok++; else wrong.push(b);
+      b.classList.toggle('right', r); b.classList.toggle('wrong', !r);
+    });
+    const list = (reveal ? ws : wrong).slice(0, 13).map(b => `<li><b>${b.dataset.w}</b> → ${b.dataset.a}: ${WHY[b.dataset.w]}</li>`).join('');
+    $('nRes').innerHTML = reveal ? `The answer, with reasons:<ul>${list}</ul>` : ok === ws.length ? '<span class="ok-text">All right.</span> Classes: ParkingLot, Floor, Spot, Vehicle, Ticket. A pricing strategy for the fee would be your first interface.'
+      : `<b>${ok} of ${ws.length}</b> right. Look again at:<ul>${list}</ul>`;
+  }
+  $('nCheck').addEventListener('click', () => check(false));
+  $('nShow').addEventListener('click', () => check(true));
+  $('nReset').addEventListener('click', () => { renderPara(); $('nRes').textContent = 'Start with the nouns: which ones change over time?'; });
+
+  /* ================= Try 2: interview clock ================= */
+  const PLANS = {
+    45: [['Clarify', 5], ['Entities + relations', 5], ['Class design', 12], ['Core code', 15], ['Edges + race + extend', 8]],
+    60: [['Clarify', 7], ['Entities + relations', 6], ['Class design', 12], ['Core code', 22], ['Edges + race + extend', 13]],
+    90: [['Clarify', 10], ['Design on paper', 10], ['Core code', 50], ['Validation + edges', 12], ['Run + tidy', 8]]
+  };
+  const TIPS = {
+    'Clarify': 'Ask about actions, rules, errors and scope. Write the requirements and the out-of-scope list.',
+    'Entities + relations': 'Nouns → classes or fields; verbs → methods; name the orchestrator; draw the has-a arrows.',
+    'Design on paper': 'Entities, relationships, the class list with key methods, and the enums and interfaces. No code yet.',
+    'Class design': 'Fields and methods per class, rules with their data, enums and interfaces, patterns only if needed.',
+    'Core code': 'Code the main action and its state change, happy path first. Keep a demo scenario runnable.',
+    'Edges + race + extend': 'Trace one scenario, try invalid inputs, ask "what if two arrive at once?", take the extension.',
+    'Validation + edges': 'Unknown ids, wrong states, duplicates; make the check-and-set atomic.',
+    'Run + tidy': 'Run the demo end to end, fix what fails, rename what reads badly. Must-haves before bonus features.'
+  };
+  let fmt = 45;
+  function clock() {
+    const plan = PLANS[fmt], mm = Math.min(+$('minute').value, fmt);
+    $('minute').max = fmt; $('minuteOut').textContent = mm + ' of ' + fmt;
+    let acc = 0, cur = plan.length - 1;
+    for (let k = 0; k < plan.length; k++) { if (mm < acc + plan[k][1]) { cur = k; break; } acc += plan[k][1]; }
+    $('clock').innerHTML = plan.map(([n, m], k) => `<div class="${k === cur ? 'now' : k < cur ? 'done' : ''}" style="flex:${m}">${m >= 8 ? n : ''} ${m}′</div>`).join('');
+    const [name] = plan[cur]; let start = 0; for (let k = 0; k < cur; k++) start += plan[k][1];
+    const left = start + plan[cur][1] - mm;
+    $('clockRes').innerHTML = mm >= fmt ? '<b>Time is up.</b> Whatever runs now is what gets reviewed: that is why the core flow comes first.'
+      : `<b>You should be in: ${name}</b> (minutes ${start}–${start + plan[cur][1]}, ${left} left in this block). ${TIPS[name]}`
+      + (cur >= 2 && fmt !== 90 && mm > 25 && cur < 3 ? ' <span class="bad-text">If you have not started coding by now, you are behind.</span>' : '')
+      + (fmt === 90 && cur === 2 && mm > 60 ? ' <span class="bad-text">Make sure the demo Main runs before you polish anything.</span>' : '');
+  }
+  K.seg($('fmt'), v => { fmt = +v; $('minute').value = Math.min(+$('minute').value, fmt); clock(); });
+  $('minute').addEventListener('input', clock); clock();
+
+  /* ================= Try 3: double-booking lab ================= */
+  const rs = $('raceSvg');
+  const WG = K.el('g', {}, rs);
+  const wire = (a, b) => K.el('line', { x1: a[0], y1: a[1], x2: b[0], y2: b[1], class: 'wire' }, WG);
+  const wA1 = wire([130, 60], [235, 60]), wB1 = wire([130, 170], [235, 70]), wB2 = wire([130, 170], [235, 170]), w1D = wire([365, 60], [475, 105]), w2D = wire([365, 170], [475, 125]);
+  const RA = K.node(rs, 70, 60, 120, 50, 'Receptionist A', 'Book(103)');
+  const RB2 = K.node(rs, 70, 170, 120, 50, 'Receptionist B', 'Book(103)');
+  const S1 = K.node(rs, 300, 60, 130, 50, 'API server 1', 'Slot 103 object');
+  const S2 = K.node(rs, 300, 170, 130, 50, 'API server 2', 'Slot 103 object');
+  const DB = K.node(rs, 560, 115, 170, 60, 'Database', 'appointments');
+  const RES = K.text(rs, 560, 210, '', 'mlabel');
+  const RP = K.el('g', {}, rs);
+  let mode = 'none';
+  const OUT = {
+    none: ['bad', 'Both receptionists booked slot 103: a double booking.', 'With no lock, both read IsBooked = false before either set it. This is exactly what the real run printed every time.'],
+    lock: ['ok', 'Exactly one booking; the other gets "Slot 103 is already booked".', 'Both requests reach the same Slot object in one process, and the lock makes check-and-set a single step. (Real run: one winner; which one varies.)'],
+    lock3: ['bad', 'Both booked again: the lock did not help.', 'Each API server has its own Slot object and its own lock. Two processes never wait for each other, so both write a booking row.'],
+    db: ['ok', 'One insert succeeds; the other hits the unique index → 409 Conflict.', 'The database is the one place both servers share, so it is the referee. Keep the in-memory lock too: it saves a round trip in the common case.']
+  };
+  function setup() {
+    const two = mode === 'lock3' || mode === 'db';
+    S2.g.style.opacity = two ? 1 : 0;
+    [wB2, w2D].forEach(l => { l.style.opacity = two ? 1 : 0; }); wB1.style.opacity = two ? 0 : 1;
+    S1.title.textContent = two ? 'API server 1' : 'API server';
+    S1.sub.textContent = mode === 'db' ? 'calls INSERT' : mode === 'none' ? 'Slot 103, no lock' : 'Slot 103 + lock';
+    S2.sub.textContent = mode === 'db' ? 'calls INSERT' : 'Slot 103 + its own lock';
+    DB.sub.textContent = mode === 'db' ? 'unique index on slot_id' : 'appointments';
+    [RA, RB2, S1, S2, DB].forEach(n => n.g.classList.remove('ok', 'bad', 'on'));
+    RES.textContent = ''; RP.textContent = '';
+  }
+  K.seg($('mode'), v => { mode = v; setup(); $('raceOut').textContent = 'Predict first: how many bookings will slot 103 get?'; });
+  setup();
+  $('raceGo').addEventListener('click', () => K.safe((async () => {
+    const run = K.newRun('race'); setup();
+    const two = mode === 'lock3' || mode === 'db';
+    const a = K.pill(RP, 'A: Book(103)'), b = K.pill(RP, 'B: Book(103)', 'alt');
+    const tA = [S1.g, 300, 60], tB = two ? [S2.g, 300, 170] : [S1.g, 300, 60];
+    await Promise.all([K.move(a, [130, 60], [tA[1] - 20, tA[2] - 8], 800, run), K.move(b, [130, 170], [tB[1] + 20, tB[2] + 8], 800, run)]);
+    K.log($('raceLog'), `${mode === 'none' ? 'No lock' : mode === 'lock' ? 'Lock, 1 server' : mode === 'lock3' ? 'Lock, 3 servers' : 'Unique index'}: both requests arrive`);
+    await K.sleep(400, run);
+    const [tone, head, why] = OUT[mode];
+    if (mode === 'lock') { b.classList.add('bad'); a.classList.add('ok'); RB2.g.classList.add('bad'); RA.g.classList.add('ok'); K.log($('raceLog'), 'B refused: "Slot 103 is already booked"'); }
+    await Promise.all([K.move(a, [tA[1] - 20, tA[2] - 8], [540, 108], 700, run), mode === 'lock' ? Promise.resolve() : K.move(b, [tB[1] + 20, tB[2] + 8], [580, 124], 700, run)]);
+    if (mode === 'db') { b.classList.add('bad'); a.classList.add('ok'); RB2.g.classList.add('bad'); RA.g.classList.add('ok'); DB.g.classList.add('ok'); K.log($('raceLog'), 'B: unique index violation → 409 Conflict'); }
+    if (mode === 'none' || mode === 'lock3') { a.classList.add('bad'); b.classList.add('bad'); DB.g.classList.add('bad'); K.log($('raceLog'), 'Two Booked rows for slot 103'); }
+    RES.textContent = tone === 'ok' ? '1 booking for slot 103' : '2 bookings for slot 103 ✕';
+    RES.setAttribute('class', 'mlabel ' + tone);
+    $('raceOut').innerHTML = `<b class="${tone === 'ok' ? 'ok-text' : 'bad-text'}">${head}</b> ${why}`;
+  })()));
+
+  /* ================= Drill + page wiring ================= */
+  const O = ['1 Clarify', '2–3 Entities & relationships', '4–6 Class design', '7 Code the core flow', '8 Edges & concurrency'];
+  SD.page({ track: 'lld', drill: { opts: O, items: [
+    { q: 'The interviewer says "Design a library system" and you\'re itching to draw a Book class.', a: O[0], why: 'Pin down actions, rules, errors and scope first: borrow? reserve? fines? multiple branches?' },
+    { q: 'You have six agreed requirements and a blank board.', a: O[1], why: 'Underline nouns and verbs; decide classes vs fields; name the orchestrator; draw has-a arrows.' },
+    { q: 'You know the classes and arrows, but not what each class remembers or does.', a: O[2], why: 'List fields and methods per class, put rules with their data, add enums and interfaces.' },
+    { q: 'The diagram is agreed and 20 minutes are left.', a: O[3], why: 'Code the main action and its state change, happy path first, then trace it.' },
+    { q: 'Book() works for one user. The interviewer asks "anything else?"', a: O[4], why: 'Unknown ids, cancelling twice, and two users booking the same slot at once.' },
+    { q: 'You realise you don\'t know whether payments are part of the problem.', a: O[0], why: 'That is a scope question: ask, then add it to the requirements or the out-of-scope list.' },
+    { q: 'You\'re unsure whether "seat" in a movie-booking prompt should be a class or a field.', a: O[1], why: 'A seat changes state (free, held, booked), so it is a class.' }
+  ] } });
+})();
+</script>
+</body>
+</html>

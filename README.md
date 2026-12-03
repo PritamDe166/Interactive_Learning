@@ -39,10 +39,13 @@ Interactive_explainations/
 │   │   ├── redis-cluster-explained.html  (H19 deep dive for beginners: keys, nodes, hash slots, failover; pocket-cluster playground)
 │   │   ├── redis-hash-slots.html  (H19 deep dive: how CRC16(key) mod 16384 picks a slot; hash lab)
 │   │   └── caching-flows.js  (shared caching cards and quiz scenarios)
+│   │   ├── numbers-to-know.html   # H22: latency ladder (log axis), human-scale translator, powers-of-two explorer, per-day ↔ per-second
+│   │   └── traffic-storage.html   # H23: clinic-app estimation pipeline, estimator with presets, daily traffic curve, spot-the-mistake drill
 │   └── lld/                        # low-level design
 │       ├── index.html              # L1–L67 roadmap (same numbering as Notion)
 │       ├── oop-pillars.html, relationships.html  # L1–L2 foundations (dispatch predictor; GC reachability lab)
 │       ├── uml.html, design-principles.html  # L3–L4 foundations (class + sequence diagrams; change-ripple lab)
+│       ├── interview-method.html   # L5: the 8-step LLD method on a clinic booking system (real C# run), noun hunter, interview clock, double-booking lab
 │       ├── solid*.html             # L6–L11
 │       └── singleton.html, factory-method.html, abstract-factory.html, builder.html, prototype.html  # L12–L16 creational patterns
 ├── aws-cloud-practitioner/         # CLF-C02, one page per topic (topics.js holds the map)

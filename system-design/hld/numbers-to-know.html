@@ -1,0 +1,511 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="../../assets/img/logo.svg?v=1" type="image/svg+xml">
+<title>Numbers to Know</title>
+<meta name="description" content="H22: the latency ladder from nanoseconds to seconds, powers of two, data sizes, time constants and what one machine can do, with a human-scale translator, a powers-of-two explorer and a per-day to per-second converter.">
+<link rel="stylesheet" href="../../assets/css/theme.css?v=20261122">
+<link rel="stylesheet" href="../../assets/css/base.css?v=20261122">
+<link rel="stylesheet" href="../../assets/css/explainer.css?v=20261122">
+<script src="../../assets/js/theme.js?v=20261122"></script>
+<script src="../../assets/js/explainer-kit.js?v=20261122"></script>
+<script src="../sd-series.js"></script>
+<style>
+  .nk-band { stroke: none; }
+  .nk-band.b0 { fill: color-mix(in srgb, var(--cyan) 16%, transparent); }
+  .nk-band.b1 { fill: color-mix(in srgb, var(--teal) 16%, transparent); }
+  .nk-band.b2 { fill: color-mix(in srgb, var(--yellow) 20%, transparent); }
+  .nk-band.b3 { fill: color-mix(in srgb, var(--red) 14%, transparent); }
+  .nk-bandlab { fill: var(--fg); font-family: var(--display) !important; font-size: 13px; font-weight: 700; text-anchor: middle; }
+  .nk-tick { stroke: var(--line); stroke-width: 1; }
+  .nk-ticklab { fill: var(--muted); font-family: var(--mono) !important; font-size: 10.5px; text-anchor: middle; }
+  .nk-rung { transition: opacity .3s; }
+  .nk-rung line { stroke: var(--fg-soft); stroke-width: 1.4; stroke-dasharray: 3 3; }
+  .nk-rung circle { fill: var(--bg); stroke: var(--fg-soft); stroke-width: 2; }
+  .nk-rung rect.range { fill: color-mix(in srgb, var(--fg-soft) 22%, transparent); }
+  .nk-rung text { fill: var(--fg); font-family: var(--display) !important; font-size: 12px; text-anchor: middle; paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; }
+  .nk-rung text.v { fill: var(--muted); font-family: var(--mono) !important; font-size: 10.5px; }
+  .nk-rung.hot line { stroke: var(--accent-text); stroke-dasharray: none; stroke-width: 2; }
+  .nk-rung.hot circle { fill: var(--accent-text); stroke: var(--accent-text); }
+  .nk-rung.hot text { fill: var(--accent-text); font-weight: 700; }
+  .nk-rung.old { opacity: .32; }
+  .nk-rung.off { opacity: 0; }
+  .nk-rung .short text.v { font-size: 10px; }
+  .nk-rung.human circle { stroke: var(--violet); }
+  .nk-rung.human.hot circle { fill: var(--violet); stroke: var(--violet); }
+  .nk-rung.human.hot text, .nk-rung.human.hot line { fill: var(--violet); stroke: var(--violet); }
+  .nk-rung.human.hot text { stroke: var(--bg); }
+  .nk-ratio path { fill: none; stroke: var(--accent-text); stroke-width: 1.8; }
+  .nk-ratio text { fill: var(--accent-text); font-family: var(--mono) !important; font-size: 12px; font-weight: 600; text-anchor: middle; paint-order: stroke; stroke: var(--bg); stroke-width: 4px; }
+  .nk-dot { fill: var(--accent-text); stroke: var(--bg); stroke-width: 3; opacity: 0; }
+  .nk-human { fill: var(--fg); font-family: var(--display) !important; font-size: 13.5px; text-anchor: middle; }
+  .nk-human tspan.k { fill: var(--accent-text); font-weight: 700; }
+  .nk-tbl { width: 100%; min-width: 0; }
+  .nk-out { background: var(--panel); padding: var(--space-sm) var(--space-md); margin-top: var(--space-sm); display: grid; gap: var(--space-2xs); }
+  .nk-out p { margin: 0; color: var(--fg-soft); line-height: 1.55; }
+  .nk-out .big { font-size: 22px; font-weight: 600; color: var(--fg); overflow-wrap: anywhere; }
+  .nk-out .big .accent { color: var(--accent-text); }
+  .nk-exact { font-family: var(--mono); font-size: 14px; overflow-wrap: anywhere; color: var(--fg); }
+  .nk-bar { height: 12px; background: var(--track); position: relative; margin-top: 4px; }
+  .nk-bar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--teal); transition: width .25s; }
+</style>
+</head>
+<body class="wb">
+<!-- shell:start -->
+<aside class="wb-side" aria-label="Site">
+<a class="wb-mark" href="../../index.html" aria-label="See How It Works, home"><span>See How</span><span>It Works</span></a>
+<details class="wb-pages" open data-wb-pages>
+<summary>System Design pages</summary>
+<nav aria-label="System Design pages">
+<h2 class="wb-track">HLD</h2>
+<a class="wb-road" href="index.html">HLD roadmap</a>
+<details class="wb-g"><summary>Week 1: Networking</summary><ul>
+<li><a href="client-server-dns.html"><span class="t">Client-server &amp; DNS</span><span class="n">H1</span></a></li>
+<li><a href="http.html"><span class="t">HTTP</span><span class="n">H2</span></a></li>
+<li><a href="tcp-udp.html"><span class="t">TCP &amp; UDP</span><span class="n">H3</span></a></li>
+<li><a href="https-tls.html"><span class="t">HTTPS &amp; TLS</span><span class="n">H4</span></a></li>
+<li><a href="latency-throughput.html"><span class="t">Latency &amp; throughput</span><span class="n">H5</span></a></li>
+<li><a href="availability-slos.html"><span class="t">Availability, SLOs &amp; recovery</span><span class="n">H6</span></a></li>
+<li><a href="week-1-review.html"><span class="t">Review: journey of a request</span><span class="n">H7</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Week 2: Scaling</summary><ul>
+<li><a href="scaling.html"><span class="t">Vertical vs horizontal scaling</span><span class="n">H8</span></a></li>
+<li><a href="stateless.html"><span class="t">Stateless applications</span><span class="n">H9</span></a></li>
+<li><a href="proxy-lb-gateway.html"><span class="t">Reverse proxy, API gateway &amp; load balancers</span><span class="n">H10–12</span></a></li>
+<li><a href="load-balancing-algorithms.html"><span class="t">Load-balancing algorithms</span><span class="n">H13</span></a></li>
+<li><a href="scale-web-app.html"><span class="t">Design: scale a web app to millions</span><span class="n">H14</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Week 3: Caching</summary><ul>
+<li><a href="caching-overview.html"><span class="t">Why caching exists</span><span class="n">H15</span></a></li>
+<li><a href="cache-read-strategies.html"><span class="t">Read strategies</span><span class="n">H16</span></a></li>
+<li><a href="cache-write-strategies.html"><span class="t">Write strategies &amp; invalidation</span><span class="n">H17</span></a></li>
+<li><a href="cache-invalidation-scopes.html"><span class="t">Cache invalidation across servers &amp; services</span><span class="n">H17</span></a></li>
+<li><a href="cache-eviction.html"><span class="t">Eviction policies</span><span class="n">H18</span></a></li>
+<li><a href="distributed-caching.html"><span class="t">Distributed caching</span><span class="n">H19</span></a></li>
+<li><a href="redis-cluster-explained.html"><span class="t">Redis from zero: keys, nodes, slots, replicas</span><span class="n">H19</span></a></li>
+<li><a href="redis-hash-slots.html"><span class="t">How a key becomes a hash slot (CRC16)</span><span class="n">H19</span></a></li>
+<li><a href="cache-failure-modes.html"><span class="t">Caching failure modes</span><span class="n">H20</span></a></li>
+<li><a href="cdn-http-caching.html"><span class="t">CDN &amp; HTTP caching</span><span class="n">H21</span></a></li>
+<li><a href="caching-in-practice.html"><span class="t">Caching in practice: the interview playbook</span></a></li>
+<li><a href="caching-patterns-atlas.html"><span class="t">All caching patterns at a glance</span></a></li>
+</ul></details>
+<details class="wb-g" open><summary>Week 4: Estimation &amp; interview method</summary><ul>
+<li><a href="numbers-to-know.html" aria-current="page"><span class="t">Numbers to know</span><span class="n">H22</span></a></li>
+<li><a href="traffic-storage.html"><span class="t">Traffic &amp; storage estimation</span><span class="n">H23</span></a></li>
+</ul></details>
+<h2 class="wb-track">LLD</h2>
+<a class="wb-road" href="../lld/index.html">LLD roadmap</a>
+<details class="wb-g"><summary>Phase 1: Foundations</summary><ul>
+<li><a href="../lld/oop-pillars.html"><span class="t">OOP pillars in C#</span><span class="n">L1</span></a></li>
+<li><a href="../lld/relationships.html"><span class="t">Class relationships</span><span class="n">L2</span></a></li>
+<li><a href="../lld/uml.html"><span class="t">UML: class &amp; sequence diagrams</span><span class="n">L3</span></a></li>
+<li><a href="../lld/design-principles.html"><span class="t">Design principles: DRY, KISS, YAGNI &amp; more</span><span class="n">L4</span></a></li>
+<li><a href="../lld/interview-method.html"><span class="t">The LLD interview method</span><span class="n">L5</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 2: SOLID</summary><ul>
+<li><a href="../lld/solid.html"><span class="t">SOLID overview</span><span class="n">L6</span></a></li>
+<li><a href="../lld/solid-srp.html"><span class="t">S: Single responsibility</span><span class="n">L7</span></a></li>
+<li><a href="../lld/solid-ocp.html"><span class="t">O: Open-closed</span><span class="n">L8</span></a></li>
+<li><a href="../lld/solid-lsp.html"><span class="t">L: Liskov substitution</span><span class="n">L9</span></a></li>
+<li><a href="../lld/solid-isp.html"><span class="t">I: Interface segregation</span><span class="n">L10</span></a></li>
+<li><a href="../lld/solid-dip.html"><span class="t">D: Dependency inversion</span><span class="n">L11</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 3: Creational patterns</summary><ul>
+<li><a href="../lld/singleton.html"><span class="t">Singleton</span><span class="n">L12</span></a></li>
+<li><a href="../lld/factory-method.html"><span class="t">Simple factory &amp; factory method</span><span class="n">L13</span></a></li>
+<li><a href="../lld/abstract-factory.html"><span class="t">Abstract factory</span><span class="n">L14</span></a></li>
+<li><a href="../lld/builder.html"><span class="t">Builder</span><span class="n">L15</span></a></li>
+<li><a href="../lld/prototype.html"><span class="t">Prototype</span><span class="n">L16</span></a></li>
+</ul></details>
+</nav></details>
+<nav class="wb-subjects" aria-label="Subjects"><h2>Subjects</h2><ul>
+<li><a href="../index.html" aria-current="true">System Design<span class="n">42</span></a></li>
+<li><a href="../../aws-cloud-practitioner/index.html">AWS<span class="n">100</span></a></li>
+<li><a href="../../python-fundamentals/index.html">Python<span class="n">20</span></a></li>
+<li><a href="../../angular/index.html">Angular<span class="n">15</span></a></li>
+<li><a href="../../ai/index.html">AI<span class="n">28</span></a></li></ul></nav>
+</aside>
+<!-- shell:end -->
+<div class="wrap explainer">
+  <div class="topbar">
+    <a class="wordmark" href="../../index.html" aria-label="See How It Works, home"><span>See How</span><span>It Works</span></a>
+<a class="back" href="index.html">HLD roadmap</a>
+    <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch theme"></button>
+  </div>
+
+  <header>
+    <p class="crumbs">Week 4 / H22 / Estimation & interview method</p>
+    <h1>Numbers to Know</h1>
+    <ul class="lede">
+      <li>Design decisions rest on sizes: does it fit in RAM, is one database enough, can we afford a cross-region call?</li>
+      <li>You need <b>orders of magnitude</b> (powers of ten), not decimals. Round hard and say the rounding out loud.</li>
+      <li>Time climbs a <b>×1,000 ladder</b>: nanoseconds (memory), microseconds (SSD), milliseconds (network, disk), then seconds.</li>
+      <li>Sizes climb in <b>powers of two</b>: 2¹⁰ ≈ a thousand, 2²⁰ ≈ a million, 2³⁰ ≈ a billion.</li>
+      <li>Traffic maths runs on one constant: <b>1 day ≈ 10⁵ seconds</b>, so 1 million requests a day is only ~12 a second.</li>
+    </ul>
+  </header>
+
+  <nav id="series"></nav>
+  <nav id="pageNav"></nav>
+
+  <section id="learn" data-nav="Learn">
+    <h2 class="sec-h"><span class="sec-n">1</span>Learn: climb the latency ladder</h2>
+    <p class="sec-sub">One axis from 1 nanosecond to 10 seconds. Every band is 1,000 times wider than the one before, so equal steps on the axis are equal <b>ratios</b>, not equal times.</p>
+    <div class="sub-block" aria-labelledby="ladderH">
+      <h3 class="stage-title sub" id="ladderH">Walkthrough: from the CPU to the other side of the planet</h3>
+      <div class="stage-kind">Use Next ▶ to go one step at a time, or Play all · log scale, rounded values</div>
+      <div class="story wide" id="story">
+        <div class="scroll"><svg class="diagram" id="storySvg" style="min-width:0" viewBox="0 0 760 345" role="img" aria-label="A logarithmic time axis from 1 nanosecond to 10 seconds with operations placed on it: L1 cache, RAM, SSD, data-centre round trip, SQL query, disk seek, cross-continent round trip and human perception thresholds"></svg></div>
+      </div>
+    </div>
+
+    <div class="sub-block" aria-labelledby="sizeH">
+      <h3 class="sec-h3" id="sizeH">Sizes: powers of two and how big things are</h3>
+      <div class="cards">
+        <div class="card"><h3>Powers of two</h3>
+          <ul>
+            <li><span class="mono">2¹⁰ = 1,024</span> ≈ a thousand · KB</li>
+            <li><span class="mono">2²⁰</span> ≈ a million · MB</li>
+            <li><span class="mono">2³⁰</span> ≈ a billion · GB</li>
+            <li><span class="mono">2⁴⁰</span> ≈ a trillion · TB; <span class="mono">2⁵⁰</span> ≈ PB</li>
+            <li><span class="mono">2³¹ − 1 ≈ 2.1 billion</span>: C# <span class="mono">int.MaxValue</span></li>
+            <li><span class="mono">2³² ≈ 4.3 billion</span>: every IPv4 address</li>
+          </ul>
+          <p style="margin-top:8px">Trick: 2ˣ ≈ 10<sup>0.3x</sup>. Ten more in the exponent of 2 adds three zeros.</p></div>
+        <div class="card"><h3>How big common things are</h3>
+          <ul>
+            <li>ASCII character: 1 byte (.NET <span class="mono">char</span>: 2)</li>
+            <li><span class="mono">int</span> 4 B · <span class="mono">long</span> / <span class="mono">DateTime</span> 8 B</li>
+            <li>GUID: 16 B binary, <b>36 B as text</b></li>
+            <li>A database row (order, appointment): ~0.5–2 KB</li>
+            <li>A JSON response: ~1–10 KB</li>
+            <li>A photo: ~200 KB–2 MB · 1 min HD video: ~50–100 MB</li>
+          </ul></div>
+        <div class="card"><h3>Bits, bytes and two kinds of GB</h3>
+          <ul>
+            <li>Networks are sold in <b>bits</b>/s: 1 Gbps = <b>125 MB/s</b>. Divide by 8.</li>
+            <li>Disks use decimal (1 GB = 10⁹ B); RAM and Windows show binary (1 GiB = 2³⁰ B).</li>
+            <li>The gap grows: ~2% at KB, ~7% at GB, ~10% at TB. Ignore it in estimates, know it in capacity planning.</li>
+          </ul></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="compare" data-nav="Compare">
+    <h2 class="sec-h"><span class="sec-n">2</span>Compare: constants and what one machine can do</h2>
+    <div class="two">
+      <div class="card scroll"><div class="label">Time constants</div>
+        <table class="nk-tbl"><thead><tr><th>Period</th><th>Seconds</th><th>Shortcut</th></tr></thead><tbody>
+          <tr><td>1 day</td><td class="mono">86,400</td><td class="mono">≈ 10⁵</td></tr>
+          <tr><td>1 month</td><td class="mono">≈ 2.6 M</td><td class="mono">≈ 2.5 × 10⁶</td></tr>
+          <tr><td>1 year</td><td class="mono">≈ 31.5 M</td><td class="mono">≈ 3 × 10⁷</td></tr>
+        </tbody></table>
+        <table class="nk-tbl" style="margin-top:10px"><thead><tr><th>Per day</th><th>Per second</th></tr></thead><tbody>
+          <tr><td class="mono">1 million</td><td class="mono">≈ 12</td></tr>
+          <tr><td class="mono">10 million</td><td class="mono">≈ 120</td></tr>
+          <tr><td class="mono">100 million</td><td class="mono">≈ 1,200</td></tr>
+          <tr><td class="mono">1 billion</td><td class="mono">≈ 12,000</td></tr>
+        </tbody></table></div>
+      <div class="card scroll"><div class="label">Availability (from <a href="availability-slos.html">H6</a>)</div>
+        <table class="nk-tbl"><thead><tr><th>Target</th><th>Down / year</th><th>Down / month</th></tr></thead><tbody>
+          <tr><td class="mono">99%</td><td>~3.65 days</td><td>~7.3 h</td></tr>
+          <tr><td class="mono">99.9%</td><td>~8.8 h</td><td>~44 min</td></tr>
+          <tr><td class="mono">99.99%</td><td>~53 min</td><td>~4.4 min</td></tr>
+          <tr><td class="mono">99.999%</td><td>~5.3 min</td><td>~26 s</td></tr>
+        </tbody></table></div>
+    </div>
+    <h3 class="sec-h3">What one machine can roughly do</h3>
+    <p class="sub">Orders of magnitude for well-tuned systems; real figures swing with hardware, payload and query shape. Use them to decide "one box or many?", not to buy a fleet.</p>
+    <div class="card scroll"><table>
+      <thead><tr><th>Component</th><th>Rough capacity per node</th><th>So in a design…</th></tr></thead>
+      <tbody>
+        <tr><td>Stateless API server, simple JSON endpoints</td><td class="mono">~1k–10k req/s</td><td>Thousands of req/s need a handful of servers, not hundreds</td></tr>
+        <tr><td>Relational primary (SQL Server, PostgreSQL), indexed reads</td><td class="mono">~10k+ queries/s</td><td>Writes in the thousands/s; replicas for more reads</td></tr>
+        <tr><td>Relational database size</td><td class="mono">~1–10 TB</td><td>Still one well-sized primary; don't shard at 100 GB</td></tr>
+        <tr><td>Redis, one instance, no pipelining</td><td class="mono">~100k ops/s</td><td>Sub-ms; pipelining pushes past 1M ops/s</td></tr>
+        <tr><td>Kafka broker</td><td class="mono">~100k+ msgs/s</td><td>Queues are rarely the bottleneck</td></tr>
+        <tr><td>Large cloud instance</td><td class="mono">0.5–4 TB RAM · 10–25 Gbps</td><td>A 100 GB working set fits in memory on one box</td></tr>
+      </tbody></table></div>
+  </section>
+
+  <section id="try" data-nav="Try it">
+    <h2 class="sec-h"><span class="sec-n">3</span>Try it: feel the numbers</h2>
+    <div class="sub-block" aria-labelledby="humanH">
+      <h3 class="stage-title sub" id="humanH">1. Human-scale translator</h3>
+      <div class="stage-kind">Stretch every time by 1 billion, so an L1 cache read takes 1 second</div>
+      <div class="chips" id="humanChips" role="group" aria-label="Pick an operation"></div>
+      <div class="nk-out" aria-live="polite">
+        <p class="big" id="humanBig">…</p>
+        <p id="humanReal"></p>
+        <p id="humanFit"></p>
+      </div>
+      <p class="hint">Before you click, guess: if a RAM read took a couple of minutes, how long would one trip to another continent take?</p>
+    </div>
+
+    <div class="sub-block" aria-labelledby="powH">
+      <h3 class="stage-title sub" id="powH">2. Powers-of-two explorer</h3>
+      <div class="stage-kind">Drag the exponent · see the exact value, the shortcut and the unit</div>
+      <div class="ranges"><div class="range"><label for="powN">Exponent <output id="powNOut"></output></label><input type="range" id="powN" min="0" max="64" step="1" value="30"></div></div>
+      <div class="nk-out" aria-live="polite">
+        <p class="nk-exact" id="powExact"></p>
+        <p class="big" id="powApprox"></p>
+        <p id="powNote"></p>
+      </div>
+    </div>
+
+    <div class="sub-block" aria-labelledby="qpsH">
+      <h3 class="stage-title sub" id="qpsH">3. Per day ↔ per second</h3>
+      <div class="stage-kind">The one conversion you'll do in every estimate</div>
+      <div class="ranges">
+        <div class="range"><label for="perDay">Requests per day <output id="perDayOut"></output></label><input type="range" id="perDay" min="3" max="11" step="0.1" value="6"></div>
+        <div class="range"><label for="peakF">Peak factor <output id="peakFOut"></output></label><input type="range" id="peakF" min="1" max="10" step="0.5" value="3"></div>
+      </div>
+      <div class="kpis">
+        <div class="kpi"><b id="kExact">…</b><span>Exact average / s (÷ 86,400)</span></div>
+        <div class="kpi accent"><b id="kShort">…</b><span>Shortcut / s (÷ 10⁵)</span></div>
+        <div class="kpi"><b id="kPeak">…</b><span>Peak / s</span></div>
+        <div class="kpi"><b id="kBoxes">…</b><span>API servers at ~2k req/s each</span></div>
+      </div>
+      <p class="hint" id="qpsHint"></p>
+    </div>
+  </section>
+
+  <section id="revise" data-nav="Revise">
+    <h2 class="sec-h"><span class="sec-n">4</span>Revise in two minutes</h2>
+    <h3 class="sec-h3">Cheat-sheet</h3>
+    <ul class="cheat">
+      <li><span class="if">Anything in memory</span><span class="arrow">→</span><span class="then">~100 ns (nanoseconds)</span></li>
+      <li><span class="if">SSD read</span><span class="arrow">→</span><span class="then">~10–100 µs (microseconds)</span></li>
+      <li><span class="if">One network hop inside a data centre (Redis, another service)</span><span class="arrow">→</span><span class="then">~0.5 ms</span></li>
+      <li><span class="if">Indexed SQL query / HDD seek</span><span class="arrow">→</span><span class="then">~1–5 ms / ~10 ms</span></li>
+      <li><span class="if">Another continent</span><span class="arrow">→</span><span class="then">~150 ms per round trip: CDN, regions, fewer round trips</span></li>
+      <li><span class="if">"Per day" in the question</span><span class="arrow">→</span><span class="then">÷ 10⁵ for per second; 1 M/day ≈ 12/s</span></li>
+      <li><span class="if">Network speed in Gbps</span><span class="arrow">→</span><span class="then">÷ 8 for bytes: 1 Gbps = 125 MB/s</span></li>
+      <li><span class="if">ID column that grows fast</span><span class="arrow">→</span><span class="then"><span class="mono">bigint</span>: <span class="mono">int</span> ends at ~2.1 billion</span></li>
+      <li><span class="if">"Is the database too big?"</span><span class="arrow">→</span><span class="then">One primary handles TBs and ~10k queries/s</span></li>
+    </ul>
+    <div class="notes" style="margin-top:14px">
+      <div class="note"><p><b>The ladder in ratios:</b> RAM is ~500–1,000× faster than an SSD read; one cross-continent round trip costs as much as ~300 round trips inside a data centre. Design follows: cache in memory, keep chatty calls in one region, serve static files from a CDN.</p></div>
+      <div class="note"><p><b>Round up, never down.</b> Dividing by 10⁵ instead of 86,400 makes per-second figures ~14% low. Say "about 12, call it 15" so the shortcut never under-sizes the system.</p></div>
+      <div class="note"><p><b>Modern hardware is big.</b> Textbook numbers from 2010 suggest sharding at 100 GB; today one machine holds terabytes of SSD and hundreds of GB of RAM. Interviewers notice outdated limits.</p></div>
+      <div class="note"><p><b>The network hop is the cost.</b> Redis answers in microseconds, but every GET still pays ~0.5 ms of round trip. Fifty sequential cache calls add 25 ms; batch them (MGET, pipelining).</p></div>
+    </div>
+  </section>
+
+  <section id="test" data-nav="Test">
+    <h2 class="sec-h"><span class="sec-n">5</span>Test yourself</h2>
+    <h3 class="sec-h3">Which rung of the ladder?</h3>
+    <div id="drill"></div>
+    <h3 class="sec-h3">Explain it out loud</h3>
+    <p class="sub">Answer before you open each card.</p>
+    <div class="quiz">
+      <details><summary>How many requests per second is 50 million a day?<span class="go">Show answer</span></summary>
+        <div class="ans"><p>50 × 10⁶ ÷ 10⁵ = <b>500/s</b> with the shortcut; the exact figure is ~580/s. Say "about 600".</p></div></details>
+      <details><summary>A page makes 40 sequential calls to Redis in the same data centre. What does that cost, and what's the fix?<span class="go">Show answer</span></summary>
+        <div class="ans"><p>~40 × 0.5 ms = <b>~20 ms</b> of pure network time. Batch them into one MGET or a pipeline: one round trip instead of forty.</p></div></details>
+      <details><summary>An <span class="mono">int</span> primary key grows by 5 million rows a day. When does it overflow?<span class="go">Show answer</span></summary>
+        <div class="ans"><p>2.1 × 10⁹ ÷ 5 × 10⁶ ≈ <b>430 days</b>. Use <span class="mono">bigint</span> / <span class="mono">long</span> for tables that grow this fast.</p></div></details>
+      <details><summary>Your service in Mumbai calls a service in US East five times per request. Why is the page slow even though each call is "fast"?<span class="go">Show answer</span></summary>
+        <div class="ans"><p>Each round trip is ~200 ms, so five sequential calls cost <b>~1 s</b> before any work. Move the services into one region, batch the calls, or cache.</p></div></details>
+      <details><summary>How many MB/s does a 10 Gbps link carry?<span class="go">Show answer</span></summary>
+        <div class="ans"><p>10 ÷ 8 = <b>~1.25 GB/s</b> (1,250 MB/s). Network speeds are bits, storage sizes are bytes.</p></div></details>
+      <details><summary>Rank by speed: SSD random read, RAM read, same-region round trip, cross-continent round trip.<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>RAM</b> (~100 ns) → <b>SSD</b> (~10–100 µs) → <b>same region</b> (~0.5–2 ms) → <b>cross-continent</b> (~150 ms). Each step is roughly ×10 to ×1,000.</p></div></details>
+    </div>
+  </section>
+
+  <nav id="prevnext"></nav>
+
+  <footer>Sources: Jeff Dean's "Numbers everyone should know" and Colin Scott's interactive latency update; ByteByteGo (Alex Xu), "Back-of-the-envelope estimation"; Hello Interview, "Numbers to know"; Redis benchmark documentation; System Design Primer; study notes "Day 22 — Numbers to Know". All values are rounded orders of magnitude; real hardware varies.</footer>
+</div>
+
+<script>
+(function () {
+  const K = Kit, $ = K.$;
+
+  /* ================= Walkthrough: the latency ladder ================= */
+  const sv = $('storySvg');
+  const X0 = 60, PX = 66, AX = 210;
+  const xOf = s => X0 + (Math.log10(s) + 9) * PX;
+  const fmtT = s => s >= 1 ? (s >= 10 ? Math.round(s) : +s.toFixed(1)) + ' s' : s >= 1e-3 ? +(s * 1e3).toPrecision(2) + ' ms' : s >= 1e-6 ? +(s * 1e6).toPrecision(2) + ' µs' : +(s * 1e9).toPrecision(2) + ' ns';
+  const BANDS = [[1e-9, 1e-6, 'nanoseconds', 'b0'], [1e-6, 1e-3, 'microseconds', 'b1'], [1e-3, 1, 'milliseconds', 'b2'], [1, 10, 'seconds', 'b3']];
+  const G = K.el('g', {}, sv), bandLabs = [];
+  BANDS.forEach(([a, b, lab, c]) => {
+    K.el('rect', { x: xOf(a), y: AX - 14, width: xOf(b) - xOf(a), height: 28, class: 'nk-band ' + c }, G);
+    bandLabs.push(K.text(G, (xOf(a) + xOf(b)) / 2, AX + 50, lab, 'nk-bandlab'));
+  });
+  for (let e = -9; e <= 1; e++) {
+    const x = X0 + (e + 9) * PX;
+    K.el('line', { x1: x, y1: AX + 14, x2: x, y2: AX + 20, class: 'nk-tick' }, G);
+    const lab = { '-9': '1 ns', '-8': '10', '-7': '100', '-6': '1 µs', '-5': '10', '-4': '100', '-3': '1 ms', '-2': '10', '-1': '100', '0': '1 s', '1': '10 s' }[e];
+    K.text(G, x, AX + 31, lab, 'nk-ticklab');
+  }
+  // [id, seconds, label, value, step, labelX, labelY, short tag, rangeLo?, rangeHi?, human?]
+  const R = [
+    ['l1', 1e-9, 'L1 cache', '~1 ns', 1, 78, 140, 'L1'], ['ram', 1e-7, 'RAM read', '~100 ns', 1, 200, 140, 'RAM'],
+    ['mem', 5e-6, '1 MB from RAM', '~5 µs', 2, 290, 140, '1 MB'], ['ssd', 5e-5, 'SSD random read', '~20–100 µs', 2, 410, 95, 'SSD', 2e-5, 1e-4],
+    ['dc', 5e-4, 'Same-DC round trip', '~0.5 ms', 3, 405, 140, 'DC'], ['az', 1.5e-3, 'Cross-zone round trip', '~1–2 ms', 3, 520, 95, 'AZ', 1e-3, 2e-3],
+    ['sql', 3e-3, 'Indexed SQL query', '~1–5 ms', 4, 440, 110, 'SQL', 1e-3, 5e-3], ['hdd', 1e-2, 'HDD seek', '~10 ms', 4, 580, 150, 'HDD'],
+    ['sg', 6e-2, 'Mumbai ↔ Singapore', '~60 ms', 5, 490, 150, 'SG'], ['nl', 0.15, 'California ↔ Netherlands', '~150 ms', 5, 590, 100, 'NL'], ['us', 0.22, 'India ↔ US East', '~200+ ms', 5, 690, 55, 'US'],
+    ['frame', 0.016, '1 frame at 60 fps', '16 ms', 6, 520, 284, '', 0, 0, true], ['inst', 0.1, 'feels instant', '100 ms', 6, 590, 306, '', 0, 0, true], ['note', 1, 'user notices', '1 s', 6, 690, 284, '', 0, 0, true]
+  ];
+  const RG = K.el('g', {}, sv), rung = {};
+  R.forEach(([id, s, lab, val, step, lx, ly, tag, lo, hi, human], idx) => {
+    const g = K.el('g', { class: 'nk-rung off' + (human ? ' human' : '') }, RG), x = xOf(s);
+    if (lo) K.el('rect', { x: xOf(lo), y: AX - 14, width: xOf(hi) - xOf(lo), height: 28, class: 'range' }, g);
+    K.el('circle', { cx: x, cy: AX, r: human ? 4.5 : 5 }, g);
+    const full = K.el('g', { class: 'full' }, g);
+    if (human) {
+      K.el('line', { x1: x, y1: AX + 14, x2: lx, y2: ly - 12 }, full);
+      K.text(full, lx, ly, lab + ' · ' + val);
+    } else {
+      K.el('line', { x1: x, y1: AX - 7, x2: lx, y2: ly + 6 }, full);
+      K.text(full, lx, ly - 13, lab);
+      K.text(full, lx, ly + 1, val, 'v');
+    }
+    const short = K.el('g', { class: 'short' }, g);
+    if (tag) K.text(short, x, idx % 2 ? AX - 31 : AX - 19, tag, 'v');
+    rung[id] = { g, step, x };
+  });
+  const RAT = K.el('g', { class: 'nk-ratio' }, sv);
+  function ratio(a, b, y, lab) {
+    const xa = rung[a].x, xb = rung[b].x;
+    K.el('path', { d: `M${xa} ${AX - 44} Q${(xa + xb) / 2} ${2 * y - AX + 44} ${xb} ${AX - 44}` }, RAT);
+    K.text(RAT, (xa + xb) / 2, y - 6, lab);
+  }
+  const human = K.el('text', { x: 380, y: 336, class: 'nk-human' }, sv);
+  const marker = K.el('circle', { r: 7, class: 'nk-dot', cx: 0, cy: 0 }, sv);
+  const HUMAN = [
+    ['Each band is ', '1,000×', ' the one before: ns → µs → ms → s.'],
+    ['Stretched ×1 billion: L1 = 1 s, a RAM read = ', '~2 minutes', '.'],
+    ['Stretched ×1 billion: an SSD read = ', '~1 day', '.'],
+    ['Stretched ×1 billion: one data-centre round trip = ', '~6 days', '.'],
+    ['Stretched ×1 billion: one HDD seek = ', '~4 months', '.'],
+    ['Stretched ×1 billion: California ↔ Netherlands = ', '~5 years', '.'],
+    ['Users feel anything under ', '~100 ms', ' as instant.'],
+    ['Memory ≪ SSD ≪ network ≪ ', 'another continent', '.']
+  ];
+  const AT = [null, 'ram', 'ssd', 'dc', 'hdd', 'nl', 'inst', null];
+  function setHuman(i) {
+    const [a, k, b] = HUMAN[i];
+    human.textContent = '';
+    const t1 = K.el('tspan', {}, human); t1.textContent = a;
+    const t2 = K.el('tspan', { class: 'k' }, human); t2.textContent = k;
+    const t3 = K.el('tspan', {}, human); t3.textContent = b;
+  }
+  function show(i) {
+    RAT.textContent = '';
+    bandLabs.forEach(t => { t.style.opacity = i === 6 ? 0 : 1; });
+    Object.values(rung).forEach(r => {
+      const cur = r.step === i;
+      r.g.classList.toggle('off', r.step > i && i < 7);
+      r.g.classList.toggle('hot', cur);
+      r.g.classList.toggle('old', r.step < i && i < 7);
+      r.g.querySelector('.full').style.display = cur ? '' : 'none';
+      r.g.querySelector('.short').style.display = cur ? 'none' : '';
+    });
+    if (i === 7) { ratio('ram', 'ssd', 120, '×~500'); ratio('ssd', 'dc', 140, '×10'); ratio('dc', 'nl', 100, '×300'); }
+    const at = AT[i];
+    marker.style.opacity = 0;
+    setHuman(i);
+  }
+  async function slide(i, run) {
+    const from = AT[i - 1] || AT[i - 2], to = AT[i];
+    if (!to) return;
+    marker.style.opacity = 1;
+    await K.move(marker, [from ? rung[from].x : X0, AX], [rung[to].x, AX], 900, run);
+    marker.style.opacity = 0;
+  }
+  K.story({
+    root: $('story'), show, tipLabel: 'Interview tip',
+    steps: [
+      { title: 'Three zeros per band', text: ['A nanosecond is a billionth of a second; a microsecond is 1,000 ns; a millisecond is 1,000 µs.', 'This axis is logarithmic: each band covers a ×1,000 range, so ratios, not differences, are what you see.', 'In an estimate you only need to know which band something sits in.'] },
+      { title: 'CPU and memory: nanoseconds', text: ['An L1 cache read is ~1 ns, a few CPU cycles.', 'A read from main memory (RAM) is ~100 ns.', 'Anything already in your process memory is effectively free next to everything else on this axis.'], tip: 'An in-process cache (like .NET MemoryCache) answers in nanoseconds; Redis answers in about half a millisecond because of the network hop.', play: run => slide(1, run) },
+      { title: 'SSD and bulk memory: microseconds', text: ['Reading 1 MB straight from RAM takes a few microseconds.', 'An SSD random read is ~20–100 µs: roughly 500× slower than RAM, but no moving parts.', 'NVMe drives sit at the fast end of the range.'], play: run => slide(2, run) },
+      { title: 'One network hop: half a millisecond', text: ['A round trip inside one data centre (or availability zone) is ~0.5 ms.', 'Between zones in the same region it is ~1–2 ms.', 'So every call to Redis, a database or another service costs at least this, however fast the server is.'], tip: 'Count round trips, not just servers: five sequential calls inside a region cost ~2.5 ms of pure network.', play: run => slide(3, run) },
+      { title: 'Databases and spinning disks: milliseconds', text: ['A simple indexed SQL query takes ~1–5 ms end to end.', 'An HDD seek takes ~10 ms, because a physical head has to move.', 'SSDs have no seek, which is why random reads got about 100× cheaper.'], play: run => slide(4, run) },
+      { title: 'Across the world: tens to hundreds of ms', text: ['Mumbai ↔ Singapore is ~60 ms per round trip; across an ocean ~150 ms; India ↔ US East ~200 ms or more.', 'The speed of light in fibre sets this floor; no server upgrade fixes it.', 'One trip abroad costs as much as ~300 trips inside a data centre.'], tip: 'This is why we use CDNs, regional deployments and as few cross-region calls per request as possible.', play: run => slide(5, run) },
+      { title: 'Humans: the budget you design for', text: ['Under ~100 ms a click feels instant.', 'Around 1 s users notice the wait but keep their flow; past ~10 s they leave or retry.', 'A smooth 60 fps animation leaves only ~16 ms per frame.'], play: run => slide(6, run) },
+      { title: 'Read it as ratios', text: ['RAM → SSD is about ×500; SSD → a data-centre hop about ×10; a hop → another continent about ×300.', 'So cache hot data in memory, avoid chatty calls between regions, and put static content near users.', 'These ratios, not the exact numbers, are what interviewers check.'] }
+    ]
+  });
+
+  /* ================= Try 1: human-scale translator ================= */
+  const OPS = [['L1 cache read', 1e-9], ['RAM read', 1e-7], ['SSD random read', 5e-5], ['Same-DC round trip', 5e-4], ['Indexed SQL query', 3e-3], ['HDD seek', 1e-2], ['Mumbai ↔ Singapore', 6e-2], ['California ↔ Netherlands', 0.15]];
+  const human2 = s => { // s = stretched seconds
+    const U = [[31536000, 'year'], [2592000, 'month'], [86400, 'day'], [3600, 'hour'], [60, 'minute'], [1, 'second']];
+    for (const [d, n] of U) if (s >= d) { const v = s / d; const r = v >= 10 ? Math.round(v) : +v.toFixed(1); return `${r} ${n}${r === 1 ? '' : 's'}`; }
+    return s.toFixed(1) + ' seconds';
+  };
+  const hc = $('humanChips');
+  hc.innerHTML = OPS.map(([n], i) => `<button type="button" class="chip-btn" data-i="${i}" aria-pressed="${i === 1}">${n}</button>`).join('');
+  function pickOp(i) {
+    hc.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.i === i)));
+    const [n, s] = OPS[i];
+    $('humanBig').innerHTML = `${n}: <span class="accent">${human2(s * 1e9)}</span>`;
+    $('humanReal').textContent = `Real time ≈ ${fmtT(s)}. Stretched by 1 billion, as if an L1 cache read took one second.`;
+    const fit = Math.round(0.15 / s);
+    $('humanFit').textContent = i === OPS.length - 1 ? 'This is the slowest thing here: it is what a CDN and regional deployments save you from.'
+      : `One California ↔ Netherlands round trip is worth about ${K.fmt(fit)} of these.`;
+  }
+  hc.addEventListener('click', e => { const b = e.target.closest('button'); if (b) pickOp(+b.dataset.i); });
+  pickOp(1);
+
+  /* ================= Try 2: powers of two ================= */
+  const UNITS = [[60, 'EB (EiB)', 'exabyte'], [50, 'PB (PiB)', 'petabyte'], [40, 'TB (TiB)', 'terabyte'], [30, 'GB (GiB)', 'gigabyte'], [20, 'MB (MiB)', 'megabyte'], [10, 'KB (KiB)', 'kilobyte'], [0, 'bytes', 'byte']];
+  const NAMES = [[18, 'quintillion'], [15, 'quadrillion'], [12, 'trillion'], [9, 'billion'], [6, 'million'], [3, 'thousand']];
+  const big = n => (1n << BigInt(n)).toLocaleString('en-US');
+  function pow() {
+    const n = +$('powN').value;
+    $('powNOut').textContent = '2^' + n;
+    const v = Math.pow(2, n), e10 = Math.floor(Math.log10(v));
+    $('powExact').textContent = `2^${n} = ${big(n)}`;
+    const nm = NAMES.find(([e]) => e10 >= e);
+    const approx = nm ? `${+(v / Math.pow(10, nm[0])).toPrecision(3)} ${nm[1]}` : String(v);
+    const u = UNITS.find(([e]) => n >= e);
+    const inUnit = u[0] ? `${Math.pow(2, n - u[0])} ${u[1]}` : `${v} bytes`;
+    $('powApprox').innerHTML = `≈ <span class="accent">${approx}</span> · as bytes: ${inUnit}`;
+    const notes = {
+      7: 'sbyte range is −128…127; 2^7 = 128.', 8: 'A byte holds 256 values (0…255).', 10: 'The trick: 2^10 ≈ 10^3. Binary KiB is 2.4% bigger than decimal KB.',
+      16: '65,536: the number of TCP/UDP ports, and the range of a ushort.', 20: 'A mebibyte: ~4.9% more than a decimal megabyte.',
+      30: 'A gibibyte: what Windows calls "GB". ~7.4% more than the 10^9 bytes on the disk box.', 31: 'C# int.MaxValue = 2^31 − 1 = 2,147,483,647. An int ID column stops here.',
+      32: 'Every IPv4 address (and uint). Too few for every device on Earth, hence IPv6.', 40: 'A tebibyte: ~10% more than a decimal terabyte.',
+      50: 'A pebibyte: ~12.6% more than a decimal petabyte.', 53: 'The largest integer a JavaScript number (double) holds exactly.', 63: 'C# long.MaxValue = 2^63 − 1 ≈ 9.2 × 10^18: a bigint ID will not run out.', 64: 'ulong holds 2^64 values; a 64-bit ID space is effectively endless.'
+    };
+    $('powNote').textContent = notes[n] || `Rule of thumb: 2^${n} ≈ 10^${(n * 0.30103).toFixed(1)}. Each +10 in the exponent adds about three zeros.`;
+  }
+  $('powN').addEventListener('input', pow); pow();
+
+  /* ================= Try 3: per day ↔ per second ================= */
+  const nice = v => v >= 100 ? K.fmt(Math.round(v)) : v >= 10 ? v.toFixed(0) : v >= 1 ? v.toFixed(1) : v.toFixed(2);
+  const word = v => { const n = NAMES.find(([e]) => v >= Math.pow(10, e)); return n ? `${+(v / Math.pow(10, n[0])).toPrecision(2)} ${n[1]}` : K.fmt(Math.round(v)); };
+  function qps() {
+    const d = Math.pow(10, +$('perDay').value), pf = +$('peakF').value;
+    $('perDayOut').textContent = word(d) + ' / day'; $('peakFOut').textContent = pf + '×';
+    const ex = d / 86400, sh = d / 1e5, pk = ex * pf;
+    $('kExact').textContent = nice(ex); $('kShort').textContent = nice(sh); $('kPeak').textContent = nice(pk);
+    $('kBoxes').textContent = Math.max(1, Math.ceil(pk / 2000)) + (pk > 2000 ? ' (+1 spare)' : ' (+1 spare)');
+    $('qpsHint').textContent = pk < 2000 ? 'One server handles this peak; a second one is there for availability, not capacity.'
+      : pk < 100000 ? `The shortcut is ${Math.round((1 - 86400 / 1e5) * 100)}% low: round it up. At this peak, a small fleet behind a load balancer is enough.`
+      : 'This is internet-giant traffic: hundreds of thousands of requests per second need caching, many servers and probably several regions.';
+  }
+  ['perDay', 'peakF'].forEach(id => $(id).addEventListener('input', qps)); qps();
+
+  /* ================= Drill + page wiring ================= */
+  const O = ['nanoseconds', 'microseconds', 'about 1 ms', 'tens of ms', '100+ ms'];
+  SD.page({ track: 'hld', drill: { opts: O, items: [
+    { q: 'Reading a value from a Dictionary already in your process memory.', a: O[0], why: 'It is a RAM read: ~100 ns.' },
+    { q: 'A 4 KB random read from an NVMe SSD.', a: O[1], why: '~20–100 µs: about 500× slower than RAM.' },
+    { q: 'A Redis GET from an app server in the same availability zone.', a: O[2], why: 'Redis itself is microseconds; the network round trip is ~0.5 ms.' },
+    { q: 'Five indexed SQL queries, one after another, to the same database.', a: O[3], why: 'Each is ~1–5 ms, so five in a row add up to tens of milliseconds.' },
+    { q: 'A request from Bengaluru to a server in US East and back.', a: O[4], why: 'Across an ocean: ~200 ms per round trip.' },
+    { q: 'Compressing 1 KB with a fast codec.', a: O[1], why: '~2 µs: CPU work on a small buffer.' },
+    { q: 'A round trip between two availability zones in one region.', a: O[2], why: '~1–2 ms: still the millisecond band.' },
+    { q: 'Mumbai to Singapore and back.', a: O[3], why: '~60 ms: the same continent, but a long way.' }
+  ] } });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="../../assets/img/logo.svg?v=1" type="image/svg+xml">
+<title>Traffic & Storage Estimation</title>
+<meta name="description" content="H23: turn users into requests per second (average and peak), a read:write ratio and storage over years. A worked clinic-app pipeline, a live estimator with presets, a daily traffic curve and a spot-the-mistake drill.">
+<link rel="stylesheet" href="../../assets/css/theme.css?v=20261122">
+<link rel="stylesheet" href="../../assets/css/base.css?v=20261122">
+<link rel="stylesheet" href="../../assets/css/explainer.css?v=20261122">
+<script src="../../assets/js/theme.js?v=20261122"></script>
+<script src="../../assets/js/explainer-kit.js?v=20261122"></script>
+<script src="../sd-series.js"></script>
+<style>
+  .ts-formula { background: var(--panel); padding: var(--space-sm) var(--space-md); margin-top: var(--space-sm); display: grid; gap: var(--space-2xs); }
+  .ts-formula p { margin: 0; font-family: var(--mono); font-size: 13.5px; line-height: 1.6; color: var(--fg-soft); overflow-wrap: anywhere; }
+  .ts-formula p b { color: var(--fg); }
+  .ts-formula p .r { color: var(--accent-text); font-weight: 600; }
+  .ts-verdict { list-style: none; padding: 0; margin: var(--space-sm) 0 0; display: grid; gap: var(--space-2xs); }
+  .ts-verdict li { background: var(--panel); padding: var(--space-xs) var(--space-sm); border-left: 3px solid var(--teal); color: var(--fg-soft); }
+  .ts-verdict li.warn { border-left-color: var(--red); }
+  .ts-verdict li b { color: var(--fg); }
+  .ts-presets { display: flex; flex-wrap: wrap; gap: var(--space-xs); margin-top: var(--space-xs); }
+  .ts-bar { fill: var(--teal); }
+  .ts-bar.peak { fill: var(--red); }
+  .ts-avg { stroke: var(--cyan); stroke-width: 2; stroke-dasharray: 6 4; }
+  .ts-pk { stroke: var(--red); stroke-width: 2; }
+  .ts-big { font-family: var(--display); font-size: 15px; }
+  .ts-group { font-family: var(--display); font-size: 13px; color: var(--muted); margin: var(--space-sm) 0 0; }
+</style>
+</head>
+<body class="wb">
+<!-- shell:start -->
+<aside class="wb-side" aria-label="Site">
+<a class="wb-mark" href="../../index.html" aria-label="See How It Works, home"><span>See How</span><span>It Works</span></a>
+<details class="wb-pages" open data-wb-pages>
+<summary>System Design pages</summary>
+<nav aria-label="System Design pages">
+<h2 class="wb-track">HLD</h2>
+<a class="wb-road" href="index.html">HLD roadmap</a>
+<details class="wb-g"><summary>Week 1: Networking</summary><ul>
+<li><a href="client-server-dns.html"><span class="t">Client-server &amp; DNS</span><span class="n">H1</span></a></li>
+<li><a href="http.html"><span class="t">HTTP</span><span class="n">H2</span></a></li>
+<li><a href="tcp-udp.html"><span class="t">TCP &amp; UDP</span><span class="n">H3</span></a></li>
+<li><a href="https-tls.html"><span class="t">HTTPS &amp; TLS</span><span class="n">H4</span></a></li>
+<li><a href="latency-throughput.html"><span class="t">Latency &amp; throughput</span><span class="n">H5</span></a></li>
+<li><a href="availability-slos.html"><span class="t">Availability, SLOs &amp; recovery</span><span class="n">H6</span></a></li>
+<li><a href="week-1-review.html"><span class="t">Review: journey of a request</span><span class="n">H7</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Week 2: Scaling</summary><ul>
+<li><a href="scaling.html"><span class="t">Vertical vs horizontal scaling</span><span class="n">H8</span></a></li>
+<li><a href="stateless.html"><span class="t">Stateless applications</span><span class="n">H9</span></a></li>
+<li><a href="proxy-lb-gateway.html"><span class="t">Reverse proxy, API gateway &amp; load balancers</span><span class="n">H10–12</span></a></li>
+<li><a href="load-balancing-algorithms.html"><span class="t">Load-balancing algorithms</span><span class="n">H13</span></a></li>
+<li><a href="scale-web-app.html"><span class="t">Design: scale a web app to millions</span><span class="n">H14</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Week 3: Caching</summary><ul>
+<li><a href="caching-overview.html"><span class="t">Why caching exists</span><span class="n">H15</span></a></li>
+<li><a href="cache-read-strategies.html"><span class="t">Read strategies</span><span class="n">H16</span></a></li>
+<li><a href="cache-write-strategies.html"><span class="t">Write strategies &amp; invalidation</span><span class="n">H17</span></a></li>
+<li><a href="cache-invalidation-scopes.html"><span class="t">Cache invalidation across servers &amp; services</span><span class="n">H17</span></a></li>
+<li><a href="cache-eviction.html"><span class="t">Eviction policies</span><span class="n">H18</span></a></li>
+<li><a href="distributed-caching.html"><span class="t">Distributed caching</span><span class="n">H19</span></a></li>
+<li><a href="redis-cluster-explained.html"><span class="t">Redis from zero: keys, nodes, slots, replicas</span><span class="n">H19</span></a></li>
+<li><a href="redis-hash-slots.html"><span class="t">How a key becomes a hash slot (CRC16)</span><span class="n">H19</span></a></li>
+<li><a href="cache-failure-modes.html"><span class="t">Caching failure modes</span><span class="n">H20</span></a></li>
+<li><a href="cdn-http-caching.html"><span class="t">CDN &amp; HTTP caching</span><span class="n">H21</span></a></li>
+<li><a href="caching-in-practice.html"><span class="t">Caching in practice: the interview playbook</span></a></li>
+<li><a href="caching-patterns-atlas.html"><span class="t">All caching patterns at a glance</span></a></li>
+</ul></details>
+<details class="wb-g" open><summary>Week 4: Estimation &amp; interview method</summary><ul>
+<li><a href="numbers-to-know.html"><span class="t">Numbers to know</span><span class="n">H22</span></a></li>
+<li><a href="traffic-storage.html" aria-current="page"><span class="t">Traffic &amp; storage estimation</span><span class="n">H23</span></a></li>
+</ul></details>
+<h2 class="wb-track">LLD</h2>
+<a class="wb-road" href="../lld/index.html">LLD roadmap</a>
+<details class="wb-g"><summary>Phase 1: Foundations</summary><ul>
+<li><a href="../lld/oop-pillars.html"><span class="t">OOP pillars in C#</span><span class="n">L1</span></a></li>
+<li><a href="../lld/relationships.html"><span class="t">Class relationships</span><span class="n">L2</span></a></li>
+<li><a href="../lld/uml.html"><span class="t">UML: class &amp; sequence diagrams</span><span class="n">L3</span></a></li>
+<li><a href="../lld/design-principles.html"><span class="t">Design principles: DRY, KISS, YAGNI &amp; more</span><span class="n">L4</span></a></li>
+<li><a href="../lld/interview-method.html"><span class="t">The LLD interview method</span><span class="n">L5</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 2: SOLID</summary><ul>
+<li><a href="../lld/solid.html"><span class="t">SOLID overview</span><span class="n">L6</span></a></li>
+<li><a href="../lld/solid-srp.html"><span class="t">S: Single responsibility</span><span class="n">L7</span></a></li>
+<li><a href="../lld/solid-ocp.html"><span class="t">O: Open-closed</span><span class="n">L8</span></a></li>
+<li><a href="../lld/solid-lsp.html"><span class="t">L: Liskov substitution</span><span class="n">L9</span></a></li>
+<li><a href="../lld/solid-isp.html"><span class="t">I: Interface segregation</span><span class="n">L10</span></a></li>
+<li><a href="../lld/solid-dip.html"><span class="t">D: Dependency inversion</span><span class="n">L11</span></a></li>
+</ul></details>
+<details class="wb-g"><summary>Phase 3: Creational patterns</summary><ul>
+<li><a href="../lld/singleton.html"><span class="t">Singleton</span><span class="n">L12</span></a></li>
+<li><a href="../lld/factory-method.html"><span class="t">Simple factory &amp; factory method</span><span class="n">L13</span></a></li>
+<li><a href="../lld/abstract-factory.html"><span class="t">Abstract factory</span><span class="n">L14</span></a></li>
+<li><a href="../lld/builder.html"><span class="t">Builder</span><span class="n">L15</span></a></li>
+<li><a href="../lld/prototype.html"><span class="t">Prototype</span><span class="n">L16</span></a></li>
+</ul></details>
+</nav></details>
+<nav class="wb-subjects" aria-label="Subjects"><h2>Subjects</h2><ul>
+<li><a href="../index.html" aria-current="true">System Design<span class="n">42</span></a></li>
+<li><a href="../../aws-cloud-practitioner/index.html">AWS<span class="n">100</span></a></li>
+<li><a href="../../python-fundamentals/index.html">Python<span class="n">20</span></a></li>
+<li><a href="../../angular/index.html">Angular<span class="n">15</span></a></li>
+<li><a href="../../ai/index.html">AI<span class="n">28</span></a></li></ul></nav>
+</aside>
+<!-- shell:end -->
+<div class="wrap explainer">
+  <div class="topbar">
+    <a class="wordmark" href="../../index.html" aria-label="See How It Works, home"><span>See How</span><span>It Works</span></a>
+<a class="back" href="index.html">HLD roadmap</a>
+    <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch theme"></button>
+  </div>
+
+  <header>
+    <p class="crumbs">Week 4 / H23 / Estimation & interview method</p>
+    <h1>Traffic & Storage Estimation</h1>
+    <ul class="lede">
+      <li>Estimates decide the <b>shape</b> of a design: one database or many, cache or not, where files live.</li>
+      <li>Traffic is a pipeline: <b>MAU → DAU → actions per day → average QPS → peak QPS</b>, with reads and writes counted separately.</li>
+      <li>Storage is a product: <b>new records/day × record size × days × years × copies</b>, plus index overhead.</li>
+      <li>Files (photos, PDFs, video) usually dwarf the rows: they go to <b>object storage</b>, not the database.</li>
+      <li>Interviewers grade the <b>process</b>: stated assumptions, labelled units, round numbers and a conclusion.</li>
+    </ul>
+  </header>
+
+  <nav id="series"></nav>
+  <nav id="pageNav"></nav>
+
+  <section id="learn" data-nav="Learn">
+    <h2 class="sec-h"><span class="sec-n">1</span>Learn: estimate a clinic booking app, step by step</h2>
+    <p class="sec-sub">A national app where patients find doctors and book appointments. The top row is traffic; the bottom row is storage. Every number comes from the one before it. (Illustrative assumptions; <a href="numbers-to-know.html">H22</a> has the constants.)</p>
+    <div class="story" id="story"></div>
+  </section>
+
+  <section id="compare" data-nav="Compare">
+    <h2 class="sec-h"><span class="sec-n">2</span>Compare: shapes of traffic</h2>
+    <h3 class="sec-h3">Read:write ratios and what they imply</h3>
+    <div class="card scroll"><table>
+      <thead><tr><th>System</th><th>Reads : writes</th><th>Design consequence</th></tr></thead>
+      <tbody>
+        <tr><td>Social feed, news, product catalogue</td><td class="mono">100 : 1 or more</td><td>Cache heavily, read replicas, CDN</td></tr>
+        <tr><td>URL shortener, Pastebin</td><td class="mono">~100 : 1</td><td>Cache the hot keys; writes are tiny</td></tr>
+        <tr><td>Booking, e-commerce orders</td><td class="mono">~10 : 1</td><td>Cache reads; protect the write path (locks, idempotency)</td></tr>
+        <tr><td>Chat messages</td><td class="mono">~1 : 1</td><td>Write-optimised storage; fan out on write</td></tr>
+        <tr><td>Logs, metrics, IoT telemetry</td><td class="mono">1 : 10 or more</td><td>Append-only stores, batching, partitions by time</td></tr>
+      </tbody></table></div>
+    <h3 class="sec-h3">Peak factors</h3>
+    <div class="cards">
+      <div class="card"><h3>2–3× · most consumer apps</h3><p>Users spread across a day and several time zones. A safe default when the interviewer gives nothing.</p></div>
+      <div class="card"><h3>5–10× · strong daily rhythm</h3><p>One time zone, one busy window: clinic mornings, lunch and dinner for food delivery, market open for trading.</p></div>
+      <div class="card"><h3>10–100× · events</h3><p>Flash sales, ticket launches, live matches: everyone arrives in the same minute. Queue, rate-limit, pre-scale.</p></div>
+    </div>
+    <div class="note"><p><b>QPS, RPS, TPS:</b> interviews use them loosely. Say which tier you mean: one API request (RPS at the load balancer) can make several database queries (QPS at the database) inside one transaction (TPS).</p></div>
+  </section>
+
+  <section id="try" data-nav="Try it">
+    <h2 class="sec-h"><span class="sec-n">3</span>Try it: run your own estimates</h2>
+    <div class="sub-block" aria-labelledby="estH">
+      <h3 class="stage-title sub" id="estH">1. The estimator</h3>
+      <div class="stage-kind">Pick a preset, then change one assumption at a time and watch which numbers move</div>
+      <div class="ts-presets" id="presets" role="group" aria-label="Presets"></div>
+      <p class="ts-group">Traffic</p>
+      <div class="ranges">
+        <div class="range"><label for="eDau">Daily active users <output id="eDauOut"></output></label><input type="range" id="eDau" min="4" max="9" step="0.1" value="6.3"></div>
+        <div class="range"><label for="eR">Reads per user per day <output id="eROut"></output></label><input type="range" id="eR" min="0" max="2.5" step="0.1" value="1"></div>
+        <div class="range"><label for="eW">Writes per user per day <output id="eWOut"></output></label><input type="range" id="eW" min="-1" max="1.7" step="0.1" value="0"></div>
+        <div class="range"><label for="eP">Peak factor <output id="ePOut"></output></label><input type="range" id="eP" min="1" max="20" step="0.5" value="3"></div>
+      </div>
+      <p class="ts-group">Storage</p>
+      <div class="ranges">
+        <div class="range"><label for="eS">Size of one written record <output id="eSOut"></output></label><input type="range" id="eS" min="2" max="4.3" step="0.1" value="2.7"></div>
+        <div class="range"><label for="eY">Retention <output id="eYOut"></output></label><input type="range" id="eY" min="1" max="10" step="1" value="5"></div>
+        <div class="range"><label for="eC">Database copies (primary + replicas) <output id="eCOut"></output></label><input type="range" id="eC" min="1" max="5" step="1" value="3"></div>
+        <div class="range"><label for="eI">Index overhead <output id="eIOut"></output></label><input type="range" id="eI" min="0" max="100" step="5" value="30"></div>
+        <div class="range"><label for="eF">Writes that attach a file <output id="eFOut"></output></label><input type="range" id="eF" min="0" max="100" step="1" value="10"></div>
+        <div class="range"><label for="eFs">File size <output id="eFsOut"></output></label><input type="range" id="eFs" min="4" max="8" step="0.1" value="6"></div>
+      </div>
+      <div class="kpis">
+        <div class="kpi"><b id="kR">…</b><span>Average reads/s</span></div>
+        <div class="kpi"><b id="kW">…</b><span>Average writes/s</span></div>
+        <div class="kpi accent"><b id="kPR">…</b><span>Peak reads/s</span></div>
+        <div class="kpi accent"><b id="kPW">…</b><span>Peak writes/s</span></div>
+        <div class="kpi"><b id="kRW">…</b><span>Reads : writes</span></div>
+        <div class="kpi"><b id="kDay">…</b><span>New database data / day</span></div>
+        <div class="kpi"><b id="kDb">…</b><span>Database disk, all copies</span></div>
+        <div class="kpi bad"><b id="kFiles">…</b><span>Files over the retention</span></div>
+      </div>
+      <div class="ts-formula" id="formula" aria-live="polite"></div>
+      <ul class="ts-verdict" id="verdict"></ul>
+    </div>
+
+    <div class="sub-block" aria-labelledby="dayH">
+      <h3 class="stage-title sub" id="dayH">2. Where does "peak" come from?</h3>
+      <div class="stage-kind">One day of traffic in 15-minute buckets · same total requests, different shapes</div>
+      <div class="seg" id="shape" role="group" aria-label="Traffic shape"><button type="button" data-v="flat" aria-pressed="false">Global, spread out</button><button type="button" data-v="clinic" aria-pressed="true">Clinic mornings</button><button type="button" data-v="food" aria-pressed="false">Lunch & dinner</button><button type="button" data-v="sale" aria-pressed="false">Ticket sale at 10:00</button></div>
+      <div class="scroll"><svg class="diagram" id="daySvg" viewBox="0 0 760 240" role="img" aria-label="Bar chart of requests per 15 minutes over one day, with the daily average and the peak marked"></svg></div>
+      <div class="kpis">
+        <div class="kpi"><b id="dAvg">…</b><span>Average requests/s</span></div>
+        <div class="kpi bad"><b id="dPeak">…</b><span>Busiest 15 minutes</span></div>
+        <div class="kpi accent"><b id="dF">…</b><span>Peak factor</span></div>
+      </div>
+      <p class="hint" id="dayHint"></p>
+    </div>
+  </section>
+
+  <section id="revise" data-nav="Revise">
+    <h2 class="sec-h"><span class="sec-n">4</span>Revise in two minutes</h2>
+    <h3 class="sec-h3">Cheat-sheet</h3>
+    <ul class="cheat">
+      <li><span class="if">Given monthly users</span><span class="arrow">→</span><span class="then">Convert to DAU first (often 20–50%)</span></li>
+      <li><span class="if">Requests per day</span><span class="arrow">→</span><span class="then">÷ 10⁵ = per second; then × peak factor</span></li>
+      <li><span class="if">One QPS number</span><span class="arrow">→</span><span class="then">Split it: reads/s and writes/s, they scale differently</span></li>
+      <li><span class="if">Read-heavy (≥ 10:1)</span><span class="arrow">→</span><span class="then">Cache, read replicas, CDN</span></li>
+      <li><span class="if">Write-heavy or spiky</span><span class="arrow">→</span><span class="then">Queue, batch, partition; size for peak writes</span></li>
+      <li><span class="if">Storage</span><span class="arrow">→</span><span class="then">records/day × size × 365 × years × copies × (1 + index)</span></li>
+      <li><span class="if">Photos, PDFs, video</span><span class="arrow">→</span><span class="then">Object storage + a key in the row</span></li>
+      <li><span class="if">Data per copy in single-digit TB, writes in the hundreds/s</span><span class="arrow">→</span><span class="then">One primary is enough: say so and move on</span></li>
+    </ul>
+    <h3 class="sec-h3">Shortcuts</h3>
+    <div class="cards">
+      <div class="card"><h3>Time</h3><ul><li>1 day ≈ 10⁵ s</li><li>1 M/day ≈ 12/s · 1 B/day ≈ 12k/s</li><li>Round per-second figures <b>up</b>: 10⁵ is 16% more than 86,400</li></ul></div>
+      <div class="card"><h3>Size</h3><ul><li>1 KB × 1 M = 1 GB</li><li>1 KB × 1 B = 1 TB · 1 MB × 1 M = 1 TB</li><li>1 GB/day ≈ 365 GB/year ≈ 1.8 TB in 5 years</li></ul></div>
+      <div class="card"><h3>Say it like this</h3><ul><li>"I'll assume…" and write it in a corner</li><li>Label every unit (KB or MB? per day or per second?)</li><li>End with the conclusion the numbers support</li></ul></div>
+    </div>
+    <div class="notes" style="margin-top:14px">
+      <div class="note"><p><b>A classic worked example</b> (Alex Xu's Twitter-style estimate): 300 M monthly users, half daily → 150 M DAU; 2 posts each → ~3,500 writes/s on average, ~7,000 at peak; 10% carry 1 MB of media → ~30 TB a day, ~55 PB over 5 years.</p></div>
+      <div class="note"><p><b>Keep it short.</b> Spend 3–5 minutes. Estimate the numbers that change the design (peak writes, data size, file volume) and skip the rest.</p></div>
+    </div>
+  </section>
+
+  <section id="test" data-nav="Test">
+    <h2 class="sec-h"><span class="sec-n">5</span>Test yourself</h2>
+    <h3 class="sec-h3">Spot the mistake in each estimate</h3>
+    <div id="drill"></div>
+    <h3 class="sec-h3">Do the maths out loud</h3>
+    <p class="sub">Answer before you open each card.</p>
+    <div class="quiz">
+      <details><summary>5 M DAU, 20 reads and 2 writes each per day, peak 3×. Peak reads/s and writes/s?<span class="go">Show answer</span></summary>
+        <div class="ans"><p>Reads: 100 M/day ÷ 10⁵ = 1,000/s → <b>~3,000/s</b> at peak. Writes: 10 M/day → 100/s → <b>~300/s</b> at peak (a little more with 86,400).</p></div></details>
+      <details><summary>50 M new rows a day, 1 KB each, kept 3 years, 3 copies. How much disk?<span class="go">Show answer</span></summary>
+        <div class="ans"><p>50 GB/day → ~18 TB/year → ~55 TB raw → <b>~165 TB</b> across 3 copies, more with indexes. That is past one comfortable primary: partition by time or by tenant.</p></div></details>
+      <details><summary>Why does a ticketing site need a higher peak factor than a clinic app with the same daily total?<span class="go">Show answer</span></summary>
+        <div class="ans"><p>Everyone arrives in the <b>same minute</b> the sale opens, so the busiest minute can be 10–100× the daily average. Clinics spread bookings over a morning.</p></div></details>
+      <details><summary>A design stores 2 MB scanned reports in the appointments table. What's wrong?<span class="go">Show answer</span></summary>
+        <div class="ans"><p>Files bloat the database, its backups and its replicas. Put them in <b>object storage</b> (S3) and keep only the key, size and type in the row.</p></div></details>
+      <details><summary>The interviewer says "10 million monthly users". What's your first step?<span class="go">Show answer</span></summary>
+        <div class="ans"><p>Convert to <b>daily</b> users with a stated ratio ("assume 30% daily, so ~3 M DAU"), then per-user actions. Using MAU directly overstates load 2–5×.</p></div></details>
+      <details><summary>Your estimate says 70 writes/s at peak and 2.4 TB per copy. What do you conclude?<span class="go">Show answer</span></summary>
+        <div class="ans"><p><b>One relational primary is enough</b>, with replicas for availability and reads. No sharding; spend the interview time on the hard parts instead.</p></div></details>
+    </div>
+  </section>
+
+  <nav id="prevnext"></nav>
+
+  <footer>Sources: ByteByteGo (Alex Xu), "Back-of-the-envelope estimation"; Educative, "Grokking the System Design Interview: examples of resource estimation"; System Design Primer; Hello Interview delivery framework; study notes "Day 23 — Traffic & Storage Estimation". All example numbers are illustrative assumptions.</footer>
+</div>
+
+<script>
+(function () {
+  const K = Kit, $ = K.$;
+  const fmtN = v => v >= 1e9 ? +(v / 1e9).toPrecision(2) + ' B' : v >= 1e6 ? +(v / 1e6).toPrecision(2) + ' M' : v >= 1e4 ? K.fmt(Math.round(v / 1e3)) + 'k' : v >= 100 ? K.fmt(Math.round(v)) : v >= 10 ? v.toFixed(0) : v >= 1 ? v.toFixed(1) : v.toFixed(2);
+  const fmtB = b => { const U = [[1e15, 'PB'], [1e12, 'TB'], [1e9, 'GB'], [1e6, 'MB'], [1e3, 'KB']]; for (const [d, u] of U) if (b >= d * 0.9995) return +(b / d).toPrecision(2) + ' ' + u; return Math.round(b) + ' B'; };
+
+  /* ================= Walkthrough ================= */
+  const SHOW = {
+    mau: 0, dau: 0, rd: 1, wd: 1, rs: 2, ws: 2, pr: 3, pw: 3,
+    day: 5, yrs: 6, idx: 6, cp: 6, files: 7, s3: 7
+  };
+  const WIRES = [['mau', 'dau', 0], ['dau', 'rd', 1], ['dau', 'wd', 1], ['rd', 'rs', 2], ['wd', 'ws', 2], ['rs', 'pr', 3], ['ws', 'pw', 3],
+    ['wd', 'day', 5], ['day', 'yrs', 6], ['yrs', 'idx', 6], ['idx', 'cp', 6], ['wd', 'files', 7], ['files', 's3', 7]];
+  const BADGE = {
+    mau: [0, '6 M monthly'], dau: [0, '2 M daily'], rd: [1, '20 M / day'], wd: [1, '2 M / day'],
+    rs: [2, '≈ 200 / s'], ws: [2, '≈ 20 / s'], pr: [3, '≈ 700 / s'], pw: [3, '≈ 70 / s'],
+    day: [5, '1 GB / day'], yrs: [6, '1.8 TB'], idx: [6, '2.4 TB'], cp: [6, '≈ 7 TB'], files: [7, '200 GB / day'], s3: [7, '≈ 365 TB']
+  };
+  let cap;
+  function draw(m, n) {
+    Object.entries(SHOW).forEach(([id, s]) => m.state(id, s > n ? 'hide' : ''));
+    WIRES.forEach(([a, b, s]) => m.link(a, b, s > n ? 'hide' : ''));
+    Object.entries(BADGE).forEach(([id, [s, t]]) => { if (s <= n) m.badge(id, t, s === n ? 'yellow' : 'teal'); });
+  }
+  let cur = 0;
+  function step(m, n, ids, text) { cur = n; draw(m, n); if (ids) { Object.keys(SHOW).forEach(id => { if (SHOW[id] <= n) m.state(id, ids.includes(id) ? 'on' : 'dim'); }); } cap.textContent = text || ''; }
+  SD.story('story', {
+    vb: [480, 270], tone: 'teal', alt: 'Estimation pipeline: monthly users to daily users, reads and writes per day, per second and at peak; then storage per day, over five years, with indexes and copies, and files in object storage',
+    build(m) {
+      m.label(34, 14, 'TRAFFIC', 'at-small');
+      m.box('mau', 46, 64, 'MAU', { icon: 'users', w: 72 });
+      m.box('dau', 128, 64, 'DAU', { icon: 'users', w: 66 });
+      m.box('rd', 214, 32, 'reads/day', { w: 84 });
+      m.box('wd', 214, 98, 'writes/day', { w: 84 });
+      m.box('rs', 316, 32, 'reads/s', { w: 76 });
+      m.box('ws', 316, 98, 'writes/s', { w: 76 });
+      m.box('pr', 418, 32, 'peak', { icon: 'chart', w: 76 });
+      m.box('pw', 418, 98, 'peak', { icon: 'chart', w: 76 });
+      m.label(36, 150, 'STORAGE', 'at-small');
+      m.box('day', 70, 196, '× 0.5 KB', { icon: 'db', w: 86 });
+      m.box('yrs', 170, 196, '× 365 × 5', { w: 84 });
+      m.box('idx', 268, 196, '× 1.3 index', { w: 90 });
+      m.box('cp', 372, 196, '× 3 copies', { icon: 'layers', w: 92 });
+      m.box('files', 214, 248, '10% × 1 MB', { icon: 'doc', w: 96 });
+      m.box('s3', 352, 248, 'object storage', { icon: 'bucket', w: 116 });
+      WIRES.forEach(([a, b]) => m.wire(a, b, a === 'wd' && b === 'day' ? { via: [[214, 150], [70, 150]] } : {}));
+      cap = m.label(340, 142, '', 'at-strong');
+    },
+    steps: [
+      { title: 'Start from stated assumptions', text: ['Say them out loud and write them in a corner: 6 million monthly users, about 2 million of them active on a given day.', 'If the interviewer gives monthly users, convert to daily first; using MAU directly overstates the load.'], tip: 'Ask, or assume and say so: "I\'ll assume about a third of monthly users are active daily."',
+        set(m) { step(m, 0, ['mau', 'dau']); } , async play(m, r) { step(m, 0, ['mau', 'dau']); await m.send(['mau', 'dau'], { run: r, label: '× ⅓' }); } },
+      { title: 'Actions per user per day', text: ['Each active patient makes about 10 reads (search doctors, view free slots, view bookings) and 1 write (book, cancel, reschedule).', 'That gives 20 million reads and 2 million writes a day.', 'Keep reads and writes separate from here on: they scale differently.'],
+        set(m) { step(m, 1, ['rd', 'wd']); }, async play(m, r) { step(m, 1, ['dau', 'rd', 'wd']); await m.send(['dau', 'rd'], { run: r, label: '× 10' }); await m.send(['dau', 'wd'], { run: r, label: '× 1' }); } },
+      { title: 'Per day → per second', text: ['Divide by 86,400, or by 10⁵ to keep it mental.', '20 M ÷ 10⁵ ≈ 200 reads/s; 2 M ÷ 10⁵ ≈ 20 writes/s.', 'The exact figures are 231 and 23: the shortcut is about 14% low, so round up.'],
+        set(m) { step(m, 2, ['rs', 'ws']); }, async play(m, r) { step(m, 2, ['rd', 'wd', 'rs', 'ws']); await m.send(['rd', 'rs'], { run: r, label: '÷ 10⁵' }); await m.send(['wd', 'ws'], { run: r, label: '÷ 10⁵' }); } },
+      { title: 'Size for the peak, not the average', text: ['Bookings bunch up in the morning rush, so assume a peak factor of 3.', 'Peak ≈ 700 reads/s and ≈ 70 writes/s (from the exact averages).', 'Servers, connection pools and the database are sized for these numbers.'], tip: 'Name the factor and why: "patients book between 9 and 11, so I\'ll use 3×."',
+        set(m) { step(m, 3, ['pr', 'pw']); }, async play(m, r) { step(m, 3, ['rs', 'ws', 'pr', 'pw']); await m.send(['rs', 'pr'], { run: r, label: '× 3' }); await m.send(['ws', 'pw'], { run: r, label: '× 3' }); } },
+      { title: 'Read the ratio: 10 reads for every write', text: ['A 10:1 read:write ratio says: make reads cheap and protect the write path.', 'Cache doctor lists and free slots; add read replicas; make booking safe against double booking.', '700 reads/s is light work for one well-indexed database; the cache keeps it quiet.'],
+        set(m) { step(m, 3, ['pr', 'pw', 'rs', 'ws']); cap.textContent = 'reads : writes ≈ 10 : 1'; } },
+      { title: 'Storage starts with the writes', text: ['Only writes create data. Each booking row is about 0.5 KB (ids, timestamps, status, a short note).', '2 M writes × 0.5 KB = 1 GB of new rows a day.'], tip: 'Add up the fields to justify the record size: 3 ids × 8–16 B, 2 timestamps × 8 B, a status, ~300 B of text.',
+        set(m) { step(m, 5, ['wd', 'day']); }, async play(m, r) { step(m, 5, ['wd', 'day']); await m.send(['wd', 'day'], { run: r, label: '× 0.5 KB' }); } },
+      { title: 'Retention, indexes and copies', text: ['Medical records are kept for years: 1 GB × 365 × 5 ≈ 1.8 TB of rows.', 'Indexes add about 30%: ≈ 2.4 TB on each copy.', 'A primary and two replicas means ≈ 7 TB of disk in total.'], tip: 'Forgetting retention, copies or indexes is the most common reason storage estimates come out 3–10× too small.',
+        set(m) { step(m, 6, ['day', 'yrs', 'idx', 'cp']); }, async play(m, r) { step(m, 6, ['day', 'yrs', 'idx', 'cp']); await m.send(['day', 'yrs', 'idx', 'cp'], { run: r, label: 'grow' }); } },
+      { title: 'Files: the part that really grows', text: ['10% of bookings attach a ~1 MB lab report: 200 GB a day, ~365 TB over 5 years.', 'That is 50 times the database. It belongs in object storage (S3), with only the key in the row.'],
+        set(m) { step(m, 7, ['files', 's3']); }, async play(m, r) { step(m, 7, ['wd', 'files', 's3']); await m.send(['wd', 'files', 's3'], { run: r, label: 'upload' }); } },
+      { title: 'Say the conclusion', text: ['~70 writes/s and ~2.4 TB per copy: one relational primary with replicas, no sharding.', 'A cache for the 10:1 reads; object storage for the files.', 'Two or three minutes of maths, and the design follows from it.'],
+        set(m) { step(m, 7, ['pw', 'cp', 's3', 'pr']); cap.textContent = 'one primary + replicas · cache · S3'; } }
+    ]
+  });
+
+  /* ================= Estimator ================= */
+  const P = {
+    'Clinic app': { eDau: 6.3, eR: 1, eW: 0, eP: 3, eS: 2.7, eY: 5, eC: 3, eI: 30, eF: 10, eFs: 6 },
+    'Twitter-style feed': { eDau: 8.18, eR: 2, eW: 0.3, eP: 2, eS: 3, eY: 5, eC: 3, eI: 30, eF: 10, eFs: 6 },
+    'Chat app': { eDau: 7.7, eR: 1.6, eW: 1.6, eP: 3, eS: 2.3, eY: 2, eC: 3, eI: 20, eF: 2, eFs: 5.5 },
+    'URL shortener': { eDau: 7, eR: 1, eW: -1, eP: 3, eS: 2.7, eY: 5, eC: 3, eI: 30, eF: 0, eFs: 4 }
+  };
+  const ids = ['eDau', 'eR', 'eW', 'eP', 'eS', 'eY', 'eC', 'eI', 'eF', 'eFs'];
+  $('presets').innerHTML = Object.keys(P).map((n, i) => `<button type="button" class="chip-btn" data-p="${n}" aria-pressed="${i === 0}">${n}</button>`).join('');
+  $('presets').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    $('presets').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    const p = P[b.dataset.p]; ids.forEach(id => { $(id).value = p[id]; }); est();
+  });
+  function est() {
+    const dau = Math.pow(10, +$('eDau').value), r = Math.round(Math.pow(10, +$('eR').value) * 10) / 10, w = Math.round(Math.pow(10, +$('eW').value) * 10) / 10;
+    const pf = +$('eP').value, size = Math.round(Math.pow(10, +$('eS').value) / 10) * 10, yrs = +$('eY').value, cp = +$('eC').value, ix = +$('eI').value / 100;
+    const fp = +$('eF').value / 100, fs = Math.pow(10, +$('eFs').value);
+    $('eDauOut').textContent = fmtN(dau); $('eROut').textContent = r; $('eWOut').textContent = w; $('ePOut').textContent = pf + '×';
+    $('eSOut').textContent = fmtB(size); $('eYOut').textContent = yrs + (yrs === 1 ? ' year' : ' years'); $('eCOut').textContent = cp; $('eIOut').textContent = Math.round(ix * 100) + '%';
+    $('eFOut').textContent = Math.round(fp * 100) + '%'; $('eFsOut').textContent = fmtB(fs);
+    const rd = dau * r, wd = dau * w, rs = rd / 86400, ws = wd / 86400, prs = rs * pf, pws = ws * pf;
+    const day = wd * size, raw = day * 365 * yrs, perCopy = raw * (1 + ix), disk = perCopy * cp, files = wd * fp * fs * 365 * yrs;
+    $('kR').textContent = fmtN(rs); $('kW').textContent = fmtN(ws); $('kPR').textContent = fmtN(prs); $('kPW').textContent = fmtN(pws);
+    $('kRW').textContent = ws > 0 ? (rs / ws >= 1 ? Math.round(rs / ws) + ' : 1' : '1 : ' + Math.round(ws / rs)) : '—';
+    $('kDay').textContent = fmtB(day); $('kDb').textContent = fmtB(disk); $('kFiles').textContent = files ? fmtB(files) : 'none';
+    $('formula').innerHTML = [
+      `<b>reads/s</b> = ${fmtN(dau)} × ${r} ÷ 86,400 = <span class="r">${fmtN(rs)}</span> &nbsp;(shortcut ÷ 10⁵: ${fmtN(rd / 1e5)}) → × ${pf} = <span class="r">${fmtN(prs)}</span> at peak`,
+      `<b>writes/s</b> = ${fmtN(dau)} × ${w} ÷ 86,400 = <span class="r">${fmtN(ws)}</span> → × ${pf} = <span class="r">${fmtN(pws)}</span> at peak`,
+      `<b>database</b> = ${fmtN(wd)} writes/day × ${fmtB(size)} = ${fmtB(day)}/day × 365 × ${yrs} = ${fmtB(raw)} × ${(1 + ix).toFixed(2)} index = <span class="r">${fmtB(perCopy)} per copy</span> × ${cp} = ${fmtB(disk)}`,
+      `<b>files</b> = ${fmtN(wd)} × ${Math.round(fp * 100)}% × ${fmtB(fs)} × 365 × ${yrs} = <span class="r">${files ? fmtB(files) : '0'}</span>`
+    ].map(t => `<p>${t}</p>`).join('');
+    const v = [];
+    if (pws > 10000) v.push(['warn', `<b>${fmtN(pws)} writes/s at peak</b> is beyond a comfortable single primary: queue and batch writes, or partition (shard) the data.`]);
+    else if (pws > 2000) v.push(['warn', `<b>${fmtN(pws)} writes/s at peak</b> is heavy for one primary: batch writes, use a write-optimised store, or plan partitions.`]);
+    else v.push(['', `<b>${fmtN(pws)} writes/s at peak</b>: one relational primary handles this.`]);
+    if (perCopy > 10e12) v.push(['warn', `<b>${fmtB(perCopy)} per copy</b>: past one comfortable database. Partition by time, tenant or key; archive cold data.`]);
+    else v.push(['', `<b>${fmtB(perCopy)} per copy</b>: fits on one well-sized database server.`]);
+    if (prs > 20000) v.push(['warn', `<b>${fmtN(prs)} reads/s at peak</b>: cache in front (Redis), read replicas, CDN for anything public.`]);
+    else if (rs > 5 * ws && prs > 500) v.push(['', `Read-heavy (${$('kRW').textContent}): a cache and a read replica keep the primary quiet.`]);
+    if (files > 1e12) v.push(['warn', `<b>${fmtB(files)} of files</b>: object storage (S3) with presigned uploads; keep only keys in the database.`]);
+    $('verdict').innerHTML = v.map(([c, t]) => `<li class="${c}">${t}</li>`).join('');
+  }
+  ids.forEach(id => $(id).addEventListener('input', () => { $('presets').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', 'false')); est(); }));
+  est();
+
+  /* ================= Daily traffic curve ================= */
+  const dsv = $('daySvg'), TOTAL = 20e6, B = 96;
+  const gauss = (x, mu, sd) => Math.exp(-0.5 * Math.pow((x - mu) / sd, 2));
+  const SHAPES = {
+    flat: h => 1 + 0.35 * Math.sin((h - 9) / 24 * 2 * Math.PI),
+    clinic: h => 0.08 + 1.6 * gauss(h, 9.75, 1.3) + 0.6 * gauss(h, 17, 1.8) + (h > 7 && h < 21 ? 0.25 : 0),
+    food: h => 0.06 + 1.5 * gauss(h, 13, 1.1) + 1.9 * gauss(h, 20.5, 1.3) + (h > 9 && h < 23 ? 0.15 : 0),
+    sale: h => 0.2 + (h > 7 && h < 23 ? 0.3 : 0) + 30 * gauss(h, 10.1, 0.12) + 2 * gauss(h, 11, 0.8)
+  };
+  const HINT = {
+    flat: 'Users across many time zones smooth the curve: a 2× peak factor is plenty.',
+    clinic: 'Everyone books before work: the morning bump is ~3–4× the daily average. That is the number to size for.',
+    food: 'Two daily rushes; the dinner one sets the capacity. Many quiet hours mean autoscaling saves real money.',
+    sale: 'The same daily total, but most of it lands in a few minutes: the peak factor jumps past 20×. Queues, rate limits and pre-scaling, not just more servers.'
+  };
+  function day(kind) {
+    const f = SHAPES[kind], raw = Array.from({ length: B }, (_, i) => Math.max(0.01, f(i / 4 + 0.125)));
+    const sum = raw.reduce((a, b) => a + b, 0), per = raw.map(v => v / sum * TOTAL / 900);
+    const avg = TOTAL / 86400, pk = Math.max(...per), mx = pk * 1.08;
+    dsv.textContent = '';
+    const X0 = 50, X1 = 740, Y0 = 200, YT = 20, bw = (X1 - X0) / B, y = v => Y0 - v / mx * (Y0 - YT);
+    K.el('line', { x1: X0, y1: Y0, x2: X1, y2: Y0, class: 'axis' }, dsv);
+    [0, 6, 12, 18, 24].forEach(hh => K.text(dsv, X0 + hh * 4 * bw, Y0 + 18, (hh < 10 ? '0' : '') + hh + ':00', 'mlabel muted'));
+    per.forEach((v, i) => K.el('rect', { x: X0 + i * bw + 0.5, y: y(v), width: bw - 1, height: Y0 - y(v), class: 'ts-bar' + (v === pk ? ' peak' : '') }, dsv));
+    K.el('line', { x1: X0, y1: y(avg), x2: X1, y2: y(avg), class: 'ts-avg' }, dsv);
+    const ta = K.text(dsv, X1, y(avg) - 6, 'average ' + Math.round(avg) + '/s', 'mlabel halo'); ta.style.textAnchor = 'end'; ta.style.fill = 'var(--cyan)';
+    K.el('line', { x1: X0, y1: y(pk), x2: X1, y2: y(pk), class: 'ts-pk' }, dsv);
+    const tp = K.text(dsv, X0 + 4, y(pk) - 6, 'peak ' + K.fmt(Math.round(pk)) + '/s', 'mlabel halo bad'); tp.style.textAnchor = 'start';
+    $('dAvg').textContent = Math.round(avg); $('dPeak').textContent = K.fmt(Math.round(pk)) + '/s'; $('dF').textContent = (pk / avg).toFixed(1) + '×';
+    $('dayHint').textContent = HINT[kind];
+  }
+  K.seg($('shape'), day); day('clinic');
+
+  /* ================= Drill + page wiring ================= */
+  const O = ['Used MAU as DAU', 'No peak factor', 'Forgot retention or copies', 'Bits vs bytes', 'Files in the database', 'Nothing wrong'];
+  SD.page({ track: 'hld', drill: { opts: O, items: [
+    { q: '"30 M monthly users × 20 requests ÷ 10⁵ = 6,000 requests/s, so we need 6,000 req/s of capacity."', a: O[0], why: 'Monthly users are not all active every day. Convert to DAU first (say 30% → 9 M), which gives ~1,800/s on average.' },
+    { q: '"2 M bookings a day ÷ 86,400 ≈ 23 writes/s, so the database needs to handle 23 writes/s."', a: O[1], why: 'That is the average. Bookings bunch into the morning: size for the peak (× 3 or more).' },
+    { q: '"1 GB of new rows a day, so the database will be 365 GB."', a: O[2], why: 'That is one year on one copy. Multiply by the retention (e.g. 5 years), add indexes, and multiply by replicas.' },
+    { q: '"Each response is 50 KB and we serve 2,000/s: that is 100 MB/s, so a 100 Mbps link is enough."', a: O[3], why: '100 MB/s is 800 Mbps. Network links are sold in bits: divide by 8 the other way.' },
+    { q: '"Each appointment row is 2 MB because it includes the scanned referral letter."', a: O[4], why: 'Keep files in object storage and store only the key; the row stays ~0.5 KB.' },
+    { q: '"5 M DAU × 2 writes = 10 M/day ÷ 10⁵ ≈ 100/s, × 3 for the morning peak ≈ 300 writes/s, rounding up a little because 10⁵ > 86,400."', a: O[5], why: 'DAU, per-second, peak factor and the rounding direction are all right.' },
+    { q: '"Chat app: 50 M messages a day at 200 B each is 10 GB/day, so ~3.6 TB a year on the primary."', a: O[2], why: 'Plus replicas (usually 3 copies) and indexes; over several years of history it is tens of TB.' }
+  ] } });
+})();
+</script>
+</body>
+</html>

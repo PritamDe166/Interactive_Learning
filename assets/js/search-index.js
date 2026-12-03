@@ -137,6 +137,14 @@ window.SEARCH_INDEX = [
 "w": "A load balancer has one job per request: pick a server . Static algorithms follow a fixed rule and never look at server health or load. Dynamic algorithms check live numbers (open connections, response time) before every pick. Real balancers often blend the two. 1 Learn: watch each algorithm route traffic The seven algorithms . Round Robin 2 Compare: the seven side by side Side by side Which one would you pick?"
 },
 {
+"t": "Numbers to Know",
+"s": "System Design",
+"k": "HLD",
+"h": "system-design/hld/numbers-to-know.html",
+"d": "H22: the latency ladder from nanoseconds to seconds, powers of two, data sizes, time constants and what one machine can do, with a human-scale translator, a powers-of-two explorer and a per-day to per-second converter.",
+"w": "Design decisions rest on sizes: does it fit in RAM, is one database enough, can we afford a cross-region call? You need orders of magnitude (powers of ten), not decimals. Round hard and say the rounding out loud. Time climbs a ×1,000 ladder : nanoseconds (memory), microseconds (SSD), milliseconds (network, disk), then seconds. Sizes climb in powers of two : 2¹⁰ ≈ a thousand, 2²⁰ ≈ a million, 2³⁰ ≈ a billion. Traffic maths runs on one constant: 1 day ≈ 10⁵ seconds , so 1 million requests a day is"
+},
+{
 "t": "Reverse Proxy, Load Balancer & API Gateway",
 "s": "System Design",
 "k": "HLD",
@@ -193,6 +201,14 @@ window.SEARCH_INDEX = [
 "w": "Both carry data between applications, with opposite trade-offs. TCP : connects first, then guarantees every byte arrives once and in order. UDP : just sends. No setup, no recovery, lower delay. Choose by asking: is a late packet still useful? 1 Learn: what TCP adds on top of UDP Same five packets, two protocols The three-way handshake · SYN · SYN-ACK · ACK 2 Compare: TCP vs UDP, and the HTTP versions on top Side by side HTTP versions and the transport underneath HTTP/1.1 · TCP HTTP/2 · TCP HTTP/"
 },
 {
+"t": "Traffic & Storage Estimation",
+"s": "System Design",
+"k": "HLD",
+"h": "system-design/hld/traffic-storage.html",
+"d": "H23: turn users into requests per second (average and peak), a read:write ratio and storage over years. A worked clinic-app pipeline, a live estimator with presets, a daily traffic curve and a spot-the-mistake drill.",
+"w": "Estimates decide the shape of a design: one database or many, cache or not, where files live. Traffic is a pipeline: MAU → DAU → actions per day → average QPS → peak QPS , with reads and writes counted separately. Storage is a product: new records/day × record size × days × years × copies , plus index overhead. Files (photos, PDFs, video) usually dwarf the rows: they go to object storage , not the database. Interviewers grade the process : stated assumptions, labelled units, round numbers and a "
+},
+{
 "t": "Week 1 Review: Journey of a Request",
 "s": "System Design",
 "k": "HLD",
@@ -239,6 +255,14 @@ window.SEARCH_INDEX = [
 "h": "system-design/lld/index.html",
 "d": "Low-level design (LLD): interactive explainers for object-oriented design, patterns and LLD problems.",
 "w": "System Design LLD No LLD topics yet"
+},
+{
+"t": "The LLD Interview Method",
+"s": "System Design",
+"k": "LLD",
+"h": "system-design/lld/interview-method.html",
+"d": "L5: an eight-step method for low-level design interviews, from requirements to working C# classes, worked on a clinic booking system: time budgets, finding entities, class diagram, core code, a double-booking race, and the classes-tables-endpoints answer.",
+"w": "A low-level design round turns a one-line prompt (\"design a parking lot\") into working, extensible classes , against the clock. Eight steps, in order: clarify → entities → relationships → class diagram → interfaces & enums → patterns that fit → core code → concurrency & edge cases . Find classes from the nouns that hold state or enforce rules; find methods from the verbs . Everything else is a field. Keep each rule with the data it protects, code the core flow first, then trace it and attack it "
 },
 {
 "t": "OOP Pillars in C#",

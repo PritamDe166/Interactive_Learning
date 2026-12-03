@@ -33,14 +33,18 @@
       ['cache-failure-modes.html', 'H20 Failures', 'Caching failure modes'],
       ['cdn-http-caching.html', 'H21 CDN & HTTP', 'CDN & HTTP caching'],
       ['caching-in-practice.html', 'Playbook', 'Caching in practice: the interview playbook'],
-      ['caching-patterns-atlas.html', 'All patterns', 'All caching patterns at a glance']] }
+      ['caching-patterns-atlas.html', 'All patterns', 'All caching patterns at a glance']] },
+    { g: 'Week 4 · Estimation & interview method', pages: [
+      ['numbers-to-know.html', 'H22 Numbers', 'Numbers to know'],
+      ['traffic-storage.html', 'H23 Traffic & storage', 'Traffic & storage estimation']] }
   ];
   const LLD = [
     { g: 'Phase 1 · Foundations', pages: [
       ['oop-pillars.html', 'L1 OOP', 'OOP pillars in C#'],
       ['relationships.html', 'L2 Relationships', 'Class relationships'],
       ['uml.html', 'L3 UML', 'UML: class & sequence diagrams'],
-      ['design-principles.html', 'L4 Principles', 'Design principles: DRY, KISS, YAGNI & more']] },
+      ['design-principles.html', 'L4 Principles', 'Design principles: DRY, KISS, YAGNI & more'],
+      ['interview-method.html', 'L5 Method', 'The LLD interview method']] },
     { g: 'Phase 2 · SOLID', pages: [
       ['solid.html', 'L6 Overview', 'SOLID overview'],
       ['solid-srp.html', 'L7 S', 'S · Single responsibility'],
