@@ -7,6 +7,9 @@ list, a Kit.story walkthrough drawn from the lesson's flow, "Try it yourself" (a
 hand-written fragments for AI1 and AI2, tools/ai_lessons/labs.py for the rest, then the build steps), done-when,
 cheat-sheet, quiz and footer. The roadmap in ai/index.html is regenerated between its markers.
 
+ai/agent-builder-playbook.html is hand-built (not a lesson); the builder links it from the sidebar and the
+roadmap, and refreshes only its sidebar.
+
 Optional per-lesson fragments in tools/ai_lessons/fragments/<id>.body.html, <id>.script.js
 and <id>.style.css are inserted into the page as they are.
 
@@ -157,7 +160,8 @@ def sidebar(lid, lessons, phases):
            '<summary>AI pages</summary>',
            '<nav aria-label="AI pages">',
            '<a class="wb-road" href="index.html"' + (' aria-current="page"' if lid is None else '') + '>AI roadmap</a>',
-           '<a class="wb-road" href="workshop.html"' + (' aria-current="page"' if lid == 'WORKSHOP' else '') + '>Agent workshop</a>']
+           '<a class="wb-road" href="workshop.html"' + (' aria-current="page"' if lid == 'WORKSHOP' else '') + '>Agent workshop</a>',
+           '<a class="wb-road" href="agent-builder-playbook.html"' + (' aria-current="page"' if lid == 'PLAYBOOK' else '') + '>Agent builder playbook</a>']
     for name, _, ids in phases:
         here = lid in ids
         out.append(f'<details class="wb-g"{" open" if here else ""}><summary>{html.escape(name.replace(" · ", ": "))}</summary><ul>')
@@ -752,6 +756,7 @@ def render_index(phases, lessons):
   <section class="howto" aria-label="How to use">
     <div class="box"><h4>One lesson, one format</h4><p>Every lesson opens with a walkthrough, then a try-it section, a build with a check after each step, a done-when list, a cheat-sheet and a quiz.</p></div>
     <div class="box"><h4>Build in order</h4><p>Each phase uses ideas from the one before, so go in order. The build steps mostly run offline; the few that need a model key say so.</p></div>
+    <div class="box"><h4>Design before you build</h4><p>The <a href="agent-builder-playbook.html">Agent builder playbook</a> takes a vague problem to an enterprise-ready agent in 12 steps, with a DESIGN.md worksheet and practice drills.</p></div>
     <div class="box"><h4>Then build without help</h4><p>The <a href="workshop.html">Agent workshop</a> has {len(PROBLEMS)} problems with acceptance tests that run offline, staged hints and reference solutions.</p></div>
   </section>
 
@@ -818,6 +823,14 @@ def main():
         f.write(render_workshop(lessons, phases))
     written.append(ws)
     written += copy_workshop_files()
+    # The playbook page is hand-built; only its sidebar is refreshed here.
+    pb = os.path.join(AI, 'agent-builder-playbook.html')
+    if os.path.exists(pb):
+        src = open(pb, encoding='utf-8').read()
+        src = re.sub(r'<!-- shell:start -->.*?<!-- shell:end -->', lambda m: sidebar('PLAYBOOK', lessons, phases), src, count=1, flags=re.S)
+        with open(pb, 'w', encoding='utf-8') as f:
+            f.write(src)
+        written.append(pb)
     idx = os.path.join(AI, 'index.html')
     with open(idx, 'w', encoding='utf-8') as f:
         f.write(render_index(phases, lessons))

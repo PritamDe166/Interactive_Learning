@@ -1553,6 +1553,14 @@ window.SEARCH_INDEX = [
 "w": "Vector search finds meaning but can miss exact words, such as a product code. Keyword search finds exact words but misses paraphrases. Hybrid search runs both and merges the two rankings. Many production RAG systems use it. You will build the merge, test it on a case where one method alone fails, and add query rewriting and parent retrieval. Walkthrough: Hybrid retrieval, step by step . Fuse two rankings Step 1: Keyword ranking Step 2: Vector ranking Step 3: Fuse the two rankings Step 4: Rewrite"
 },
 {
+"t": "Agent Builder Playbook",
+"s": "AI",
+"k": "",
+"h": "ai/agent-builder-playbook.html",
+"d": "A 12-step playbook for building an agent, from a vague problem to an enterprise-ready service: frame, design on paper, build a thin slice with evals, then harden. Worked on Kharcha, an expense agent, with real LangChain 1.5 code.",
+"w": "An AI agent is a program where a language model (the \"AI\") reads what a person typed and decides what to do, and ordinary code does the doing: saving data, doing sums, checking permissions. This page is a 12-step recipe for building one, in four phases: Frame the problem, Design it on paper, Build a small working version, then Harden it for real users. The one habit to keep: the AI suggests, your code checks and acts . Anything that must be exactly right stays in code. Start with the simplest de"
+},
+{
 "t": "Agent design patterns",
 "s": "AI",
 "k": "",
