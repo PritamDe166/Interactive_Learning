@@ -998,7 +998,7 @@ window.SEARCH_INDEX = [
 "k": "",
 "h": "aws-cloud-practitioner/purchasing-options.html",
 "d": "AWS Cloud Practitioner: pick the right EC2 pricing model for a workload, compare costs, and see why Spot jobs need checkpoints.",
-"w": "Same instance, different price models : you trade flexibility for discount. On-Demand : no commitment, full price. Reserved Instances / Savings Plans : commit for 1 or 3 years, save up to ~72%. Spot : spare capacity, up to ~90% off, but AWS can take it back. Dedicated and Capacity Reservations solve isolation and capacity, not price. In everyday terms Walkthrough: one server, six ways to pay Which option fits this workload? What does a year cost? A Spot job gets interrupted All eight at a glance"
+"w": "Same instance, different price models : you trade flexibility for discount. On-Demand : no commitment, full price. Reserved Instances / Savings Plans : commit for 1 or 3 years, save up to ~72%. Spot : spare capacity, up to ~90% off, but AWS can take it back. Dedicated and Capacity Reservations solve isolation and capacity, not price. Walkthrough: one server, six ways to pay Which option fits this workload? What does a year cost? A Spot job gets interrupted All eight at a glance Resort analogy Ho"
 },
 {
 "t": "Amazon QuickSight",
@@ -1166,7 +1166,7 @@ window.SEARCH_INDEX = [
 "k": "",
 "h": "aws-cloud-practitioner/shared-responsibility.html",
 "d": "AWS Cloud Practitioner: pick EC2, RDS, Lambda, S3 or IAM and watch each security duty slide between AWS and you; then judge real incidents.",
-"w": "AWS: security of the cloud . Data centres, hardware, network, and the software running its services. You: security in the cloud . Your data, who can access it, and how you configure each service. The line moves with the service : the more AWS manages, the less you do. Shared responsibility model In everyday terms Walkthrough: follow a request through both sides Pick a service, watch the duties move Whose responsibility was it? Three kinds of controls Inherited Shared Customer-specific"
+"w": "AWS: security of the cloud . Data centres, hardware, network, and the software running its services. You: security in the cloud . Your data, who can access it, and how you configure each service. The line moves with the service : the more AWS manages, the less you do. Shared responsibility model Walkthrough: follow a request through both sides Pick a service, watch the duties move Whose responsibility was it? Three kinds of controls Inherited Shared Customer-specific"
 },
 {
 "t": "SSH into EC2",
